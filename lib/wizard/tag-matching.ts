@@ -39,6 +39,27 @@ export function matchesModelTypeAnswer(
   return hasNamedModelTypeTag(tags, answer);
 }
 
+// Decides whether a technique can be used with the access a user says they
+// have. Each level of access also opens the techniques that need less, so full
+// access opens every technique.
+export function matchesModelAccessAnswer(
+  tags: string[],
+  answer: string
+): boolean {
+  if (answer === 'requirements/white-box') {
+    return true;
+  }
+  const open = ['no-model-access', 'black-box'];
+  if (answer === 'requirements/gray-box') {
+    open.push('gray-box');
+  } else if (answer !== 'requirements/black-box') {
+    return false;
+  }
+  return open.some((level) =>
+    tags.includes(`applicable-models/requirements/${level}`)
+  );
+}
+
 export function matchesOptionTag(
   tag: string,
   filterTag: string,

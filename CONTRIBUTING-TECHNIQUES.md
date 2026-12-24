@@ -121,7 +121,9 @@ Hierarchical categorisation tags following the structured taxonomy.
 - **Follow the established taxonomy**: every tag must be defined in `lib/data/tag-definitions.ts` (shown at [/docs/tag-reference](/docs/tag-reference)); a tag that is not defined there fails validation. Propose a new tag by adding its definition in the same change
 - **One sub-category per goal**: for each listed assurance goal, include one `assurance-goal-category/<goal>/...` tag that says which kind of work under that goal the technique does
 - **Use appropriate granularity**: Include both broad category tags and specific hierarchical tags (e.g., both `assurance-goal-category/explainability` and `assurance-goal-category/explainability/attribution-methods/perturbation-based`)
-- **Tag comprehensively**: Apply all relevant tags across all categories to maximise discoverability and accurate filtering
+- **Tag comprehensively**: Apply all relevant tags across all categories to maximise discoverability and accurate filtering, except for the two categories below
+- **Give the least model access that works**: `requirements/no-model-access` for work on documents, data or files; `requirements/black-box` when the model's outputs are enough; `requirements/model-internals` when the model has to be read; `requirements/white-box` only when it has to be trained or changed
+- **Name one or two areas of expertise**: only those without which a user could not carry the technique out
 
 ### 6. `example_use_cases` (Required)
 

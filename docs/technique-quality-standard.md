@@ -137,6 +137,16 @@ Rules:
   tags (each with its phase tag); `lifecycle-stage/other/cross-cutting` marks a
   practice that runs throughout the lifecycle and is carried alongside the
   stages where its evidence is produced, never alone.
+- The `applicable-models/requirements/` tags say what access the user needs. Give
+  the least access that still lets a user carry the technique out.
+  `no-model-access` is for work on documents, data or files, including a method
+  that only changes the training data. `black-box` needs the model's outputs,
+  saved ones included. `model-internals` needs to read the model, and
+  `white-box` needs to train or change it.
+- A technique that cannot run without prepared test cases, prompts or scenarios
+  carries `data-requirements/test-scenarios`, never `no-special-requirements`.
+- A record carries one or two `expertise-needed` tags: the areas without which a
+  user could not carry the technique out.
 - A parent tag on its own (such as
   `applicable-models/architecture/neural-networks`) means the technique applies
   to every sub-type below it, so the guided search shows it for a sub-type

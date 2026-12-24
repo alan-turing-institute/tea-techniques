@@ -1,6 +1,7 @@
 import type { Technique } from '@/lib/types';
 import {
   hasNamedModelTypeTag,
+  matchesModelAccessAnswer,
   matchesModelTypeAnswer,
   matchesOptionTag,
   matchesTagPath,
@@ -80,7 +81,7 @@ function scoreModelAccess(technique: Technique, answer: string): number {
     // If unsure, give partial score
     return 50;
   }
-  return hasModelAccessMatch(technique, answer) ? 100 : 0;
+  return matchesModelAccessAnswer(technique.tags ?? [], answer) ? 100 : 0;
 }
 
 function scoreLifecycleStage(
@@ -173,34 +174,6 @@ function scoreExplainabilityProperties(
 
   // Score based on how many requested properties match
   return matchCount > 0 ? (matchCount / answers.length) * 100 : 0;
-}
-
-// Check if technique matches model access requirements
-function hasModelAccessMatch(technique: Technique, access: string): boolean {
-  const requirementTags =
-    technique.tags?.filter((tag) =>
-      tag.startsWith('applicable-models/requirements/')
-    ) || [];
-
-  // Map user's access level to compatible requirement tags
-  if (access === 'requirements/black-box') {
-    // Black-box access can use black-box techniques
-    return requirementTags.some((tag) => tag.includes('/black-box'));
-  }
-
-  if (access === 'requirements/gray-box') {
-    // Gray-box can use black-box or gray-box techniques
-    return requirementTags.some(
-      (tag) => tag.includes('/black-box') || tag.includes('/gray-box')
-    );
-  }
-
-  if (access === 'requirements/white-box') {
-    // White-box can use any technique
-    return true;
-  }
-
-  return false;
 }
 
 // Check if technique matches lifecycle stage
@@ -410,7 +383,7 @@ function getModelAccessReason(
   if (answer === 'not-sure') {
     return null;
   }
-  if (hasModelAccessMatch(technique, answer)) {
+  if (matchesModelAccessAnswer(technique.tags ?? [], answer)) {
     return getModelAccessLabel(answer);
   }
   return null;
