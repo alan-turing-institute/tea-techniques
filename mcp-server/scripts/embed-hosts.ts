@@ -5,7 +5,8 @@
  * evaluation scripts.
  */
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/embeddings';
-const BATCH = 16;
+/** Texts sent in one request. */
+export const BATCH = 16;
 
 export async function embedWithOllama(
   baseUrl: string,
