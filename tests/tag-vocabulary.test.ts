@@ -280,6 +280,18 @@ test('each level of model access opens the techniques that need less', () => {
   assert.deepEqual(opened('requirements/gray-box'), levels.slice(0, 3));
   assert.deepEqual(opened('requirements/white-box'), levels);
 
+  // Only a technique that trains or changes the model needs full access.
+  const whiteBox = 'applicable-models/requirements/white-box';
+  const partial = filterOption(
+    'model-access',
+    'General',
+    'requirements/gray-box'
+  );
+  assert.deepEqual(
+    techniques.filter((t) => !partial.includes(t)).map((t) => t.slug),
+    techniques.filter((t) => t.tags?.includes(whiteBox)).map((t) => t.slug)
+  );
+
   const question = wizardConfig.questions['model-access'];
   for (const option of enrichOptionsWithCounts(
     question.options as QuestionOption[],
