@@ -195,7 +195,14 @@ scoring like those of any other goal. Nobody hand-edits the field.
   - names a technique or its score only when the property cannot be said without
     it, as with "satisfies differential privacy with epsilon 2";
   - is one that the technique's result could support and could also count
-    against, within the limitations the record states.
+    against, within the limitations the record states;
+  - would be false of a system that is clearly poor on the property. "No less
+    accurate than before" says little when the earlier system was inaccurate;
+  - sets a limit that people in the field would accept, and gives a rate, not
+    "never", for how often a language model misbehaves, unless a fixed rule
+    outside the model enforces it;
+  - states a different property from the record's other claims where the
+    technique can support more than one, not the same property in a new setting.
 
   Figures in sample claims are examples. They are not recommended limits.
 
