@@ -2,14 +2,14 @@
   "tag": {
     "name": "assurance-goal-category/explainability/visualization-methods/feature-relationships",
     "slug": "assurance-goal-category-explainability-visualization-methods-feature-relationships",
-    "count": 4,
+    "count": 3,
     "category": "assurance-goal-category"
   },
   "techniques": [
     {
       "slug": "partial-dependence-plots",
       "name": "Partial Dependence Plots",
-      "description": "Partial Dependence Plots show how changing one or two features affects a model's predictions on average. The technique works by varying the selected feature(s) across their full range whilst keeping all other features fixed at their original values, then averaging the predictions. This creates a clear visualisation of whether increasing or decreasing a feature tends to increase or decrease predictions, and reveals patterns like linear trends, plateaus, or threshold effects that help explain model behaviour.",
+      "description": "Partial Dependence Plots show how changing one or two features (inputs) affects a model's predictions on average. The method needs only a trained model that can be queried and a dataset. It sets the chosen feature, or pair of features, to one value for every row, keeps all other features at their original values, averages the model's predictions, and repeats this for a series of values. Plotting the averages shows whether predictions tend to rise or fall with the feature, level off, or change sharply at a certain value. The curve covers only the values chosen, and software may leave out the extremes (for a feature with many distinct values, scikit-learn by default plots only the range between its lowest and highest 5 per cent, though it still averages over every row), so the range has to be widened before making a claim about extreme values.",
       "assurance_goals": [
         "Explainability"
       ],
@@ -19,7 +19,6 @@
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/attribution-methods/perturbation-based",
         "assurance-goal-category/explainability/explains/data-patterns",
-        "assurance-goal-category/explainability/explains/feature-importance",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/explainability/property/fidelity",
         "assurance-goal-category/explainability/visualization-methods/feature-relationships",
@@ -34,15 +33,15 @@
       ],
       "example_use_cases": [
         {
-          "description": "Analysing how house prices change with property size in a real estate prediction model, revealing whether the relationship is linear or if there are diminishing returns for very large properties.",
+          "description": "A property valuation team reviews a house-price model before release. It plots the average predicted price across the full range of floor areas to see whether predictions rise steadily and level off for very large homes, as its valuers expect. Because floor area and number of rooms rise together, the ends of the curve partly reflect unrealistic homes, so the team also checks prediction errors on real sales of very large homes before deciding whether to use the model for them.",
           "goal": "Explainability"
         },
         {
-          "description": "Examining how customer age affects predicted loan default probability in a credit scoring model, showing whether risk increases steadily with age or has specific age ranges with higher risk.",
+          "description": "A lender's model validation team plots the average predicted default probability against applicant age to see whether predicted risk changes steadily or jumps at certain ages, and decides whether the model's use of age needs further review before approval. It also draws a separate curve for each of a sample of applicants, because opposite effects in different groups can cancel out in the average.",
           "goal": "Explainability"
         },
         {
-          "description": "Visualising how temperature affects crop yield predictions in agricultural models, identifying optimal temperature ranges and potential threshold effects.",
+          "description": "An agronomy team reviewing a crop-yield model plots its average predicted yield against growing-season temperature to see where predictions peak and where they fall sharply. It compares that range with what its agronomists know about the crop to decide whether the model is credible enough to support planning advice. The curve shows how the model behaves, so the team does not read it as the best temperature for the crop.",
           "goal": "Explainability"
         }
       ],
@@ -57,7 +56,10 @@
           "description": "Limited to one or two features at a time, because higher-dimensional plots cannot be read. Effects that depend on three or more features together cannot be shown."
         },
         {
-          "description": "The basic method needs a pass over the whole dataset for every grid value, so cost grows with dataset size, the number of grid points and the time the model takes to predict."
+          "description": "The basic method needs a pass over the whole dataset for every value plotted, so cost grows with dataset size, the number of values and the time the model takes to predict."
+        },
+        {
+          "description": "The curve shows how the model's predictions respond to a feature, not how the real outcome would respond. A model that has learned a misleading pattern can give an equally convincing curve. A plot alone therefore cannot support a claim that changing the feature would change the outcome, or that the model is right."
         }
       ],
       "resources": [
@@ -136,26 +138,27 @@
       "acronym": "PDP",
       "related_techniques": [
         "individual-conditional-expectation-plots",
-        "permutation-importance"
+        "permutation-importance",
+        "ridge-regression-surrogates"
       ],
       "sample_claims": [
         {
-          "text": "The readmission model's average predicted risk rises with the number of prior admissions and does not fall at any point, as clinical guidance would expect.",
+          "text": "Setting every patient's prior admissions to three instead of none, with all else unchanged, raises the readmission model's average predicted risk by at least 5 percentage points.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The credit model's average predicted default probability falls as income rises, with no unexplained reversal at any income level.",
+          "text": "At every level of existing debt up to £50,000, the credit model's average predicted chance of default is lower at an income of £60,000 than at £20,000.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The crop-yield model's average predicted yield peaks within the agronomically plausible temperature range and declines on either side.",
+          "text": "The crop-yield model's average predicted wheat yield is highest at a mean growing-season temperature between 14 and 20 degrees Celsius.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The driving model's average predicted safe speed falls as visibility worsens across the full range of visibility values seen in testing.",
+          "text": "On motorways, the driving model's average predicted safe speed falls with every 10-metre loss of visibility between 100 metres and 20 metres.",
           "domain": "autonomous systems",
           "assuranceGoal": "explainability"
         }
@@ -164,7 +167,7 @@
     {
       "slug": "individual-conditional-expectation-plots",
       "name": "Individual Conditional Expectation Plots",
-      "description": "Individual Conditional Expectation (ICE) plots display the predicted output for individual instances as a function of a feature, with all other features held fixed for each instance. Each line on an ICE plot represents one instance's prediction trajectory as the feature of interest changes, revealing whether different instances are affected differently by that feature. This complements Partial Dependence Plots by showing heterogeneous effects across individual instances rather than just the average trend.",
+      "description": "An Individual Conditional Expectation (ICE) plot shows how a model's prediction for each single case changes as one input feature is varied and that case's other features stay fixed. To draw it, the case's value for the chosen feature is replaced in turn by a range of values, usually those seen in the dataset, and the model makes a new prediction each time. Joining these predictions gives one line per case, and averaging all the lines gives the partial dependence plot, which shows only the average effect. Parallel lines mean the feature has the same effect in the model for every case, while lines of different shapes mean its effect depends on the case's other features. The method works with any model that returns a numerical prediction, such as a price or a probability, and it describes the model, not cause and effect in the world.",
       "assurance_goals": [
         "Explainability"
       ],
@@ -173,7 +176,6 @@
         "applicable-models/requirements/black-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/explains/data-patterns",
-        "assurance-goal-category/explainability/explains/feature-importance",
         "assurance-goal-category/explainability/property/fidelity",
         "assurance-goal-category/explainability/visualization-methods/feature-relationships",
         "data-requirements/no-special-requirements",
@@ -189,7 +191,7 @@
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "A valuation team checks a house-price model before using it for automated estimates. ICE lines for property age show most homes losing value as they age, but a group of pre-1900 homes gaining value. The team asks whether the model has learned a real heritage premium or is reacting to a handful of unusual sales."
+          "description": "A valuation team checks a house-price model before using it for automated estimates. ICE lines for property age show the predicted price falling with age for most homes, but rising for a smaller group. Colouring the lines by location shows that the group is mostly homes in conservation areas. The team asks whether the model has learned a real premium for older homes there or is reacting to a handful of unusual sales."
         },
         {
           "goal": "Explainability",
@@ -205,13 +207,13 @@
           "description": "With hundreds or thousands of cases the lines overlap into a dense band that hides individual behaviour. Plotting a sample of lines, shifting them to start at the same point, or colouring them by a second feature is usually needed before the plot can be read."
         },
         {
-          "description": "Each line changes one feature while holding the case's other features fixed. Where features are correlated, parts of a line describe combinations that never occur in the data, so the model is extrapolating there. Marking each case's actual feature value on its line shows which part of the line the data supports."
+          "description": "Each line changes one feature while holding the case's other features fixed. Where features are correlated, parts of a line describe combinations that never occur in the data, so the model is extrapolating there. Marking each case's actual feature value on its line helps to spot this: a stretch where no similar case has a mark has little or no data behind it."
         },
         {
           "description": "Lines that are not parallel show that the feature's effect depends on other features, but not which ones. Finding out means colouring the lines by candidate features one at a time, so the search is by trial and error."
         },
         {
-          "description": "Judging whether lines differ by more than chance is done by eye, and a model can produce uneven lines from noise alone. The authors' formal check hides the real plot among plots made from additive fits, which needs the model to be refitted many times."
+          "description": "Lines of different shapes show how this model behaves, not that the same pattern exists in the world, because a model can learn uneven lines from noise. A check by the method's authors refits the same kind of model many times to simulated data in which the feature's effect does not depend on other features, then hides the real plot among the resulting plots. If a viewer can pick out the real one, chance is an unlikely explanation. This is slow, and the judgement is made by eye."
         },
         {
           "description": "In its basic form the plot needs a model prediction for every case at every observed value of the feature, so the number of predictions grows with the square of the dataset size. Large datasets or slow models call for sampling."
@@ -287,190 +289,27 @@
       "acronym": "ICE",
       "related_techniques": [
         "partial-dependence-plots",
+        "explanation-infidelity",
         "permutation-importance"
       ],
       "sample_claims": [
         {
-          "text": "The model's feature-response relationship varies across individual patient subgroups in clinically interpretable ways",
+          "text": "For at least 95% of patients, the diabetes model's predicted risk is higher at a body mass index of 35 than at 25, other details unchanged.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The prediction trajectories for individual samples reveal heterogeneous effects that differ from the population-average trend",
+          "text": "Going from five to six years of experience raises the salary model's prediction by the same amount, to within £200, for every applicant.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The flood model shows distinct response patterns to rainfall intensity across different watershed characteristics",
+          "text": "For an extra 10 millimetres of rain, the flood model's predicted peak flow per square kilometre rises more, on average, in urban catchments than in wooded ones.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The loan pricing model's sensitivity to income varies across applicant profiles without averaging over these differences",
-          "domain": "finance",
-          "assuranceGoal": "explainability"
-        }
-      ]
-    },
-    {
-      "slug": "t-sne",
-      "name": "t-SNE",
-      "description": "t-SNE (t-distributed Stochastic Neighbour Embedding) turns high-dimensional data into a two- or three-dimensional map that can be plotted and inspected. It is a non-linear dimensionality reduction method, so it can unfold curved structure that linear methods such as principal component analysis, which find only straight-line directions of greatest variation, would flatten. For each pair of points it works out how likely they are to be neighbours in the original space. It then moves the points around on the map until the same neighbour probabilities hold there as closely as possible. Because it concentrates on keeping near neighbours together, clusters of similar items usually appear as visible groups, whether the points are raw data or a model's internal representations such as embeddings.",
-      "assurance_goals": [
-        "Explainability"
-      ],
-      "tags": [
-        "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
-        "assurance-goal-category/explainability",
-        "assurance-goal-category/explainability/explains/data-patterns",
-        "assurance-goal-category/explainability/explains/internal-mechanisms",
-        "assurance-goal-category/explainability/property/comprehensibility",
-        "assurance-goal-category/explainability/representation-analysis/dimensionality-reduction",
-        "assurance-goal-category/explainability/visualization-methods/feature-relationships",
-        "data-requirements/no-special-requirements",
-        "data-type/any",
-        "evidence-type/visualisation",
-        "expertise-needed/statistics",
-        "explanatory-scope/global",
-        "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation",
-        "technique-type/algorithmic",
-        "technique-type/visualisation"
-      ],
-      "example_use_cases": [
-        {
-          "goal": "Explainability",
-          "description": "A genomics group maps the gene-expression profiles of several thousand tumour samples with t-SNE and checks whether samples of the same clinical subtype form groups before training a subtype classifier. Subtypes that overlap on the map tell the team where the classifier is likely to confuse them."
-        },
-        {
-          "goal": "Explainability",
-          "description": "An image-classification team maps the final hidden-layer activations of a trained network with t-SNE, colouring points by predicted class. It checks whether cars, animals and furniture fall into separate regions and which classes the network places close together, before reviewing misclassifications."
-        },
-        {
-          "goal": "Explainability",
-          "description": "A trust-and-safety team maps the sentence embeddings used by a content-moderation model, colouring each post by the moderators' label. It checks whether flagged posts form their own group or sit among harmless posts on the same topic, and so decides whether the embedding needs retraining."
-        }
-      ],
-      "limitations": [
-        {
-          "description": "Results depend on random initialisation and a non-convex optimisation, so separate runs can lay clusters out differently. Fix the random seed, or start from a principal component analysis, and compare several runs before drawing conclusions."
-        },
-        {
-          "description": "Only local neighbourhoods are reliably preserved. Cluster sizes and the gaps between clusters carry no dependable meaning, so reading distance between groups as similarity will mislead a reviewer."
-        },
-        {
-          "description": "Perplexity (roughly the number of neighbours each point considers) and the number of iterations change the picture a great deal. Low settings can make random noise look like clusters, so a single plot at a single setting is weak evidence."
-        },
-        {
-          "description": "Standard t-SNE needs time and memory that grow with the square of the number of points, so datasets beyond roughly 10,000 points need an approximate variant or a subsample."
-        }
-      ],
-      "resources": [
-        {
-          "title": "openTSNE: Extensible, parallel implementations of t-SNE ...",
-          "url": "https://opentsne.readthedocs.io/en/stable/",
-          "source_type": "documentation",
-          "authors": [
-            "Opentsne Developers"
-          ],
-          "citationKey": "opentsnedevelopersOpenTSNEExtensibleParallel"
-        },
-        {
-          "title": "How t-SNE works — openTSNE 1.0.0 documentation",
-          "url": "https://opentsne.readthedocs.io/en/stable/tsne_algorithm.html",
-          "source_type": "documentation",
-          "authors": [
-            "Opentsne Developers"
-          ],
-          "publication_date": "2023",
-          "citationKey": "opentsnedevelopersHowTSNEWorks2023"
-        },
-        {
-          "title": "openTSNE",
-          "url": "https://github.com/pavlin-policar/openTSNE",
-          "source_type": "software_package",
-          "publication_date": "2018-06-08",
-          "citationKey": "pavlin-policarOpenTSNE2018",
-          "abstract": "Extensible, parallel implementations of t-SNE"
-        },
-        {
-          "title": "Visualizing Data using t-SNE",
-          "url": "https://jmlr.org/papers/v9/vandermaaten08a.html",
-          "source_type": "technical_paper",
-          "authors": [
-            "Laurens van der Maaten",
-            "Geoffrey Hinton"
-          ],
-          "publication_date": "2008",
-          "citationKey": "maatenVisualizingDataUsing2008",
-          "abstract": "We present a new technique called \"t-SNE\" that visualizes\nhigh-dimensional data by giving each datapoint a location in a two or\nthree-dimensional map. The technique is a variation of Stochastic\nNeighbor Embedding (Hinton and Roweis, 2002) that is much easier to optimize,\nand produces significantly better visualizations by reducing the\ntendency to crowd points together in the center of the map. t-SNE is\nbetter than existing techniques at creating a single map that reveals\nstructure at many different scales. This is particularly important for\nhigh-dimensional data that lie on several different, but related,\nlow-dimensional manifolds, such as images ofobjects from multiple\nclasses seen from multiple viewpoints. For visualizing the structure\nof very large data sets, we show how t-SNE can use random walks on\nneighborhood graphs to allow the implicit structure of all of the data\nto influence the way in which a subset of the data is displayed. We\nillustrate the performance of t-SNE on a wide variety of data sets and\ncompare it with many other non-parametric visualization techniques,\nincluding Sammon mapping, Isomap, and Locally Linear Embedding. The\nvisualizations produced by t-SNE are significantly better than those\nproduced by the other techniques on almost all of the data sets."
-        },
-        {
-          "title": "Simple usage — openTSNE documentation",
-          "url": "https://opentsne.readthedocs.io/en/stable/examples/01_simple_usage/01_simple_usage.html",
-          "source_type": "tutorial",
-          "citationKey": "SimpleUsageOpenTSNE"
-        },
-        {
-          "title": "How to Use t-SNE Effectively",
-          "url": "https://doi.org/10.23915/distill.00002",
-          "source_type": "tutorial",
-          "authors": [
-            "Martin Wattenberg",
-            "Fernanda Viégas",
-            "Ian Johnson"
-          ],
-          "publication_date": "2016-10-13",
-          "citationKey": "wattenbergHowUseTSNE2016"
-        },
-        {
-          "title": "The art of using t-SNE for single-cell transcriptomics",
-          "url": "https://doi.org/10.1038/s41467-019-13056-x",
-          "source_type": "application_paper",
-          "authors": [
-            "Dmitry Kobak",
-            "Philipp Berens"
-          ],
-          "publication_date": "2019-11-28",
-          "citationKey": "kobakArtUsingTSNE2019",
-          "abstract": "Single-cell transcriptomics yields ever growing data sets containing RNA expression levels for thousands of genes from up to millions of cells. Common data analysis pipelines include a dimensionality reduction step for visualising the data in two dimensions, most frequently performed using t-distributed stochastic neighbour embedding (t-SNE). It excels at revealing local structure in high-dimensional data, but naive applications often suffer from severe shortcomings, e.g. the global structure of the data is not represented accurately. Here we describe how to circumvent such pitfalls, and develop a protocol for creating more faithful t-SNE visualisations. It includes PCA initialisation, a high learning rate, and multi-scale similarity kernels; for very large data sets, we additionally use exaggeration and downsampling-based initialisation. We use published single-cell RNA-seq data sets to demonstrate that this protocol yields superior results compared to the naive application of t-SNE."
-        },
-        {
-          "title": "Automated optimized parameters for T-distributed stochastic neighbor embedding improve visualization and analysis of large datasets",
-          "url": "https://doi.org/10.1038/s41467-019-13055-y",
-          "source_type": "application_paper",
-          "authors": [
-            "Anna C. Belkina",
-            "Christopher O. Ciccolella",
-            "Rina Anno",
-            "Richard Halpert",
-            "Josef Spidlen",
-            "Jennifer E. Snyder-Cappione"
-          ],
-          "publication_date": "2019-11-28",
-          "citationKey": "belkinaAutomatedOptimizedParameters2019",
-          "abstract": "Accurate and comprehensive extraction of information from high-dimensional single cell datasets necessitates faithful visualizations to assess biological populations. A state-of-the-art algorithm for non-linear dimension reduction, t-SNE, requires multiple heuristics and fails to produce clear representations of datasets when millions of cells are projected. We develop opt-SNE, an automated toolkit for t-SNE parameter selection that utilizes Kullback-Leibler divergence evaluation in real time to tailor the early exaggeration and overall number of gradient descent iterations in a dataset-specific manner. The precise calibration of early exaggeration together with opt-SNE adjustment of gradient descent learning rate dramatically improves computation time and enables high-quality visualization of large cytometry and transcriptomics datasets, overcoming limitations of analysis tools with hard-coded parameters that often produce poorly resolved or misleading maps of fluorescent and mass cytometry data. In summary, opt-SNE enables superior data resolution in t-SNE space and thereby more accurate data interpretation."
-        }
-      ],
-      "complexity_rating": 3,
-      "computational_cost_rating": 4,
-      "related_techniques": [
-        "umap"
-      ],
-      "sample_claims": [
-        {
-          "text": "The image model's specified hidden-layer representations have been mapped to show local neighbourhoods and mixed-label regions for inspection.",
-          "domain": "general",
-          "assuranceGoal": "explainability"
-        },
-        {
-          "text": "The tumour expression map supports inspection of local groupings alongside recorded subtype labels, without treating plotted separation as treatment-response evidence.",
-          "domain": "healthcare",
-          "assuranceGoal": "explainability"
-        },
-        {
-          "text": "The customer-profile map documents exploratory neighbourhoods for the specified features, distance measure and perplexity.",
+          "text": "Within the income range of its training data, the loan pricing model never changes an applicant's rate by more than 0.25 percentage points for a £1,000 difference in income.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         }
@@ -479,7 +318,7 @@
     {
       "slug": "generalized-additive-models",
       "name": "Generalised Additive Models",
-      "description": "A generalised additive model (GAM) builds its prediction by adding a baseline and one smooth curve for each input feature. It extends linear and logistic regression by letting each feature's effect bend, so the model can follow patterns such as risk that climbs steeply after a certain age. Each curve is learned from the data with a smoothing method, such as splines (flexible curves built from joined polynomial pieces). Plotting the curves shows how each feature moves the prediction across its range, so the model can be read directly without a separate explanation method. Because the curves are added together, the model does not capture the joint effect of two features unless a combined term is added by hand.",
+      "description": "A generalised additive model (GAM) computes a score by adding a baseline and one smooth curve for each input feature; the score is either the prediction itself or is converted to one, for example to a probability for a yes/no outcome. It extends linear and logistic regression by letting each feature's effect bend, so the model can follow patterns such as risk that climbs steeply after a certain age. Each curve is learned from the data with a smoothing method, such as splines (flexible curves built from joined polynomial pieces). Plotting the curves shows how each feature moves the score across its range, so the model can be read directly without a separate explanation method. Because the curves are added together, the model does not capture the joint effect of two features unless a combined term is added, either by hand or by a variant that searches for useful pairs.",
       "assurance_goals": [
         "Transparency",
         "Explainability"
@@ -494,7 +333,6 @@
         "assurance-goal-category/explainability/explains/feature-importance",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/explainability/property/fidelity",
-        "assurance-goal-category/explainability/property/sparsity",
         "assurance-goal-category/explainability/surrogate-models/global-surrogates",
         "assurance-goal-category/explainability/visualization-methods/feature-relationships",
         "assurance-goal-category/transparency",
@@ -506,7 +344,8 @@
         "explanatory-scope/global",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-selection-and-training"
+        "lifecycle-stage/model-development/model-selection-and-training",
+        "explanatory-scope/local"
       ],
       "example_use_cases": [
         {
@@ -524,19 +363,19 @@
       ],
       "limitations": [
         {
-          "description": "Each feature acts separately, so the model cannot represent effects that depend on two features together, such as the impact of a dose varying with age. Product terms can be added by hand, but each must be thought of in advance and adds a surface that is harder to read than a curve."
+          "description": "A basic GAM gives each feature its own curve, so it cannot represent effects that depend on two features together, such as the impact of a dose varying with age. Two-feature terms can be added by hand, and some variants, such as GA2M (a GAM with added pairs), search for useful pairs automatically. Each such term is a surface or heat map, which is harder to read than a curve."
         },
         {
-          "description": "The smoothness of each curve is a modelling choice. Cross-validation or penalised fitting selects it automatically, but too little smoothing gives wiggly curves that look like real effects and too much hides genuine bends, so each curve should be read with its confidence band."
+          "description": "The smoothness of each curve is a modelling choice. Some software selects it from the data by default; other software uses a fixed setting unless the user runs a search. Too little smoothing gives wiggly curves that look like real effects and too much hides genuine bends. Each curve should be read with its confidence band (the range showing how uncertain the curve is), though the band often takes the chosen smoothness as given."
         },
         {
-          "description": "When features are strongly related, such as income and age, a nonlinear form of collinearity called concurvity lets one curve absorb part of another's effect. The individual curves can then misstate how much each feature influences the prediction."
+          "description": "When features are strongly related, such as income and age, a nonlinear form of collinearity called concurvity lets one curve absorb part of another's effect. Each curve still shows exactly what its feature adds to the model's score, but it may not show the feature's own relationship with the outcome, and the curves can change when a related feature is added or removed and the model is refitted."
         },
         {
           "description": "A model with dozens of smooth terms produces dozens of curves. Reading them all is slow, so reviewers tend to inspect only the largest effects, and the transparency benefit shrinks as the number of terms grows."
         },
         {
-          "description": "Terms add on the chosen link scale. In a logistic GAM they are contributions to log-odds, not independent additions to readmission probability or guaranteed causal feature effects."
+          "description": "The curves add up to a score, which is not always the prediction itself. For a yes/no outcome the score is usually the logarithm of the odds, so the same rise on a curve changes the predicted probability by different amounts for different people. Read a curve for the direction and relative size of an effect, not as a change in probability. The curves also show association in the data, not proof that changing a feature would change the outcome."
         }
       ],
       "resources": [
@@ -574,17 +413,6 @@
           "abstract": "Likelihood-based regression models such as the normal linear regression model and the linear logistic model, assume a linear (or some other parametric) form for the covariates X1, X2, …, Xp. We introduce the class of generalized additive models which replaces the linear form Σ βjXj by a sum of smooth functions Σ sj(Xj). The sj(·)'s are unspecified functions that are estimated using a scatterplot smoother, in an iterative procedure we call the local scoring algorithm. The technique is applicable to any likelihood-based regression model: the class of generalized linear models contains many of these. In this class the linear predictor η = Σ βjXj is replaced by the additive predictor Σ sj(Xj); hence, the name generalized additive models. We illustrate the technique with binary response and survival data. In both cases, the method proves to be useful in uncovering nonlinear covariate effects. It has the advantage of being completely automatic, i.e., no \"detective work\" is needed on the part of the statistician. As a theoretical underpinning, the technique is viewed as an empirical method of maximizing the expected log likelihood, or equivalently, of minimizing the Kullback-Leibler distance to the true model."
         },
         {
-          "title": "Fast Stable Restricted Maximum Likelihood and Marginal Likelihood Estimation of Semiparametric Generalized Linear Models",
-          "url": "https://doi.org/10.1111/j.1467-9868.2010.00749.x",
-          "source_type": "technical_paper",
-          "authors": [
-            "Simon N. Wood"
-          ],
-          "publication_date": "2010-9-14",
-          "citationKey": "woodFastStableRestricted2010",
-          "abstract": "Recent work by Reiss and Ogden provides a theoretical basis for sometimes preferring restricted maximum likelihood (REML) to generalized cross-validation (GCV) for smoothing parameter selection in semiparametric regression. However, existing REML or marginal likelihood (ML) based methods for semiparametric generalized linear models (GLMs) use iterative REML or ML estimation of the smoothing parameters of working linear approximations to the GLM. Such indirect schemes need not converge and fail to do so in a non-negligible proportion of practical analyses. By contrast, very reliable prediction error criteria smoothing parameter selection methods are available, based on direct optimization of GCV, or related criteria, for the GLM itself. Since such methods directly optimize properly defined functions of the smoothing parameters, they have much more reliable convergence properties. The paper develops the first such method for REML or ML estimation of smoothing parameters. A Laplace approximation is used to obtain an approximate REML or ML for any GLM, which is suitable for efficient direct optimization. This REML or ML criterion requires that Newton–Raphson iteration, rather than Fisher scoring, be used for GLM fitting, and a computationally stable approach to this is proposed. The REML or ML criterion itself is optimized by a Newton method, with the derivatives required obtained by a mixture of implicit differentiation and direct methods. The method will cope with numerical rank deficiency in the fitted model and in fact provides a slight improvement in numerical robustness on the earlier method of Wood for prediction error criteria based smoothness selection. Simulation results suggest that the new REML and ML methods offer some improvement in mean-square error performance relative to GCV or Akaike’s information criterion in most cases, without the small number of severe undersmoothing failures to which Akaike’s information criterion and GCV are prone. This is achieved at the same computational cost as GCV or Akaike’s information criterion. The new approach also eliminates the convergence failures of previous REML- or ML-based approaches for penalized GLMs and usually has lower computational cost than these alternatives. Example applications are presented in adaptive smoothing, scalar on function regression and generalized additive model selection."
-        },
-        {
           "title": "A Tour of pyGAM — pyGAM documentation",
           "url": "https://pygam.readthedocs.io/en/latest/notebooks/tour_of_pygam.html",
           "source_type": "tutorial",
@@ -616,32 +444,32 @@
       "acronym": "GAMs",
       "related_techniques": [
         "rulefit",
-        "partial-dependence-plots",
+        "ridge-regression-surrogates",
         "coefficient-magnitudes-in-linear-models"
       ],
       "sample_claims": [
         {
-          "text": "Every input to the readmission risk model acts through a single plotted curve, so a clinician can read off how predicted risk changes with each input without running a separate explanation method.",
+          "text": "Every input to the readmission risk model affects predicted risk only through its own plotted curve.",
           "domain": "healthcare",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The direction of each applicant attribute's effect in the credit model, as plotted with its confidence band, matches what credit risk specialists expect, and any departure has been explained.",
+          "text": "The credit model has no applicant attribute whose effect on the score, at any point in its range, runs against the direction stated in the lender's credit policy.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The resource allocation model's score for any case is a baseline plus one contribution per policy factor, so each factor's share of a decision can be stated and audited.",
+          "text": "The resource allocation model's published baseline and factor curves add up to its actual score for every past case, to within 0.1 points out of 100.",
           "domain": "public sector",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "Each nonlinear effect the model reports departs from a straight line by more than the width of its confidence band, so the bend is not an artefact of over-flexible smoothing.",
+          "text": "Each of the model's feature curves keeps the same number of peaks and troughs when the smoothing penalty is cut or raised tenfold.",
           "domain": "general",
           "assuranceGoal": "explainability"
         }
       ]
     }
   ],
-  "count": 4
+  "count": 3
 }

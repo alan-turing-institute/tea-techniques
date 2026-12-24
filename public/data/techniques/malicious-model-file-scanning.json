@@ -1,37 +1,36 @@
 {
   "slug": "malicious-model-file-scanning",
   "name": "Malicious Model-File Scanning",
-  "description": "Malicious model-file scanning checks a downloaded or received model file for code that would run when the file is loaded, without loading it. Several common ways of saving (serialising) models can carry such code, above all Python's pickle format, the default for PyTorch checkpoints and the usual format for scikit-learn models, whose files can instruct the loader to import and call any Python function, so that loading an untrusted file can hand an attacker control of the machine; since version 2.6 PyTorch's own loader by default allows only a small set of known-safe functions, but some libraries switch that off to load their models. The named method is ModelScan, an open-source scanner from Protect AI, which chooses a check by file extension and reads the file as data: for pickle-based files it lists the functions the file would import and compares them with a graded list of unsafe ones, such as the os, subprocess and socket modules and Python's built-in eval and exec, and for Keras and TensorFlow files it flags Lambda layers, which hold arbitrary Python, and operations that read or write files. It reports each finding with a severity from critical to low and exits with a non-zero code when it finds any, so a pipeline can stop the file before anything loads it. The evidence is a record that no listed unsafe call was found in the files scanned; unlike data-poisoning detection it examines the saved file rather than the training data, and it shows neither that the file is safe, nor how the model behaves, nor who produced the file.",
+  "description": "Malicious model-file scanning checks a downloaded or received model file, without loading it, for code that would run on loading. Several ways of saving (serialising) models can carry such code, above all Python's pickle format, the default for PyTorch checkpoints (saved models) and usual for scikit-learn: a pickle file can tell the loader to call any Python function, so an untrusted one can give an attacker control of the machine (PyTorch's loader restricts this by default since version 2.6, but some libraries switch that off). The named method is ModelScan, Protect AI's open-source scanner, which picks a check by file extension and reads the file as data: in pickle-based files it compares the functions the file would import with a list of unsafe ones, such as those that run system commands, and in Keras and TensorFlow files it looks for Lambda layers, which hold arbitrary Python, and operations that read or write files. It grades each finding from critical to low and alerts the calling program, so an automated pipeline can stop the file. The evidence is a record that no listed unsafe call was found, not proof of the file's safety, the model's behaviour or who made it.",
   "assurance_goals": [
     "Security"
   ],
   "tags": [
     "applicable-models/architecture/model-agnostic",
-    "applicable-models/requirements/white-box",
     "assurance-goal-category/security",
     "assurance-goal-category/security/detection",
     "data-requirements/no-special-requirements",
     "data-type/any",
     "evidence-type/qualitative-report",
-    "expertise-needed/security",
-    "expertise-needed/ml-engineering",
     "technique-type/testing",
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/model-selection-and-training",
     "lifecycle-stage/system-deployment",
-    "lifecycle-stage/system-deployment/system-implementation"
+    "lifecycle-stage/system-deployment/system-implementation",
+    "applicable-models/requirements/no-model-access",
+    "expertise-needed/security"
   ],
   "example_use_cases": [
     {
-      "description": "An insurer's machine-learning platform team adds a ModelScan step to the job that imports models from public hubs into its internal registry. A critical or high-severity finding stops the import and opens a ticket for the security team, which decides whether the third-party checkpoint may enter the registry at all.",
+      "description": "An insurer's machine-learning platform team adds a ModelScan step to the job that imports models from public hubs into its internal registry. Any finding, at any severity, stops the import and opens a ticket for the security team, because the scanner grades a Keras Lambda layer, which can hold arbitrary Python, as only medium. The security team decides whether the third-party checkpoint may enter the registry at all.",
       "goal": "Security"
     },
     {
-      "description": "A university's research-computing service scans every checkpoint users upload to shared GPU storage, including PyTorch .pt files and scikit-learn models saved with joblib, before jobs on nodes shared between research groups can load them, and quarantines any file with a critical finding until its owner explains the flagged imports.",
+      "description": "A university's research-computing service scans every checkpoint users upload to shared GPU storage, including PyTorch .pt files and scikit-learn models saved with joblib, before jobs on nodes shared between research groups can load them, and quarantines any file with a finding, whatever its severity, until its owner explains the flagged imports.",
       "goal": "Security"
     },
     {
-      "description": "A manufacturer's operational-technology security team scans each Keras visual-inspection model delivered by an outside contractor before it is copied to factory edge devices. A flagged Lambda layer is accepted only after the contractor supplies the layer's source code and an engineer confirms that it does nothing beyond resizing and normalising images.",
+      "description": "A manufacturer's operational-technology security team scans each Keras visual-inspection model delivered by an outside contractor before it is copied to factory edge devices, and an engineer inspects any nested sub-model, which the scan does not read. A Lambda layer is accepted only after the contractor supplies the layer's source code and an engineer confirms that it does nothing beyond resizing and normalising images.",
       "goal": "Security"
     }
   ],
@@ -46,10 +45,10 @@
       "description": "It checks only the files and formats it recognises, chosen by file extension, and skips the rest, so a pass can cover only some of what the loader will open. Showing that a model was checked needs the list of skipped files (ModelScan can print it) and a check that every file the loading code reads was among those scanned."
     },
     {
-      "description": "Findings need judgement. Every Keras Lambda layer is flagged, though Lambda layers are meant for ordinary pre- and post-processing, and benign models from some libraries import functions that pickle scanners treat as suspicious (one peer-reviewed study describes a widely downloaded model flagged this way). Someone able to read the flagged imports or layer code, or to question the model's author, has to decide each case."
+      "description": "Findings need judgement, and some layers are missed. Lambda layers are flagged even when they do ordinary pre- or post-processing, and benign pickle models can import functions that scanners call suspicious (one peer-reviewed study describes a widely downloaded model flagged this way). In .keras and .h5 files ModelScan reads only the top-level layers, so it misses a Lambda layer inside a nested sub-model. Someone able to read the flagged imports or layer code has to decide each case."
     },
     {
-      "description": "It looks for code that runs on load, not for harmful behaviour in the weights. A model whose weights were altered to carry a backdoor, or that was trained on poisoned data, contains no unsafe call and scans clean, as does any file in a format that cannot hold code, such as safetensors; ModelScan's own documentation notes that weights can be manipulated in such formats. Backdoor and poisoning checks are separate techniques."
+      "description": "It looks for code that runs on load, not for harmful behaviour in the weights. A model whose weights were altered to carry a backdoor, or that was trained on poisoned data, contains no unsafe call and scans clean. Files in formats that cannot hold code, such as safetensors, are skipped, not checked, though the summary still says no issues were found; ModelScan's documentation notes that weights can be manipulated in such formats too. Backdoor and poisoning checks are separate techniques."
     }
   ],
   "resources": [
@@ -119,22 +118,22 @@
   ],
   "sample_claims": [
     {
-      "text": "Every third-party model file admitted to the internal model registry was scanned before first load, and none had an unresolved critical or high-severity finding.",
+      "text": "No third-party model file in the bank's registry imports a function on the bank's list of unsafe calls, such as those that run system commands.",
       "assuranceGoal": "security",
       "domain": "finance"
     },
     {
-      "text": "No serialised model in the deployment package imports operating-system, network or code-execution functions on the scanner's unsafe list.",
+      "text": "No TensorFlow model in the deployment package contains a ReadFile or WriteFile operation, which would let it read or change files on the host machine.",
       "assuranceGoal": "security",
       "domain": "general"
     },
     {
-      "text": "Every Lambda layer in the contractor's delivered models was reviewed against its source code and approved before deployment to factory devices.",
+      "text": "The contractor's delivered Keras models contain no Lambda layer, which can hold arbitrary Python code, among their top-level layers.",
       "assuranceGoal": "security",
       "domain": "manufacturing"
     },
     {
-      "text": "User-uploaded checkpoints are scanned with the current scanner release before any shared job loads them, and every file the loader opens is covered by the scan.",
+      "text": "The university's shared computing cluster loads no uploaded pickle-format model file unless the malicious-code scanner has read the file and raised no alert.",
       "assuranceGoal": "security",
       "domain": "education"
     }

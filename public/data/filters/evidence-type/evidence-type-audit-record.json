@@ -2,16 +2,18 @@
   "tag": {
     "name": "evidence-type/audit-record",
     "slug": "evidence-type-audit-record",
-    "count": 7,
+    "count": 8,
     "category": "evidence-type"
   },
   "techniques": [
     {
-      "slug": "mlflow-experiment-tracking",
-      "name": "MLflow Experiment Tracking",
-      "description": "MLflow Tracking is the part of the open-source MLflow platform that records each run of a machine learning training script. Developers add logging calls to their code, or switch on automatic logging for supported libraries. Each run's record holds its parameters (the settings chosen, including hyperparameters, which are fixed before training), its metrics (results such as accuracy), the code version, its start and end times, and output files called artefacts, such as the trained model. Runs are grouped into experiments that can be searched and compared in a web interface, and they stay on the developer's machine unless a shared tracking server is set up. The result is a dated record of how each model was built, which a reviewer can use to see what was tried and which run produced the deployed model, but only for what was actually logged.",
+      "slug": "runtime-monitoring-and-circuit-breakers",
+      "name": "Runtime Monitoring and Circuit Breakers",
+      "description": "Runtime monitoring and circuit breakers observe a deployed AI service and restrict model calls when configured signals breach specified limits. In the closed state, requests pass through and recent failures are counted, while an open breaker rejects requests or provides a configured fallback, such as a cached answer, a simpler model, a rule-based default or referral to a person. After a waiting period, the half-open state permits a few trial calls and closes again only if they succeed. Breaker libraries usually count failed calls, so model-related triggers have to be added, such as low prediction confidence, which can be checked on each request, or an input-drift score (how far incoming data has moved from the training data), which needs a batch of recent inputs; accuracy usually needs later outcome labels. Logs record state changes and triggering signals, supporting review of why the service was restricted without guaranteeing that the fallback is safe.",
       "assurance_goals": [
         "General",
+        "Reliability",
+        "Safety",
         "Transparency"
       ],
       "tags": [
@@ -19,11 +21,189 @@
         "applicable-models/requirements/black-box",
         "data-requirements/no-special-requirements",
         "data-type/any",
+        "evidence-type/quantitative-metric",
+        "lifecycle-stage/system-deployment",
+        "lifecycle-stage/system-deployment/system-use-and-monitoring",
+        "technique-type/algorithmic",
+        "assurance-goal-category/general",
+        "assurance-goal-category/general/runtime-safeguards",
+        "assurance-goal-category/reliability",
+        "assurance-goal-category/reliability/shift-detection",
+        "assurance-goal-category/safety",
+        "assurance-goal-category/safety/monitoring",
+        "assurance-goal-category/transparency",
+        "assurance-goal-category/transparency/audit-trail",
+        "expertise-needed/software-engineering",
+        "expertise-needed/ml-engineering",
+        "evidence-type/audit-record"
+      ],
+      "example_use_cases": [
+        {
+          "goal": "Safety",
+          "description": "A hospital's diagnostic-support service stops showing model suggestions to clinicians when the share of low-confidence predictions or the input drift score passes preset limits, for example after a scanner software update changes the images. A notice tells staff the standard workflow applies until engineers reset the breaker."
+        },
+        {
+          "goal": "Reliability",
+          "description": "An online retailer's platform team puts a breaker around its recommendation model. If timeouts, or the share of empty or repeated recommendation lists, pass a set limit over ten minutes, shoppers are shown a simple best-seller list instead. The team uses the log of trips to decide whether a new model version is stable enough to keep in service."
+        },
+        {
+          "goal": "Transparency",
+          "description": "A bank's credit-scoring service records every breaker state change, the metric that triggered it and the fallback used in an audit log. Model risk reviewers read the log each month to see how often, when and why the model was restricted, and whether the thresholds need revisiting."
+        },
+        {
+          "goal": "General",
+          "description": "An airline's customer-service assistant is wrapped in a circuit breaker that counts timeouts, blocked outputs and refusals. When they pass a limit after a faulty release, traffic switches to a scripted menu and the on-call engineer is paged, so the faulty version is stopped quickly without waiting for a manual decision."
+        }
+      ],
+      "limitations": [
+        {
+          "description": "Thresholds are hard to set. Too tight and the breaker trips on normal variation and withdraws a working service. Too loose and it stays closed through a real failure. Good settings need historical data from the live system, which is scarce at launch."
+        },
+        {
+          "description": "Model-level triggers are proxies for correctness. Drift scores and confidence can look normal while the model is confidently wrong, so a breaker that never trips is not evidence that predictions are right."
+        },
+        {
+          "description": "The breaker acts only after a limit is passed, so harmful outputs can reach users before it opens, and it cannot be relied on to prevent harm from a single bad output. Gradual degradation and slow attacks can stay inside the limits, because each reading is acceptable while the cumulative effect is harmful. Catching them needs separate trend analysis or delayed accuracy checks alongside the breaker."
+        },
+        {
+          "description": "The breaker only moves the risk to the fallback. A cached answer, a simpler model or a human referral must itself be tested, and referral fails if reviewers cannot absorb a sudden diversion of traffic."
+        },
+        {
+          "description": "Tripping has a cost. A false trip withdraws a working service from users who may depend on it in time-critical settings, and closing the breaker again after a fixed cooldown, or on a few easy trial requests, can restore traffic before the underlying fault is fixed."
+        }
+      ],
+      "resources": [
+        {
+          "title": "Circuit Breaker pattern — Azure Architecture Center",
+          "url": "https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker",
+          "source_type": "documentation",
+          "authors": [
+            "claytonsiemens77"
+          ],
+          "citationKey": "claytonsiemens77CircuitBreakerPattern",
+          "abstract": "Learn how to handle faults that might take varying amounts of time to fix when applications connect to a remote service or resource."
+        },
+        {
+          "title": "pybreaker: Python implementation of the Circuit Breaker pattern",
+          "url": "https://github.com/danielfm/pybreaker",
+          "source_type": "software_package",
+          "citationKey": "martinsPybreakerPythonImplementation2026",
+          "abstract": "Python implementation of the Circuit Breaker pattern."
+        },
+        {
+          "title": "Evidently: open-source ML and LLM observability framework",
+          "url": "https://github.com/evidentlyai/evidently",
+          "source_type": "software_package",
+          "citationKey": "EvidentlyOpensourceML2026",
+          "abstract": "Evidently is ​​an open-source ML and LLM observability framework. Evaluate, test, and monitor any AI-powered system or data pipeline. From tabular data to Gen AI. 100+ metrics."
+        },
+        {
+          "title": "Release It! Design and Deploy Production-Ready Software",
+          "url": "https://pragprog.com/titles/mnee2/release-it-second-edition/",
+          "source_type": "technical_paper",
+          "authors": [
+            "Michael Nygard"
+          ],
+          "publication_date": "2018-01",
+          "citationKey": "ReleaseItDesign",
+          "abstract": "Design your application for maximum uptime, performance, and return on investment in the face of the harsh realities of the real world."
+        },
+        {
+          "title": "Hidden Technical Debt in Machine Learning Systems",
+          "url": "https://proceedings.neurips.cc/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html",
+          "source_type": "technical_paper",
+          "authors": [
+            "D. Sculley",
+            "Gary Holt",
+            "Daniel Golovin",
+            "Eugene Davydov",
+            "Todd Phillips",
+            "Dietmar Ebner",
+            "Vinay Chaudhary",
+            "Michael Young",
+            "Jean-François Crespo",
+            "Dan Dennison"
+          ],
+          "publication_date": "2015",
+          "citationKey": "sculleyHiddenTechnicalDebt2015",
+          "abstract": "Machine learning offers a fantastically powerful toolkit for building useful complexprediction systems quickly. This paper argues it is dangerous to think ofthese quick wins as coming for free. Using the software engineering frameworkof technical debt, we find it is common to incur massive ongoing maintenancecosts in real-world ML systems. We explore several ML-specific risk factors toaccount for in system design. These include boundary erosion, entanglement,hidden feedback loops, undeclared consumers, data dependencies, configurationissues, changes in the external world, and a variety of system-level anti-patterns."
+        },
+        {
+          "title": "CircuitBreaker — Martin Fowler",
+          "url": "https://martinfowler.com/bliki/CircuitBreaker.html",
+          "source_type": "tutorial",
+          "authors": [
+            "Martin Fowler"
+          ],
+          "citationKey": "fowlerCircuitBreakerMartinFowler",
+          "abstract": "You use software circuit breakers on connections to remote services. These breakers trip when the supplier becomes unresponsive, once tripped the breaker no longer calls the supplier until reset."
+        },
+        {
+          "title": "Amazon SageMaker Model Monitor: A System for Real-Time Insights into Deployed Machine Learning Models",
+          "url": "https://doi.org/10.1145/3534678.3539145",
+          "source_type": "application_paper",
+          "authors": [
+            "David Nigenda",
+            "Zohar Karnin",
+            "Muhammad Bilal Zafar",
+            "Raghu Ramesha",
+            "Alan Tan",
+            "Michele Donini",
+            "Krishnaram Kenthapadi"
+          ],
+          "publication_date": "2022-8-14",
+          "citationKey": "nigendaAmazonSageMakerModel2022",
+          "abstract": "With the increasing adoption of machine learning (ML) models and systems in high-stakes settings across different industries, guaranteeing a model's performance after deployment has become crucial. Monitoring models in production is a critical aspect of ensuring their continued performance and reliability. We present Amazon SageMaker Model Monitor, a fully managed service that continuously monitors the quality of machine learning models hosted on Amazon SageMaker. Our system automatically detects data, concept, bias, and feature attribution drift in models in real-time and provides alerts so that model owners can take corrective actions and thereby maintain high quality models. We describe the key requirements obtained from customers, system design and architecture, and methodology for detecting different types of drift. Further, we provide quantitative evaluations followed by use cases, insights, and lessons learned from more than two years of production deployment."
+        }
+      ],
+      "complexity_rating": 3,
+      "computational_cost_rating": 2,
+      "related_techniques": [
+        "api-usage-pattern-monitoring",
+        "signal-temporal-logic-monitoring"
+      ],
+      "sample_claims": [
+        {
+          "text": "The diagnostic-support service stops showing model suggestions to clinicians within one minute once more than 10% of the past hour's predictions have a confidence below 60%.",
+          "domain": "healthcare",
+          "assuranceGoal": "safety"
+        },
+        {
+          "text": "While its model is failing, the fraud-scoring service returns a decision within 300 milliseconds on at least 99.9% of transactions.",
+          "domain": "finance",
+          "assuranceGoal": "reliability"
+        },
+        {
+          "text": "The river-level forecasting service refers the forecast to a duty forecaster, instead of issuing the model's, whenever an input lies outside that input's range over the past ten years.",
+          "domain": "environmental",
+          "assuranceGoal": "reliability"
+        },
+        {
+          "text": "For every period when model calls were restricted, the service's log names the signal that caused the restriction.",
+          "domain": "general",
+          "assuranceGoal": "transparency"
+        },
+        {
+          "text": "The platform's log gives the start and end time of every period when it restricts calls to the model.",
+          "domain": "general",
+          "assuranceGoal": "general"
+        }
+      ]
+    },
+    {
+      "slug": "mlflow-experiment-tracking",
+      "name": "MLflow Experiment Tracking",
+      "description": "MLflow Tracking is the part of the open-source MLflow platform that records each run of a machine learning training script. Developers add logging calls to their code, or switch on automatic logging for supported libraries. Each run's record holds its parameters (the settings chosen, including hyperparameters, which are fixed before training), its metrics (results such as accuracy), the code version (recorded automatically only if the code is kept in a repository of the version-control tool Git), its start and end times, and output files called artefacts, such as the trained model. Runs are grouped into experiments that can be searched and compared in a web interface, and they stay on the developer's machine unless a shared tracking server is set up. The result is a dated record of how each model was built, which a reviewer can use to see what was tried and which run produced the deployed model, but only for what was actually logged.",
+      "assurance_goals": [
+        "General",
+        "Transparency"
+      ],
+      "tags": [
+        "applicable-models/architecture/model-agnostic",
+        "data-requirements/no-special-requirements",
+        "data-type/any",
         "evidence-type/documentation",
         "evidence-type/audit-record",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/software-engineering",
-        "expertise-needed/data-engineering",
         "technique-type/process",
         "assurance-goal-category/general",
         "assurance-goal-category/general/documentation-and-records",
@@ -31,12 +211,15 @@
         "assurance-goal-category/transparency/audit-trail",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-documentation",
-        "lifecycle-stage/model-development/model-selection-and-training"
+        "lifecycle-stage/model-development/model-selection-and-training",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/data-engineering"
       ],
       "example_use_cases": [
         {
           "goal": "Transparency",
-          "description": "A hospital group develops a diagnostic imaging model across three sites. Ahead of an external assessment, the team exports the logged runs, with the parameters, evaluation metrics, code version and time of each run, so the assessor can see every configuration tried and trace the submitted model to the run that produced it."
+          "description": "A hospital group develops a diagnostic imaging model across three sites. Ahead of an external assessment, the team exports the logged runs, with the parameters, evaluation metrics, code version and time of each run. The assessor can see every configuration that was logged, trace the submitted model to the run that produced it, and ask how the team made sure that all runs were logged."
         },
         {
           "goal": "General",
@@ -44,12 +227,12 @@
         },
         {
           "goal": "Transparency",
-          "description": "An energy company's data science team keeps every hyperparameter search for its demand-forecasting models on a shared tracking server. When an internal auditor asks why one configuration went live, the team shows the full set of runs searched, their metrics and when each was logged, and the run chosen for deployment."
+          "description": "An energy company's data science team logs its hyperparameter searches for demand-forecasting models to a shared tracking server. When an internal auditor asks why one configuration went live, the team shows the runs logged for that search, their metrics and when each was logged, and the run chosen for deployment."
         }
       ],
       "limitations": [
         {
-          "description": "The record holds only what developers log, plus the default set that automatic logging picks up for supported libraries. A preprocessing choice made in a notebook and never logged is absent, and the log gives no sign that anything is missing, so the audit trail is only as complete as the team's logging habits."
+          "description": "The record holds only what developers log, plus the default set that automatic logging picks up for supported libraries. A preprocessing choice that is never logged is absent. The code version is stored automatically only for code in a Git repository, and by default it is the latest commit (saved version), so edits made since then do not show. The log does not flag these gaps, so the audit trail is only as complete as the team's logging habits."
         },
         {
           "description": "Dataset tracking stores metadata about a dataset, such as its name, a hash of its contents and where it came from, not the data itself. A logged run can show which dataset was used but cannot restore it, so reproducing a result needs the data to be versioned or retained separately."
@@ -152,22 +335,22 @@
       ],
       "sample_claims": [
         {
-          "text": "All experimental configurations and hyperparameters tested during model development are centrally logged with their corresponding performance outcomes",
+          "text": "Every training job run on the project's computers has an entry on the shared tracking server with its hyperparameters and performance results.",
           "domain": "general",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The deployed fraud-detection model can be traced to the logged run that produced it, including that run's parameters, code version and evaluation metrics",
+          "text": "The deployed fraud-detection model can be traced to the logged run that produced it.",
           "domain": "finance",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "Changes in parameters, code version and evaluation metrics between successive releases of the clinical risk model are recorded in the tracking log and available to the clinical safety team before each release",
+          "text": "For each release of the clinical risk model, the tracking log holds a value for every setting in the training configuration file.",
           "domain": "healthcare",
           "assuranceGoal": "general"
         },
         {
-          "text": "The development log for the demand-forecasting model is held on an access-controlled, backed-up tracking server, and no run has been deleted since the model was approved",
+          "text": "The project still holds the training settings and test results of every version of the demand-forecasting model it has released, including withdrawn ones.",
           "domain": "energy",
           "assuranceGoal": "transparency"
         }
@@ -183,14 +366,9 @@
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "data-requirements/no-special-requirements",
         "data-type/any",
-        "evidence-type/documentation",
         "evidence-type/audit-record",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/software-engineering",
-        "expertise-needed/data-engineering",
         "technique-type/process",
         "assurance-goal-category/general",
         "assurance-goal-category/general/documentation-and-records",
@@ -198,7 +376,10 @@
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-documentation",
         "assurance-goal-category/transparency",
-        "assurance-goal-category/transparency/audit-trail"
+        "assurance-goal-category/transparency/audit-trail",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/data-engineering",
+        "expertise-needed/software-engineering"
       ],
       "example_use_cases": [
         {
@@ -211,7 +392,7 @@
         },
         {
           "goal": "Transparency",
-          "description": "A flood-forecasting agency versions its river-sensor calibration data and the feature-extraction steps that use it. When a forecast is challenged, an independent reviewer can see from the version history who changed the calibration data and when, and which model release was trained on each version."
+          "description": "A flood-forecasting agency versions its river-sensor calibration data and the feature-extraction steps that use it. When a forecast is challenged, an independent reviewer can see from the version history the recorded author and date of each committed change to the calibration data, and which model release was trained on each version."
         },
         {
           "goal": "General",
@@ -220,7 +401,7 @@
       ],
       "limitations": [
         {
-          "description": "DVC records only what has been added to it and committed to Git. Data edited outside DVC, or changes that were never committed, leave no trace, and nothing in the history shows what is missing, so the record is only as complete as the team's habits."
+          "description": "The history is only as complete and trustworthy as the team's habits. Data edited outside DVC, or changes never committed, leave no trace in it, and nothing in it shows what is missing. The names and dates come from Git, which lets the person committing set both and lets past commits be rewritten. A team relying on the history as an audit trail should therefore sign its commits, so their source can be verified, and restrict who can overwrite the shared Git repository."
         },
         {
           "description": "Lineage exists only for steps defined as DVC pipeline stages. A study of 56 open-source projects found that 85.7% used only DVC's versioning and tracking feature, so a project that uses DVC may hold no record of how its data was preprocessed or its model trained."
@@ -232,7 +413,7 @@
           "description": "Scale costs time and storage. A changed data file is stored again as a new copy, and the documentation notes that operations such as pulling become slow with tens of thousands of files, pointing teams that need to branch and merge large datasets in object storage to a different tool."
         },
         {
-          "description": "When several people change the same data files or pipeline, merge conflicts in DVC's tracking files have to be resolved by hand. Without agreed branching rules the history becomes hard to trust."
+          "description": "When several people change the same data or pipeline, their versions can conflict. DVC can combine changes to different files in a tracked directory once its merge driver (an add-on to Git's merging) is set up, and can regenerate the pipeline lock file. But if two people change the same data file, someone must pick one version or merge the contents by hand. Clashing edits to the pipeline definition are also settled by hand, so teams need agreed rules for changing shared data."
         }
       ],
       "resources": [
@@ -296,31 +477,32 @@
       "acronym": "DVC",
       "related_techniques": [
         "mlflow-experiment-tracking",
-        "datasheets-for-datasets"
+        "datasheets-for-datasets",
+        "cyclonedx-ml-bom"
       ],
       "sample_claims": [
         {
-          "text": "The training dataset's lineage is traceable from the original data sources through every preprocessing step to the trained model",
+          "text": "The training dataset's lineage is traceable from the original data sources through every preprocessing step to the trained model.",
           "domain": "healthcare",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The dataset version and pipeline configuration behind any prior release of the credit-scoring model are recorded in version control and can be restored for inspection",
+          "text": "The training data behind each release of the credit-scoring model can be restored unchanged until the lender's retention period for that data ends.",
           "domain": "finance",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "All modifications to sensor calibration data and feature extraction steps are documented with timestamps and author attribution",
+          "text": "Every change to the sensor calibration data in the project's version history carries a digital signature that matches its named author.",
           "domain": "environmental",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "Each release of the defect-detection model is tagged in version control with the record of the training data and pipeline settings that produced it",
+          "text": "Each release of the defect-detection model is tagged in version control with the record of the training data and pipeline settings that produced it.",
           "domain": "manufacturing",
           "assuranceGoal": "general"
         },
         {
-          "text": "Every committed change to the training data since the model was first approved can be listed, with date and author, from the project's version history before each new release is signed off",
+          "text": "The training data files now in use are byte-for-byte the same as the versions recorded in the project's history.",
           "domain": "general",
           "assuranceGoal": "general"
         }
@@ -329,7 +511,7 @@
     {
       "slug": "api-usage-pattern-monitoring",
       "name": "API Usage Pattern Monitoring",
-      "description": "API usage pattern monitoring examines how each account uses a deployed model's API, to catch misuse that no single request reveals. The monitor keeps a running record per account and compares it with a baseline of normal use, raising an alert when the account departs from it. Published detectors for model theft show two ways to do this: one tests whether the distances between an account's successive queries follow the bell-shaped pattern that ordinary use produces, and another estimates how much of the model's behaviour the account's queries and responses would let someone rebuild. Providers also score how often an account triggers content filters or repeats jailbreak attempts, and send high scores for review. The output is a log of alerts and the actions taken, which gives a dated record of how the API was used compared with the uses it was approved for.",
+      "description": "API usage pattern monitoring examines how each account uses a deployed model's API (the interface other software uses to send the model requests), to catch misuse that no single request reveals. The monitor keeps a running record per account and raises an alert when a score computed from it crosses a threshold, often one set from normal use. Published detectors for model theft, or extraction, where someone copies a model by querying it many times, work in two ways: PRADA measures the distance (how different two inputs are) from each new query to the closest earlier one given the same prediction, and tests whether these distances follow the bell-shaped pattern of ordinary use; Kesarwani et al. estimate how much of the model's behaviour someone could rebuild from the account's queries and responses. Providers also score how often an account triggers content filters or repeats jailbreak attempts (prompts meant to get round a model's safety rules), and send high scores for review. The output is a dated log of alerts and actions taken, which can be compared with the uses the API was approved for.",
       "assurance_goals": [
         "Security",
         "Safety",
@@ -350,12 +532,9 @@
         "lifecycle-stage/system-deployment/system-use-and-monitoring",
         "technique-type/algorithmic",
         "evidence-type/quantitative-metric",
-        "evidence-type/documentation",
         "evidence-type/audit-record",
         "expertise-needed/security",
-        "expertise-needed/software-engineering",
-        "expertise-needed/statistics",
-        "expertise-needed/human-factors"
+        "expertise-needed/data-engineering"
       ],
       "example_use_cases": [
         {
@@ -364,7 +543,7 @@
         },
         {
           "goal": "Security",
-          "description": "A company selling traffic-sign recognition as a paid API tests whether the spacing between each customer's successive image queries follows the pattern ordinary use produces. Accounts whose queries look synthetic and widely spread, as in model-copying attacks, are flagged for investigation and possible suspension."
+          "description": "A company selling traffic-sign recognition as a paid API measures how far each new image is from the same customer's closest earlier image given the same sign label. Accounts whose distances bunch at a few values, as in several attacks that copy a model using synthetic images, are flagged for investigation and possible suspension. The threshold is first tuned on normal traffic, because frames filmed in sequence can also raise alerts."
         },
         {
           "goal": "Safety",
@@ -381,10 +560,10 @@
       ],
       "limitations": [
         {
-          "description": "Anomalies are defined against a baseline of normal use, and ordinary users can be unusual. In PRADA's tests, legitimate queries made of consecutive frames from a sequence triggered false alarms at stricter settings, so the alert threshold has to be tuned to each model and use case."
+          "description": "Alert thresholds are often set from normal use, and ordinary users can be unusual. In PRADA's tests, legitimate queries made of consecutive frames from a sequence triggered false alarms at stricter settings, so the threshold has to be tuned to each model and use case."
         },
         {
-          "description": "A patient attacker can stay inside normal limits by querying slowly, adding dummy queries or spreading queries across many accounts. PRADA's authors show that padding queries raises the attacker's cost three to ten times, and that multiple accounts defeat per-account analysis."
+          "description": "A patient attacker can stay inside normal limits by querying slowly, adding dummy queries or spreading queries across many accounts. PRADA's authors estimate that hiding an attack with dummy queries takes at least three to ten of them for each useful one, and say that enough accounts would defeat their test, because it looks at one account at a time. Kesarwani et al. also score groups of accounts together, but tested this only on decision trees."
         },
         {
           "description": "Useful monitoring needs request content, or features of it, to be logged and sometimes read by reviewers. For sensitive applications that may be unlawful or unacceptable, and Microsoft notes that detection may be less accurate when human review is switched off for such customers."
@@ -393,7 +572,7 @@
           "description": "Detectors keep state for every account. PRADA's authors estimate a few gigabytes in total for a few hundred clients of an image model, and the cost rises with traffic and with the retention period set for audit evidence."
         },
         {
-          "description": "The published extraction detectors were tested on small models, decision trees in one case and image classifiers in the other, against simulated attackers. Kesarwani et al. describe their warning as approximate, so an alert is a lead for investigation, not proof of theft."
+          "description": "The published extraction detectors were tested on small models, decision trees in one case and image classifiers in the other, against simulated attackers. An alert can come only after a run of queries: PRADA needs about 100 before it can test an account, so some information about the model has already been given away. Kesarwani et al. describe their warning as approximate, so an alert is a lead for investigation, not proof of theft."
         }
       ],
       "resources": [
@@ -421,9 +600,16 @@
           "title": "langfuse",
           "url": "https://github.com/langfuse/langfuse",
           "source_type": "software_package",
-          "publication_date": "2026-10-09T09:09:41Z",
           "citationKey": "Langfuse2026",
           "abstract": "🪢 Open source agent evals & observability: Trace, evaluate, and improve LLM applications with one open platform."
+        },
+        {
+          "title": "PRADA: Protecting Against DNN Model Stealing Attacks (SSGAalto)",
+          "url": "https://github.com/SSGAalto/prada-protecting-against-dnn-model-stealing-attacks",
+          "source_type": "software_package",
+          "publication_date": "2019",
+          "citationKey": "PRADAProtectingDNN2026",
+          "abstract": "Reference implementation of the PRADA model stealing defense. IEEE Euro S&P 2019."
         },
         {
           "title": "Model Extraction Warning in MLaaS Paradigm",
@@ -455,26 +641,27 @@
         }
       ],
       "related_techniques": [
-        "runtime-monitoring-and-circuit-breakers"
+        "runtime-monitoring-and-circuit-breakers",
+        "model-extraction-defence-testing"
       ],
       "sample_claims": [
         {
-          "text": "The fraud API logs alerts from the configured query-distance detector so the security team can investigate suspected extraction-style sequences.",
+          "text": "The fraud API flags at least 90% of simulated attempts to copy its model from one account before the copy reproduces half of the model's fraud alerts.",
           "domain": "finance",
           "assuranceGoal": "security"
         },
         {
-          "text": "The clinical assistant records recurring harmful-content classifier flags by frequency and severity for the stated monitoring period.",
+          "text": "The clinical assistant's usage monitor flags at least 95% of accounts that ask three or more times in a week for a way to harm a patient.",
           "domain": "healthcare",
           "assuranceGoal": "safety"
         },
         {
-          "text": "The education API makes its request-volume summaries, monitoring settings and alert histories available for review of actual usage.",
+          "text": "The education API's log shows the action taken on every misuse alert raised in the past 12 months.",
           "domain": "general",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The moderation API records recurring harmful-content signals and the resulting safety-review alerts.",
+          "text": "The social platform's post-writing API refers every account that triggers its harmful-content filter more than three times in a day to a safety reviewer.",
           "domain": "content moderation",
           "assuranceGoal": "safety"
         }
@@ -483,26 +670,26 @@
     {
       "slug": "model-signing",
       "name": "Model Signing",
-      "description": "Model signing lets the publisher of a machine-learning model attach a cryptographic signature to the model's files, so that anyone who later loads them can check who released them and that no file has changed since. Under the Open Source Security Foundation's Model Signing (OMS) specification and its reference tool, model-signing, the publisher computes a hash (a short fingerprint that changes if a single byte of the file changes) of every file in the model directory, such as weights, configuration, tokeniser and any dataset files kept with them, lists the hashes in a sorted manifest and signs the manifest, producing a detached signature file kept beside the model. The signature can be made with the publisher's own key, with a certificate from an organisation's certificate authority, or through Sigstore, which issues a short-lived certificate tied to a verified online identity, such as a person's account or a build pipeline's, and records each signing event in a transparency log, an append-only record that can be inspected afterwards. Before loading, the consumer verifies the signature against the signer it expects, recomputes every hash and rejects the model if any listed file differs or is missing or, unless that check is switched off, an unlisted file has appeared, so the evidence is a pass or fail tied to a named signer and an exact set of files. Unlike the unsigned file hashes kept by data-versioning tools, it shows who stands behind the files, and unlike a watermark, which is trained into the weights so that it survives in an altered copy, it is broken by any change; it says nothing about how the model behaves or what it was trained on.",
+      "description": "Model signing attaches a cryptographic signature to a machine-learning model's files, so that anyone who loads them can check who released them and that they are unchanged. Under the Open Source Security Foundation's Model Signing (OMS) specification, the publisher computes a hash (a short fingerprint that changes if the file changes) for each file in the model folder, except version-control (Git) files and any paths it chooses to leave out, and signs the list of hashes. It signs with its own secret key, with a certificate from an authority that vouches for its identity, or through Sigstore, a service that ties the signature to a verified online identity, such as a build pipeline's, and records it in a transparency log whose entries cannot be altered. Before loading, the user checks the signature against the signer they expect and recomputes the hashes; by default the check fails if a signed file has changed or is missing, or an unlisted file has appeared outside the left-out paths. The result is a pass or fail for a named signer and a fixed list of files, and says nothing about how the model behaves or what it was trained on.",
       "assurance_goals": [
         "Security"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/security",
-        "assurance-goal-category/security/protection",
+        "assurance-goal-category/security/detection",
         "data-requirements/no-special-requirements",
         "data-type/any",
         "evidence-type/audit-record",
-        "expertise-needed/security",
-        "expertise-needed/software-engineering",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
         "lifecycle-stage/system-deployment",
         "lifecycle-stage/system-deployment/system-implementation",
-        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning"
+        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/cryptography",
+        "expertise-needed/security"
       ],
       "example_use_cases": [
         {
@@ -524,19 +711,19 @@
       ],
       "limitations": [
         {
-          "description": "It shows who released the files and that they have not changed, nothing more. A model carrying a malicious pickle payload, a backdoor or the effects of poisoned training data verifies perfectly if its publisher signed it, whether through carelessness or because the publisher's own pipeline was compromised before signing. The originating paper states that signing tells the user nothing about what a model does or how it was produced, so content checks are still needed."
+          "description": "It shows who released the files, which unsigned file hashes do not, and that they have not changed, nothing more. A model file that runs harmful code when opened, one with a hidden backdoor or one trained on poisoned data still verifies if its publisher signed it, whether through carelessness or because its own pipeline was compromised first. The originating paper states that signing tells the user nothing about what a model does or how it was produced, so content checks are still needed."
         },
         {
-          "description": "A valid signature is only as good as the consumer's check of who made it. A model signed with an attacker's own identity, or by an account named to look like a well-known organisation (a documented attack on model hubs), verifies cleanly unless the verifier insists on the specific identity, certificate or public key it expects. Consumers need a maintained list of trusted signers for each model source."
+          "description": "A valid signature is only as good as the consumer's check of who made it. A model signed with an attacker's own identity, or by an account named to look like a well-known organisation (a documented attack on model hubs), verifies cleanly unless the verifier insists on the specific identity, certificate or public key it expects. Old and withdrawn versions still verify too. Consumers need a maintained list of trusted signers, and of approved versions, for each model source."
         },
         {
-          "description": "A stolen signing key, or a compromised account at the identity provider used for Sigstore signing, produces valid signatures. With Sigstore every signature is recorded in a transparency log, so a publisher that monitors the log for its own identity can spot signatures it did not make; with the key and certificate methods the specification does not require a log entry, so misuse of a key may go unnoticed."
+          "description": "A stolen signing key, or a compromised account used for Sigstore signing, produces valid signatures. Sigstore logs every signature, so a publisher that watches the log can spot ones it did not make; signing with a key or certificate needs no log entry, so misuse may go unnoticed. The public Sigstore log is permanent and shows the signer's identity, such as an email address or pipeline name, so a team signing confidential models may need a private Sigstore service, a key or a certificate instead."
         },
         {
-          "description": "Any change to the files breaks verification, including legitimate ones such as quantisation, conversion to another file format or adding a file. Each derived model needs a new signature from whoever produced it, and that signature says nothing about how the derivative relates to the signed original; recording that relationship needs a separate provenance record, such as the pedigree section of an ML-BOM."
+          "description": "Any change to the signed files breaks verification, even a legitimate one such as quantisation (storing the weights at lower precision) or conversion to another format. A watermark, by contrast, is trained into the weights to survive changes. Each derived model needs a new signature from whoever produced it, which says nothing about its relation to the signed original. Recording that link needs a separate record, such as an ML-BOM (a bill of materials listing a model's components and sources)."
         },
         {
-          "description": "It protects only where verification is enforced. Most models on public hubs are unsigned (fewer than 2% of Hugging Face models used the hub's GPG commit-signing option, per studies the originating paper cites), and an unchecked signature protects nobody. Verification re-hashes every file, and hashing dominates the cost: a 1 TB file took about 13 minutes on a 128-vCPU server in the originating paper's benchmark, which matters if very large models are verified at every load."
+          "description": "It protects only where verification is enforced. Most models on public hubs are unsigned (fewer than 2% of Hugging Face models used its commit-signing option, per studies the originating paper cites). Verification re-hashes every signed file, which matters if very large models are checked at every load: a 1 TB file took about 13 minutes on a 128-vCPU server when hashed in 1 GB pieces, and the default of hashing each file whole is slower for large files."
         }
       ],
       "resources": [
@@ -544,12 +731,14 @@
           "title": "OpenSSF Model Signing (OMS) Specification, Version 1.0",
           "url": "https://github.com/ossf/model-signing-spec/blob/main/spec/v1.0.md",
           "source_type": "documentation",
+          "publication_date": "2026-05-15",
           "citationKey": "OpenSSFModelSigning"
         },
         {
           "title": "model-transparency (model-signing package)",
           "url": "https://github.com/sigstore/model-transparency",
           "source_type": "software_package",
+          "publication_date": "2025-10-10",
           "citationKey": "ModeltransparencyModelsigningPackage",
           "abstract": "Supply chain security for ML. Contribute to sigstore/model-transparency development by creating an account on GitHub."
         },
@@ -573,6 +762,7 @@
           "title": "Model signing with model_signing (demo notebook)",
           "url": "https://github.com/sigstore/model-transparency/blob/main/docs/demo.ipynb",
           "source_type": "tutorial",
+          "publication_date": "2025-10-10",
           "citationKey": "ModelSigningModel_signing",
           "abstract": "Supply chain security for ML. Contribute to sigstore/model-transparency development by creating an account on GitHub."
         }
@@ -581,27 +771,27 @@
       "computational_cost_rating": 2,
       "related_techniques": [
         "malicious-model-file-scanning",
-        "trigger-set-model-watermarking",
+        "cyclonedx-ml-bom",
         "zero-knowledge-proof-of-model-inference"
       ],
       "sample_claims": [
         {
-          "text": "Only model files whose signature verifies against the approved release identity are loaded by the production inference service.",
+          "text": "The production inference service loads only model files whose signature verifies against an identity on the bank's list of trusted signers.",
           "assuranceGoal": "security",
           "domain": "finance"
         },
         {
-          "text": "The model deployed in the clinical system is identical to the files signed by the vendor's release identity, with no file added, removed or changed.",
+          "text": "Every file in the clinical system's installed copy of the model is identical to the file that the vendor signed at release.",
           "assuranceGoal": "security",
           "domain": "healthcare"
         },
         {
-          "text": "Every signing event recorded in the transparency log under the organisation's signing identity corresponds to an approved model release.",
+          "text": "Every signature recorded in the transparency log under the organisation's signing identity belongs to a model version in the organisation's release register.",
           "assuranceGoal": "security",
           "domain": "general"
         },
         {
-          "text": "The pretrained detector used as the starting point for fine-tuning was verified against the supplier's published certificate before any training began.",
+          "text": "The pretrained detector used as the starting point for fine-tuning was released by the supplier itself, not by an account imitating it.",
           "assuranceGoal": "security",
           "domain": "autonomous systems"
         }
@@ -610,7 +800,7 @@
     {
       "slug": "smactr-internal-algorithmic-audit",
       "name": "SMACTR Internal Algorithmic Audit",
-      "description": "SMACTR is an internal audit procedure for AI systems, proposed by Raji and colleagues in 2020, in which an audit team inside the developing organisation but separate from the product team examines a system during development and before launch against the ethical objectives and requirements the organisation has declared for it. The audit runs in five stages, each producing set documents. In Scoping, auditors review the product requirements and the declared objectives and write an ethical review of the use case, drawing in independent domain experts and marginalised groups, and a social impact assessment; in Mapping, they map the people involved, review existing design records, interview the engineers and begin a failure modes and effects analysis (FMEA), a systematic review of the foreseeable ways the system could fail and their effects, used to rank risks for testing. In Artefact Collection, a checklist confirms that the expected development documents, such as model cards and datasheets, exist; in Testing, auditors run tests chosen from the FMEA's priorities, such as adversarial probing with tailored inputs, and rate each risk high, mid or low from its likelihood and severity in an ethical risk analysis chart; in Reflection, they set the results against the declared objectives, finalise the risk analysis and agree a remediation plan with the engineering team. The documents are kept in an algorithmic design history file, from which the auditors write a summary report that leadership can use to decide whether the system launches, changes or is abandoned.",
+      "description": "SMACTR is a five-stage internal audit procedure for AI systems (Raji et al., 2020) in which an in-house audit team separate from the product team checks a system during development and before launch against the ethical objectives the organisation has declared. In Scoping, auditors write a social impact assessment and an ethical review, drawing in independent experts and marginalised groups; in Mapping, they identify the people involved, review existing design records, interview the engineers and begin a failure modes and effects analysis (FMEA), a systematic review of how the system could fail and with what effects. In Artefact Collection, a checklist confirms that expected documents exist, such as model cards and datasheets (standard summaries of a model and of a dataset). In Testing, auditors run tests chosen from the FMEA's priorities and rate each risk high, mid or low from its likelihood and severity in an ethical risk analysis chart. In Reflection, they compare results with the declared objectives, agree a remediation plan with the engineers, and write a summary report from the collected documents (the algorithmic design history file), which leadership can use to decide whether to launch, change or abandon the system.",
       "assurance_goals": [
         "General"
       ],
@@ -619,20 +809,17 @@
         "applicable-models/requirements/black-box",
         "assurance-goal-category/general",
         "assurance-goal-category/general/governance-and-review",
-        "data-requirements/access-to-training-data",
         "data-type/any",
         "evidence-type/qualitative-report",
         "evidence-type/audit-record",
-        "expertise-needed/governance-and-audit",
-        "expertise-needed/evaluation-design",
-        "expertise-needed/safety-engineering",
-        "expertise-needed/ethics",
-        "expertise-needed/domain-expertise",
         "technique-type/process",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/model-development/model-documentation",
-        "lifecycle-stage/other/cross-cutting"
+        "lifecycle-stage/other/cross-cutting",
+        "expertise-needed/governance-and-audit",
+        "expertise-needed/ethics",
+        "data-requirements/no-special-requirements"
       ],
       "example_use_cases": [
         {
@@ -689,32 +876,48 @@
           "url": "https://drive.google.com/drive/folders/1NUSTvWObrDSkjmWTrDCxKoPkXmypguiv",
           "source_type": "tutorial",
           "citationKey": "FATWorkedExamples"
+        },
+        {
+          "title": "The medical algorithmic audit",
+          "url": "https://doi.org/10.1016/s2589-7500(22)00003-6",
+          "source_type": "application_paper",
+          "authors": [
+            "Xiaoxuan Liu",
+            "Ben Glocker",
+            "Melissa M McCradden",
+            "Marzyeh Ghassemi",
+            "Alastair K Denniston",
+            "Lauren Oakden-Rayner"
+          ],
+          "publication_date": "2022-05",
+          "citationKey": "liuMedicalAlgorithmicAudit2022"
         }
       ],
       "complexity_rating": 4,
       "computational_cost_rating": 2,
       "acronym": "SMACTR",
       "related_techniques": [
-        "algorithm-review-boards"
+        "algorithm-review-boards",
+        "red-teaming"
       ],
       "sample_claims": [
         {
-          "text": "The claims-triage model was audited before launch by a team outside its product line, through all five SMACTR stages, and the audit report and design history file are held where the risk committee can inspect them.",
+          "text": "The claims-triage model meets the insurer's declared objective of sending no more than 1% of valid claims for fraud investigation.",
           "assuranceGoal": "general",
           "domain": "finance"
         },
         {
-          "text": "Every risk rated high in the audit's ethical risk analysis chart has a remediation action agreed with the engineering team and recorded as completed, or formally accepted, before release.",
+          "text": "Every ethical risk rated high for the recommendation system has a remedy that was completed before launch.",
           "assuranceGoal": "general",
           "domain": "general"
         },
         {
-          "text": "The tests run in the audit's Testing stage were selected from the failure modes ranked highest in the FMEA, and each result is traced to the failure mode it tests.",
+          "text": "For each of its ten highest-ranked failure modes, the photo-tagging model passes the pre-launch test designed to detect it.",
           "assuranceGoal": "general",
           "domain": "general"
         },
         {
-          "text": "The documentation the audit required, including a datasheet for the chatbot's fine-tuning data and a model card, was complete before testing began, as recorded in the audit checklist.",
+          "text": "The chatbot's release file contains every document on the company's audit checklist.",
           "assuranceGoal": "general",
           "domain": "general"
         }
@@ -723,30 +926,30 @@
     {
       "slug": "c2pa-content-credentials",
       "name": "C2PA Content Credentials",
-      "description": "C2PA Content Credentials attach a signed provenance record, called a manifest, to a media file, so that whoever receives the file can see who signed it and what the signer declares (which tool produced it, whether a generative AI model created or altered it and what edits followed), and can check that the record, and the parts of the file its hash covers, have not changed since signing. Under the Coalition for Content Provenance and Authenticity (C2PA) technical specification, the tool that creates or edits the file writes statements called assertions, such as a 'created' action whose source type is trainedAlgorithmicMedia (the code for AI-generated content) and links to the earlier files it was made from, adds a cryptographic hash of the file's content, and signs the bundle with an X.509 certificate, the kind of credential used to secure websites. The manifest is usually embedded in the file, and each later edit in a supporting tool adds a new manifest that refers to the previous one, so the history travels with the file. A validator recomputes the hash and checks the signature, then reports the manifest as well-formed, valid or, if the signing certificate chains to a trust list such as the C2PA Trust List, trusted, and reports a failure when the file no longer matches its hash. If the manifest is removed, nothing in the file leads back to it unless a watermark or fingerprint (a 'soft binding') was also registered so that the manifest can be looked up in a repository, and a file without credentials says nothing about its origin; unlike trigger-set model watermarking or model signing, which mark or sign a model, it records the history of an individual output.",
+      "description": "C2PA Content Credentials attach a signed provenance record, called a manifest, to a media file, so that a recipient can see who signed it and what the signer declares, such as the tool used and whether generative AI was involved, and can check that the record and the parts of the file it covers are unchanged. Under the Coalition for Content Provenance and Authenticity (C2PA) specification, the creating or editing tool writes these statements ('assertions'), links any earlier files used ('ingredients'), adds a cryptographic hash (a code that changes if the content changes) and signs the bundle with an X.509 certificate, the kind used to secure websites. The manifest is usually embedded in the file, and each later edit in a supporting tool adds another that refers to the last. A validator reports it as well-formed (follows the specification), valid (also correctly signed and unaltered) or trusted (also signed with a certificate that traces to a trust list, such as the C2PA Trust List), and reports a failure if the file no longer matches its hash. If the manifest is removed, nothing leads back to it unless a watermark or fingerprint (a 'soft binding') was registered with a repository.",
       "assurance_goals": [
         "Transparency"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
         "applicable-models/paradigm/generative",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/transparency",
         "assurance-goal-category/transparency/audit-trail",
         "data-requirements/no-special-requirements",
         "data-type/image",
         "data-type/text",
         "evidence-type/audit-record",
-        "expertise-needed/security",
-        "expertise-needed/software-engineering",
         "technique-type/algorithmic",
         "lifecycle-stage/system-deployment",
         "lifecycle-stage/system-deployment/system-implementation",
-        "lifecycle-stage/system-deployment/system-use-and-monitoring"
+        "lifecycle-stage/system-deployment/system-use-and-monitoring",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/software-engineering",
+        "expertise-needed/security"
       ],
       "example_use_cases": [
         {
-          "description": "An image-generation service offered in the EU attaches a signed manifest to every image it returns, declaring an AI 'created' action with the service as signer, as its means of meeting the AI Act's Article 50(2) duty to mark synthetic output in a machine-readable format. Its compliance team validates a weekly sample of outputs to decide whether marking is working, and registers a watermark soft binding so that a stripped image can be matched back to its record.",
+          "description": "An image-generation service offered in the EU attaches a signed manifest to every image, declaring an AI 'created' action, and adds an invisible watermark as a second layer, because the EU's voluntary code says one technique seldom meets the AI Act's Article 50(2) duty to mark synthetic output in a machine-readable format. Its compliance team validates a weekly sample to decide whether marking works, and registers the watermark as a soft binding so a stripped image can be matched to its record.",
           "goal": "Transparency"
         },
         {
@@ -754,7 +957,7 @@
           "goal": "Transparency"
         },
         {
-          "description": "An insurer's claims app lets assessors apply an AI tool that enhances and annotates photographs of vehicle damage, and records each AI edit as an action in the photograph's manifest. When a claim is disputed, a reviewing assessor or the claimant's representative can see which changes the AI tool made and check them against the retained original, which the edited photograph's manifest cites as an ingredient.",
+          "description": "An insurer's claims app lets assessors apply an AI tool that enhances and annotates photographs of vehicle damage, and records each AI edit as an action in the photograph's manifest, with a trusted time stamp so that it stays valid after the signing certificate expires. When a claim is disputed, a reviewing assessor or the claimant's representative can see which changes the AI tool made and check them against the retained original, which the manifest cites as an ingredient.",
           "goal": "Transparency"
         },
         {
@@ -764,7 +967,7 @@
       ],
       "limitations": [
         {
-          "description": "The record is easy to lose. Anyone can remove the manifest, an attack the C2PA's own threat model expects, and the file is then an ordinary file with no link to its history unless a watermark or fingerprint soft binding was registered with a manifest repository. Because credentials are optional and removable, a file without them says nothing about its origin: the absence of a manifest cannot show that content is human-made or unaltered."
+          "description": "The record can be lost. Anyone can remove the manifest, an attack the C2PA's own threat model expects, and nothing then links the file to its history unless a watermark or fingerprint soft binding was registered with a manifest repository. A manifest without a trusted time stamp (independent proof of when it was signed) also stops being valid when the signing certificate expires. Credentials are optional, so a file without them is of unknown origin: it may be AI-generated or altered."
         },
         {
           "description": "A valid manifest shows who signed the record and that what its hash covers is unchanged, not that its statements are true. A signer can omit an AI step, a stolen key yields manifests that validate, and a camera photographing a screen signs a genuine capture of a staged scene. Validators need not check revocation, metadata such as location may sit outside the hash, and a 2026 preprint found validators disagreeing on the same file, so a result depends on the signer, validator and trust list."
@@ -781,8 +984,8 @@
       ],
       "resources": [
         {
-          "title": "Content Credentials: C2PA Technical Specification, version 2.4",
-          "url": "https://spec.c2pa.org/specifications/specifications/2.4/specs/C2PA_Specification.html",
+          "title": "Content Credentials: C2PA Technical Specification, version 2.5",
+          "url": "https://spec.c2pa.org/specifications/specifications/2.5/specs/C2PA_Specification.html",
           "source_type": "documentation",
           "citationKey": "ContentCredentialsC2PA"
         },
@@ -790,7 +993,6 @@
           "title": "c2pa-rs: Rust SDK for the C2PA specification",
           "url": "https://github.com/contentauth/c2pa-rs",
           "source_type": "software_package",
-          "publication_date": "2026-10-11T10:21:29Z",
           "citationKey": "C2parsRustSDK2026",
           "abstract": "Rust SDK for the core C2PA (Coalition for Content Provenance and Authenticity) specification"
         },
@@ -811,27 +1013,25 @@
       "complexity_rating": 3,
       "computational_cost_rating": 1,
       "acronym": "C2PA",
-      "related_techniques": [
-        "model-signing"
-      ],
+      "related_techniques": [],
       "sample_claims": [
         {
-          "text": "Every image in each weekly validation sample of the generation service's output carried a C2PA manifest, signed with a certificate that chains to the C2PA Trust List, that declares the image AI-generated.",
+          "text": "Every image that the generation service produces carries a signed provenance record that declares it AI-generated.",
           "assuranceGoal": "transparency",
           "domain": "generative AI"
         },
         {
-          "text": "In the provider's stripping and re-encoding tests, generated images whose embedded manifest had been removed were matched to their original manifest through the registered watermark soft binding.",
+          "text": "The image service's watermark leads at least 95% of images that have been resized, recompressed or captured as a screenshot back to the original provenance record.",
           "assuranceGoal": "transparency",
           "domain": "generative AI"
         },
         {
-          "text": "Every reader-submitted image published with a provenance label had a trusted manifest whose hash matched the published file.",
+          "text": "The image content of every reader photograph that the newsroom labels with its provenance is unchanged since its provenance record was signed.",
           "assuranceGoal": "transparency",
           "domain": "journalism"
         },
         {
-          "text": "Each AI edit applied to a claims photograph is recorded as an action in the photograph's signed manifest, naming the tool that made it.",
+          "text": "Every AI edit made to a claims photograph in the insurer's own editing tools is declared in the photograph's signed provenance record.",
           "assuranceGoal": "transparency",
           "domain": "insurance"
         }
@@ -840,27 +1040,27 @@
     {
       "slug": "zero-knowledge-proof-of-model-inference",
       "name": "Zero-Knowledge Proof of Model Inference",
-      "description": "A zero-knowledge proof of model inference lets the owner of a model show an outside party that one specific model, fixed in advance, turns a particular input into a particular output, without revealing the model's weights. The owner publishes a commitment to the weights, a short cryptographic fingerprint such as a hash that binds them without disclosing them, together with a verification key that fixes the model's architecture. The model's arithmetic is converted to whole numbers (quantised) and written as a system of equations called a circuit, and for each input a proving system produces a proof, of a few kilobytes to a few hundred kilobytes, that this circuit, run with weights matching the commitment, turns that input into that output; the input can be public or committed in the same way. Anyone holding the verification key can check the proof in milliseconds to seconds: it shows that the committed model gives that output for that input, while keeping the weights hidden, and says nothing about whether that model is accurate, fair or safe. Unlike homomorphic encryption, which lets a server compute on data it cannot read but gives the caller no evidence of which computation was run, and unlike model signing, which lets someone who holds a model's files check who released them, it lets someone who never sees the weights check individual outputs against them.",
+      "description": "A zero-knowledge proof of model inference lets a model's owner show an outside party that one specific model, fixed in advance, turns a given input into a given output, without revealing the model's weights (the numbers it learned in training). The owner publishes a commitment to the weights, a short cryptographic fingerprint that binds them without disclosing them, and a verification key that fixes the model's architecture. The model's arithmetic is converted to whole numbers (quantised) and written as a system of equations called a circuit; for each input, which can be public or committed in the same way, software then produces a proof, from a few to a few hundred kilobytes, that this circuit with the committed weights gives that output. Anyone holding the verification key can check the proof in milliseconds to seconds, but a valid proof says nothing about whether the model is accurate, fair or safe. Homomorphic encryption hides data from a server but does not show which computation was run, and model signing shows who released a model's files; this method lets someone who never sees the weights check individual outputs against them.",
       "assurance_goals": [
         "Transparency"
       ],
       "tags": [
         "applicable-models/architecture/neural-networks",
         "applicable-models/architecture/tree-based",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/transparency",
         "assurance-goal-category/transparency/confidential-verification",
         "data-requirements/no-special-requirements",
         "data-type/any",
         "evidence-type/audit-record",
-        "expertise-needed/cryptography",
-        "expertise-needed/ml-engineering",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/system-deployment",
         "lifecycle-stage/system-deployment/system-implementation",
-        "lifecycle-stage/system-deployment/system-use-and-monitoring"
+        "lifecycle-stage/system-deployment/system-use-and-monitoring",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/cryptography",
+        "expertise-needed/ml-engineering"
       ],
       "example_use_cases": [
         {
@@ -884,31 +1084,16 @@
           "description": "Proving costs far more than running the model. Published figures: 88 seconds per prediction of a 15-million-parameter VGG16 on CIFAR-10 images (zkCNN), about 41 minutes for an ImageNet-scale MobileNet on a large cloud server (Kang et al.), and about 13 minutes for one 2,048-token pass of a 13-billion-parameter language model on a data-centre GPU, after a one-off 16-minute commitment (zkLLM). Proving every output of a busy service is impractical, so protocols prove sampled or disputed outputs."
         },
         {
-          "description": "The proof covers a quantised, whole-number version of the model, not the floating-point model that was trained and perhaps audited, and the two can give slightly different outputs. Published attacks plant backdoors that stay dormant at full precision and activate only after quantisation, which EZKL's security notes flag. Audits and accuracy tests must therefore be run on the quantised model that is actually proved, or the commitment and the audit describe different models."
+          "description": "The proof covers a quantised, whole-number version of the model, not the floating-point model that was trained and perhaps audited, and the two can give slightly different outputs. Published attacks plant backdoors that stay dormant at full precision and activate only after quantisation, as the security notes of EZKL, a proving tool, warn. Audits and accuracy tests must therefore be run on the quantised model that is actually proved, or the commitment and the audit describe different models."
         },
         {
           "description": "The guarantee depends on configuration. If the weights are private inputs with no published commitment, a proof shows only that some weights for the stated architecture give the output. Hashing the weights inside the proof keeps them hidden but costs about as much again as proving the inference. EZKL's cheaper settings, including its Python default, bind the weights without fully hiding them, and its notes warn they can be recovered from enough proofs. The architecture is normally disclosed."
         },
         {
-          "description": "Soundness rests on the software as well as the mathematics. A compiler error that leaves the equations under-constrained can let a false proof verify, a risk EZKL's documentation names, and EZKL's proofs rely on public parameters from a multi-party set-up ceremony. Audits cover specific releases (EZKL's covered version 21), so verifiers should fix which tool versions and parameters they accept. EZKL, the most used tool, has had no open-source licence since January 2024."
+          "description": "A proof is only as sound as its cryptography and software. In December 2026 the Ethereum Foundation warned that BN254, an elliptic curve many proof systems rely on, should be treated as insecure. EZKL's makers then deprecated its public version, which has no open-source licence, and said not to use it for security-critical work. A compiler error that leaves the equations too loose can also let a false proof verify. Verifiers should fix which curve, tool version and public parameters they accept."
         }
       ],
       "resources": [
-        {
-          "title": "EZKL Documentation: Getting Started",
-          "url": "https://docs.ezkl.xyz/getting-started/",
-          "source_type": "documentation",
-          "citationKey": "EZKLDocumentationGetting",
-          "abstract": "Let's briefly preview the steps to generate and verify a model:"
-        },
-        {
-          "title": "ezkl",
-          "url": "https://github.com/zkonduit/ezkl",
-          "source_type": "software_package",
-          "publication_date": "2026-10-10T13:13:26Z",
-          "citationKey": "Ezkl2026",
-          "abstract": "Compiles a model exported to ONNX into a Halo2 circuit and proves and verifies its inference from a command line or Python. Source-available, not open source: the Apache-2.0 licence file was removed on 7 January 2024 and the repository now states only \"Copyright (c) 2026 Zkonduit Inc.\", with contributions taken under a contributor licence agreement."
-        },
         {
           "title": "Zero Knowledge Proofs for Decision Tree Predictions and Accuracy",
           "url": "https://doi.org/10.1145/3372297.3417278",
@@ -923,13 +1108,6 @@
           "citationKey": "zhangZeroKnowledgeProofs2020"
         },
         {
-          "title": "hashed-ezkl: hashing the model inputs and parameters inside the circuit (EZKL example notebook)",
-          "url": "https://github.com/zkonduit/ezkl/blob/main/examples/notebooks/hashed_vis.ipynb",
-          "source_type": "tutorial",
-          "citationKey": "HashedezklHashingModel",
-          "abstract": "ezkl is an engine for doing inference for deep learning models and other computational graphs in a zk-snark (ZKML). Use it from Python, Javascript, or the command line.  - zkonduit/ezkl"
-        },
-        {
           "title": "zkCNN: Zero Knowledge Proofs for Convolutional Neural Network Predictions and Accuracy",
           "url": "https://doi.org/10.1145/3460120.3485379",
           "source_type": "technical_paper",
@@ -940,6 +1118,13 @@
           ],
           "publication_date": "2021-11-12",
           "citationKey": "liuZkCNNZeroKnowledge2021"
+        },
+        {
+          "title": "hashed-ezkl: hashing the model inputs and parameters inside the circuit (EZKL example notebook; illustrates the method with a tool deprecated in December 2026)",
+          "url": "https://github.com/zkonduit/ezkl/blob/main/examples/notebooks/hashed_vis.ipynb",
+          "source_type": "tutorial",
+          "citationKey": "HashedezklHashingModel",
+          "abstract": "ezkl is an engine for doing inference for deep learning models and other computational graphs in a zk-snark (ZKML). Use it from Python, Javascript, or the command line.  - zkonduit/ezkl"
         }
       ],
       "complexity_rating": 4,
@@ -950,27 +1135,27 @@
       ],
       "sample_claims": [
         {
-          "text": "Every credit decision referred to the complaints process was accompanied by a proof, checked by the complaints team, that the model whose weight commitment appears in the independent audit report gives that decision on the applicant's data.",
+          "text": "For every disputed credit decision, the model described in the published audit report gives the same decision on that applicant's data.",
           "assuranceGoal": "transparency",
           "domain": "finance"
         },
         {
-          "text": "The accuracy and bias figures in the audit report were computed from outputs proven against the same weight commitment that is used in production.",
+          "text": "The model version registered for live credit decisions reproduces every prediction used to calculate the accuracy figures in the audit report.",
           "assuranceGoal": "transparency",
           "domain": "finance"
         },
         {
-          "text": "Every triage result sampled for challenge in the reporting period was supported by a proof that verified against the commitment to the validated model.",
+          "text": "Within 24 hours of the hospital challenging a result, the triage service supplies a cryptographic proof that the model version the hospital bought produces that result from that patient's data.",
           "assuranceGoal": "transparency",
           "domain": "healthcare"
         },
         {
-          "text": "For every test image submitted by the regulator's inspectors, the age-estimation service returned a proof that verified against the certified model's commitment.",
+          "text": "For any answer the regulator selects, the age-estimation service can prove, without disclosing the model's weights, that the model version it registered in advance gives that answer.",
           "assuranceGoal": "transparency",
           "domain": "online safety"
         }
       ]
     }
   ],
-  "count": 7
+  "count": 8
 }

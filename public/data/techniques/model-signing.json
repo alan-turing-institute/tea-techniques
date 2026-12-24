@@ -1,26 +1,26 @@
 {
   "slug": "model-signing",
   "name": "Model Signing",
-  "description": "Model signing lets the publisher of a machine-learning model attach a cryptographic signature to the model's files, so that anyone who later loads them can check who released them and that no file has changed since. Under the Open Source Security Foundation's Model Signing (OMS) specification and its reference tool, model-signing, the publisher computes a hash (a short fingerprint that changes if a single byte of the file changes) of every file in the model directory, such as weights, configuration, tokeniser and any dataset files kept with them, lists the hashes in a sorted manifest and signs the manifest, producing a detached signature file kept beside the model. The signature can be made with the publisher's own key, with a certificate from an organisation's certificate authority, or through Sigstore, which issues a short-lived certificate tied to a verified online identity, such as a person's account or a build pipeline's, and records each signing event in a transparency log, an append-only record that can be inspected afterwards. Before loading, the consumer verifies the signature against the signer it expects, recomputes every hash and rejects the model if any listed file differs or is missing or, unless that check is switched off, an unlisted file has appeared, so the evidence is a pass or fail tied to a named signer and an exact set of files. Unlike the unsigned file hashes kept by data-versioning tools, it shows who stands behind the files, and unlike a watermark, which is trained into the weights so that it survives in an altered copy, it is broken by any change; it says nothing about how the model behaves or what it was trained on.",
+  "description": "Model signing attaches a cryptographic signature to a machine-learning model's files, so that anyone who loads them can check who released them and that they are unchanged. Under the Open Source Security Foundation's Model Signing (OMS) specification, the publisher computes a hash (a short fingerprint that changes if the file changes) for each file in the model folder, except version-control (Git) files and any paths it chooses to leave out, and signs the list of hashes. It signs with its own secret key, with a certificate from an authority that vouches for its identity, or through Sigstore, a service that ties the signature to a verified online identity, such as a build pipeline's, and records it in a transparency log whose entries cannot be altered. Before loading, the user checks the signature against the signer they expect and recomputes the hashes; by default the check fails if a signed file has changed or is missing, or an unlisted file has appeared outside the left-out paths. The result is a pass or fail for a named signer and a fixed list of files, and says nothing about how the model behaves or what it was trained on.",
   "assurance_goals": [
     "Security"
   ],
   "tags": [
     "applicable-models/architecture/model-agnostic",
-    "applicable-models/requirements/white-box",
     "assurance-goal-category/security",
-    "assurance-goal-category/security/protection",
+    "assurance-goal-category/security/detection",
     "data-requirements/no-special-requirements",
     "data-type/any",
     "evidence-type/audit-record",
-    "expertise-needed/security",
-    "expertise-needed/software-engineering",
     "technique-type/algorithmic",
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/model-selection-and-training",
     "lifecycle-stage/system-deployment",
     "lifecycle-stage/system-deployment/system-implementation",
-    "lifecycle-stage/system-deployment/model-updating-or-deprovisioning"
+    "lifecycle-stage/system-deployment/model-updating-or-deprovisioning",
+    "applicable-models/requirements/no-model-access",
+    "expertise-needed/cryptography",
+    "expertise-needed/security"
   ],
   "example_use_cases": [
     {
@@ -42,19 +42,19 @@
   ],
   "limitations": [
     {
-      "description": "It shows who released the files and that they have not changed, nothing more. A model carrying a malicious pickle payload, a backdoor or the effects of poisoned training data verifies perfectly if its publisher signed it, whether through carelessness or because the publisher's own pipeline was compromised before signing. The originating paper states that signing tells the user nothing about what a model does or how it was produced, so content checks are still needed."
+      "description": "It shows who released the files, which unsigned file hashes do not, and that they have not changed, nothing more. A model file that runs harmful code when opened, one with a hidden backdoor or one trained on poisoned data still verifies if its publisher signed it, whether through carelessness or because its own pipeline was compromised first. The originating paper states that signing tells the user nothing about what a model does or how it was produced, so content checks are still needed."
     },
     {
-      "description": "A valid signature is only as good as the consumer's check of who made it. A model signed with an attacker's own identity, or by an account named to look like a well-known organisation (a documented attack on model hubs), verifies cleanly unless the verifier insists on the specific identity, certificate or public key it expects. Consumers need a maintained list of trusted signers for each model source."
+      "description": "A valid signature is only as good as the consumer's check of who made it. A model signed with an attacker's own identity, or by an account named to look like a well-known organisation (a documented attack on model hubs), verifies cleanly unless the verifier insists on the specific identity, certificate or public key it expects. Old and withdrawn versions still verify too. Consumers need a maintained list of trusted signers, and of approved versions, for each model source."
     },
     {
-      "description": "A stolen signing key, or a compromised account at the identity provider used for Sigstore signing, produces valid signatures. With Sigstore every signature is recorded in a transparency log, so a publisher that monitors the log for its own identity can spot signatures it did not make; with the key and certificate methods the specification does not require a log entry, so misuse of a key may go unnoticed."
+      "description": "A stolen signing key, or a compromised account used for Sigstore signing, produces valid signatures. Sigstore logs every signature, so a publisher that watches the log can spot ones it did not make; signing with a key or certificate needs no log entry, so misuse may go unnoticed. The public Sigstore log is permanent and shows the signer's identity, such as an email address or pipeline name, so a team signing confidential models may need a private Sigstore service, a key or a certificate instead."
     },
     {
-      "description": "Any change to the files breaks verification, including legitimate ones such as quantisation, conversion to another file format or adding a file. Each derived model needs a new signature from whoever produced it, and that signature says nothing about how the derivative relates to the signed original; recording that relationship needs a separate provenance record, such as the pedigree section of an ML-BOM."
+      "description": "Any change to the signed files breaks verification, even a legitimate one such as quantisation (storing the weights at lower precision) or conversion to another format. A watermark, by contrast, is trained into the weights to survive changes. Each derived model needs a new signature from whoever produced it, which says nothing about its relation to the signed original. Recording that link needs a separate record, such as an ML-BOM (a bill of materials listing a model's components and sources)."
     },
     {
-      "description": "It protects only where verification is enforced. Most models on public hubs are unsigned (fewer than 2% of Hugging Face models used the hub's GPG commit-signing option, per studies the originating paper cites), and an unchecked signature protects nobody. Verification re-hashes every file, and hashing dominates the cost: a 1 TB file took about 13 minutes on a 128-vCPU server in the originating paper's benchmark, which matters if very large models are verified at every load."
+      "description": "It protects only where verification is enforced. Most models on public hubs are unsigned (fewer than 2% of Hugging Face models used its commit-signing option, per studies the originating paper cites). Verification re-hashes every signed file, which matters if very large models are checked at every load: a 1 TB file took about 13 minutes on a 128-vCPU server when hashed in 1 GB pieces, and the default of hashing each file whole is slower for large files."
     }
   ],
   "resources": [
@@ -62,12 +62,14 @@
       "title": "OpenSSF Model Signing (OMS) Specification, Version 1.0",
       "url": "https://github.com/ossf/model-signing-spec/blob/main/spec/v1.0.md",
       "source_type": "documentation",
+      "publication_date": "2026-05-15",
       "citationKey": "OpenSSFModelSigning"
     },
     {
       "title": "model-transparency (model-signing package)",
       "url": "https://github.com/sigstore/model-transparency",
       "source_type": "software_package",
+      "publication_date": "2025-10-10",
       "citationKey": "ModeltransparencyModelsigningPackage",
       "abstract": "Supply chain security for ML. Contribute to sigstore/model-transparency development by creating an account on GitHub."
     },
@@ -91,6 +93,7 @@
       "title": "Model signing with model_signing (demo notebook)",
       "url": "https://github.com/sigstore/model-transparency/blob/main/docs/demo.ipynb",
       "source_type": "tutorial",
+      "publication_date": "2025-10-10",
       "citationKey": "ModelSigningModel_signing",
       "abstract": "Supply chain security for ML. Contribute to sigstore/model-transparency development by creating an account on GitHub."
     }
@@ -99,27 +102,27 @@
   "computational_cost_rating": 2,
   "related_techniques": [
     "malicious-model-file-scanning",
-    "trigger-set-model-watermarking",
+    "cyclonedx-ml-bom",
     "zero-knowledge-proof-of-model-inference"
   ],
   "sample_claims": [
     {
-      "text": "Only model files whose signature verifies against the approved release identity are loaded by the production inference service.",
+      "text": "The production inference service loads only model files whose signature verifies against an identity on the bank's list of trusted signers.",
       "assuranceGoal": "security",
       "domain": "finance"
     },
     {
-      "text": "The model deployed in the clinical system is identical to the files signed by the vendor's release identity, with no file added, removed or changed.",
+      "text": "Every file in the clinical system's installed copy of the model is identical to the file that the vendor signed at release.",
       "assuranceGoal": "security",
       "domain": "healthcare"
     },
     {
-      "text": "Every signing event recorded in the transparency log under the organisation's signing identity corresponds to an approved model release.",
+      "text": "Every signature recorded in the transparency log under the organisation's signing identity belongs to a model version in the organisation's release register.",
       "assuranceGoal": "security",
       "domain": "general"
     },
     {
-      "text": "The pretrained detector used as the starting point for fine-tuning was verified against the supplier's published certificate before any training began.",
+      "text": "The pretrained detector used as the starting point for fine-tuning was released by the supplier itself, not by an account imitating it.",
       "assuranceGoal": "security",
       "domain": "autonomous systems"
     }

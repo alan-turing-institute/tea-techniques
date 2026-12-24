@@ -32,16 +32,17 @@
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/system-implementation"
+        "lifecycle-stage/system-deployment/system-implementation",
+        "data-requirements/labelled-data"
       ],
       "example_use_cases": [
         {
           "goal": "Reliability",
-          "description": "A medicinal chemistry team screening compounds in silico builds prediction sets of the protein targets each compound may be active against, at 95% coverage. Compounds with a single-target set go to lab testing for that target, and those with several targets go to a wider panel, so costly experiments follow how uncertain the model is."
+          "description": "A medicinal chemistry team screening compounds by computer predicts, for each protein target, whether a compound is active or inactive. For each target the prediction set, at 90% coverage (the rate at which sets contain the true answer), holds 'active', 'inactive', both or neither. Compounds whose set is only 'active' go to lab testing for that target, and those with both labels are held for a cheaper check first, so costly experiments follow how uncertain the model is."
         },
         {
           "goal": "Transparency",
-          "description": "Providing transparent multi-class predictions in judicial risk assessment by showing all plausible risk categories at the stated coverage level, enabling judges to see the full range of possibilities rather than just a single point estimate."
+          "description": "A court service is testing a tool that forecasts reoffending. The tool gives a prediction set, such as 'no arrest or arrest for a non-violent offence', at 90% coverage instead of a single category. A note for judges says that 90% is an average over cases like those used for calibration, not the chance that this person's set is right. The service checks coverage, and how often sets hold more than one category, on past cases with known outcomes, then decides whether judges should see the sets."
         },
         {
           "goal": "Fairness",
@@ -62,7 +63,7 @@
           "description": "Coverage is guaranteed on average over all cases, not for each individual or subgroup, so a model can reach 95% overall while covering a minority group far less often. Mondrian calibration fixes this only for predefined, non-overlapping groups. It needs each new case's group at prediction time and is unstable when a group has few calibration cases (MAPIE's tutorial gives under 200 as an example)."
         },
         {
-          "description": "Cost depends on the variant. Split conformal prediction adds little beyond scoring a held-out set, but full conformal prediction re-evaluates every candidate outcome and cross-conformal variants refit the model several times, which can be prohibitive for large models or real-time use."
+          "description": "Cost depends on the variant. Split conformal prediction, the version described here, uses a separate calibration set; it fits the model once and adds little beyond scoring that set. Full conformal prediction needs no calibration set but in principle refits the model for every candidate outcome of every new case, and cross-conformal variants refit it several times. Either can be prohibitive for large models or real-time use."
         }
       ],
       "resources": [
@@ -102,6 +103,17 @@
           "source_type": "tutorial",
           "citationKey": "PlotPredictionSets",
           "abstract": "Model Agnostic Prediction Interval Estimator — Conformal Prediction for Python"
+        },
+        {
+          "title": "Conformal Prediction: A Gentle Introduction",
+          "url": "https://doi.org/10.1561/2200000101",
+          "source_type": "tutorial",
+          "authors": [
+            "Anastasios N. Angelopoulos",
+            "Stephen Bates"
+          ],
+          "publication_date": "2023-03-27",
+          "citationKey": "angelopoulosConformalPredictionGentle2023"
         },
         {
           "title": "Estimating diagnostic uncertainty in artificial intelligence assisted pathology using conformal prediction",
@@ -150,34 +162,34 @@
         {
           "assuranceGoal": "reliability",
           "domain": "healthcare",
-          "text": "On a held-out test set from the same patient population as the calibration data, the 95% prediction sets contained the true diagnosis in at least 95% of cases, within sampling error."
+          "text": "For patients of the hospital where it was calibrated, the diagnostic model's list of possible diagnoses includes the true one at least 95% of the time."
         },
         {
           "assuranceGoal": "reliability",
           "domain": "general",
-          "text": "Prediction-set coverage on the latest quarter of live data stays within the agreed margin of its nominal level, so there is no sign that the exchangeability assumption has broken down in deployment."
+          "text": "In every month of live use, between 93% and 97% of the document classifier's answer sets contain the true answer."
         },
         {
           "assuranceGoal": "reliability",
           "domain": "autonomous systems",
-          "text": "For the perception model, the 95% prediction sets contained the true object class in at least 95% of held-out frames, and frames whose set holds more than one class trigger the cautious fallback behaviour."
+          "text": "When the perception model lists enough possible classes to include the true one 95% of the time, the list holds a single class for at least 80% of detected objects."
         },
         {
           "assuranceGoal": "transparency",
           "domain": "finance",
-          "text": "Every credit-limit recommendation is shown with a set of plausible limit bands at 90% coverage, and any case whose set holds more than one band is routed to a human underwriter."
+          "text": "Every credit-limit recommendation shows the underwriter every limit band that the model cannot rule out at a 90% confidence level."
         },
         {
           "assuranceGoal": "fairness",
           "domain": "public sector",
-          "text": "The 90% prediction sets are calibrated separately within each demographic group, and on held-out cases their coverage is within three percentage points of 90% in every group, with each group's number of calibration and test cases reported."
+          "text": "The lists of possible outcomes that the benefits model gives leave out the correct one no more than 3 percentage points more often for any ethnic group than for applicants as a whole."
         }
       ]
     },
     {
       "slug": "bootstrapping",
       "name": "Bootstrap Ensembles",
-      "description": "Bootstrap ensembles estimate how much a model's predictions depend on the particular sample of data it was trained on. The training set is resampled with replacement many times, each resample (a bootstrap replicate) holding as many cases as the original so that some cases are repeated and others left out; one model is trained on each replicate with the same settings, and every new input is passed through all of the models. The spread of the models' predictions for an input, reported as a standard deviation or as a range between percentiles, estimates the uncertainty in the model's prediction for that input, and inputs where the models disagree are those the training data constrain least. The spread covers uncertainty in the fitted model only, not the random variation in individual outcomes, so an interval meant to contain a case's actual outcome must add an estimate of that noise, for example from the models' errors on held-out data. Putting a confidence interval around a measured performance score is a different procedure, which resamples the evaluation set and retrains nothing; see Bootstrap Confidence Intervals for Evaluation Metrics.",
+      "description": "Bootstrap ensembles estimate how much a model's predictions depend on the particular sample of data it was trained on. The training set is resampled with replacement many times, each resample (a bootstrap replicate) holding as many cases as the original so that some cases are repeated and others left out; one model is trained on each replicate with the same settings, and every new input is passed through all the models, whose average can serve as the prediction. The spread of their predictions, reported as a standard deviation or a range between percentiles, estimates the uncertainty in the prediction for that input: a wide spread means the training data leave it unsettled, but a narrow spread does not show that it is well supported. The spread covers uncertainty in the fitted model only, not the random variation in individual outcomes, so an interval meant to contain the actual outcome must add an estimate of that noise, for example from errors on held-out data. Putting a confidence interval around a measured performance score is a different procedure, which resamples the evaluation set and retrains nothing; see Bootstrap Confidence Intervals for Evaluation Metrics.",
       "assurance_goals": [
         "Reliability",
         "Transparency",
@@ -186,7 +198,6 @@
       "tags": [
         "applicable-models/architecture/model-agnostic",
         "applicable-models/paradigm/supervised",
-        "applicable-models/requirements/black-box",
         "data-requirements/access-to-training-data",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/performance-by-group",
@@ -197,23 +208,24 @@
         "data-type/any",
         "evidence-type/prediction-interval",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/statistics",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "technique-type/algorithmic"
+        "technique-type/algorithmic",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/statistics",
+        "expertise-needed/ml-engineering"
       ],
       "example_use_cases": [
         {
-          "description": "An electricity network operator forecasting next-day demand at each substation trains 100 gradient-boosted models on bootstrap replicates of three years of meter readings, resampled in whole-week blocks because consecutive readings are correlated. Planners hold extra reserve at substations where the models' forecasts spread widely, because those are the sites whose forecasts the historical data settle least.",
+          "description": "An electricity network operator forecasting next-day demand at each substation trains 100 gradient-boosted models on bootstrap replicates of three years of meter readings, resampled in whole-week blocks because consecutive readings are correlated. Planners hold extra reserve at substations where the models' forecasts spread widely, because the historical data leave the forecasts for those sites unsettled.",
           "goal": "Reliability"
         },
         {
-          "description": "A hospital's readmission-risk tool shows clinicians, beside each patient's predicted risk, the range of risks given by models trained on bootstrap replicates of the training cohort, resampling patients rather than admissions so that one patient's admissions stay together, so that a clinician can see when an estimate rests on few comparable past patients and give it less weight in discharge planning.",
+          "description": "A hospital's readmission-risk tool shows clinicians, beside each patient's predicted risk, the range of risks given by models trained on bootstrap replicates of the training cohort, resampling patients rather than admissions so that one patient's admissions stay together, so that a clinician can see when the past data leave an estimate unsettled and give it less weight in discharge planning.",
           "goal": "Transparency"
         },
         {
-          "description": "A local authority reviewing a housing-need scoring model compares the average spread of bootstrap-ensemble scores across applicant groups and finds it widest for a group with few past applications, which shows that the model's scores for that group are least settled by the data; it collects more cases before letting the scores inform priority for that group.",
+          "description": "A local authority reviewing a housing-need scoring model compares the average spread of bootstrap-ensemble scores across applicant groups and finds it widest for a group with few past applications, which shows that the data leave the model's scores for that group unsettled; it collects more cases before letting the scores inform priority for that group.",
           "goal": "Fairness"
         }
       ],
@@ -276,17 +288,17 @@
       "computational_cost_rating": 4,
       "related_techniques": [
         "jackknife-resampling",
-        "conformal-prediction",
-        "deep-ensembles"
+        "deep-ensembles",
+        "conformal-prediction"
       ],
       "sample_claims": [
         {
-          "text": "For each substation's next-day demand forecast, the spread across models trained on bootstrap replicates of the historical data, resampled in whole-week blocks, is reported, and forecasts whose spread exceeds the planning tolerance are flagged.",
+          "text": "For every substation, training the demand model on a different sample of past weeks shifts its next-day forecast by less than 5% of peak demand at least 95% of the time.",
           "assuranceGoal": "reliability",
           "domain": "energy"
         },
         {
-          "text": "The flood model's uncertainty for each river gauge reflects how much its predictions change when it is retrained on versions of the gauge records resampled in blocks of consecutive days.",
+          "text": "On average, the flood model reports a wider uncertainty range for gauges with under ten years of records than for those with more.",
           "assuranceGoal": "reliability",
           "domain": "environmental"
         },
@@ -296,7 +308,7 @@
           "domain": "healthcare"
         },
         {
-          "text": "The spread of the housing-need model's scores across bootstrap-trained models has been compared between applicant groups and is reported for each group.",
+          "text": "The housing-need model's scores shift no more for disabled applicants than for others when it is retrained on a different sample of past cases.",
           "assuranceGoal": "fairness",
           "domain": "public sector"
         }
@@ -314,15 +326,9 @@
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
-        "data-requirements/access-to-training-data",
         "data-requirements/sensitive-attributes",
         "data-type/any",
         "evidence-type/documentation",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/regulatory-compliance",
-        "expertise-needed/statistics",
-        "expertise-needed/governance-and-audit",
         "technique-type/documentation",
         "assurance-goal-category/general",
         "assurance-goal-category/general/documentation-and-records",
@@ -333,12 +339,15 @@
         "assurance-goal-category/safety",
         "assurance-goal-category/safety/safeguards",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-documentation"
+        "lifecycle-stage/model-development/model-documentation",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/governance-and-audit",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
           "goal": "Safety",
-          "description": "Documenting a medical diagnosis AI with detailed performance metrics across different patient demographics, age groups, and clinical conditions, enabling healthcare providers to understand when the model should be trusted and when additional expert consultation is needed for patient safety."
+          "description": "Documenting a medical diagnosis AI with detailed performance metrics across different patient demographics, age groups and clinical conditions, so that healthcare providers can see where the model was tested and where its results are weaker, and decide when additional expert consultation is needed for patient safety. The developer first checks that clinicians read the card correctly."
         },
         {
           "goal": "Fairness",
@@ -364,10 +373,10 @@
           "description": "A card describes the model as evaluated at one point, on particular test data. Retraining, new deployment settings and data drift make it stale, and it stays in circulation unless someone owns updates and versioning."
         },
         {
-          "description": "A machine-readable model card format now exists (the model card object in the CycloneDX bill of materials, defined in ECMA-424, second edition, December 2025). The original template is still a set of suggested sections, and cards differ widely in structure and depth, which makes them hard to compare across models and vendors."
+          "description": "The original template is a set of suggested sections, so cards differ widely in structure and depth and are hard to compare across models and vendors. A machine-readable format now exists: the model card object in CycloneDX, a standard for listing the components of a software or AI system (published as ECMA-424, second edition, December 2025). It makes comparison easier only where all the cards use it and fill in the same parts, as none of its main sections is compulsory."
         },
         {
-          "description": "A card informs readers but does not constrain use or show that the model is safe. It cannot stop deployment outside the stated intended use, and the evidence it carries is only as good as the evaluations behind it."
+          "description": "A card informs readers but does not constrain use or show that the model is safe. It cannot stop deployment outside the stated intended use. Readers without machine learning training may also misread it: in a study of 20 non-expert analysts, almost half could not say correctly what a text-analysis model did from a standard card alone. Check that the intended readers understand the card."
         }
       ],
       "resources": [
@@ -392,7 +401,6 @@
           "title": "huggingface_hub",
           "url": "https://github.com/huggingface/huggingface_hub",
           "source_type": "software_package",
-          "publication_date": "2026-10-08T16:58:35Z",
           "citationKey": "Huggingface_hub2026",
           "abstract": "The official CLI and Python client for the Hugging Face Hub."
         },
@@ -470,27 +478,27 @@
       ],
       "sample_claims": [
         {
-          "text": "The model's performance report identifies the assessed groups, operating conditions, metrics and evaluation datasets, including stated gaps.",
+          "text": "The model's card names the evaluation dataset behind every performance figure that it reports.",
           "domain": "general",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The diagnostic model's card reports measured error differences and uncertainty for the specified patient groups and intersections.",
+          "text": "The diagnostic model's card gives the share of true cases missed, with its 95% confidence interval, for each combination of patient sex and ethnic group.",
           "domain": "healthcare",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The model's intended use cases and known limitations are clearly communicated to decision-makers",
+          "text": "The model's card lists as unsuitable every use that the developer's own risk assessment rules out.",
           "domain": "general",
           "assuranceGoal": "safety"
         },
         {
-          "text": "The lending model's card reports the selected group-comparison metrics and their assessment scope, without asserting equitable decisions from documentation alone.",
+          "text": "The lending model's card gives the lender's reason for choosing each fairness measure that it reports.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The system's card records the stated training context, evaluation procedures and ethical considerations for inspection.",
+          "text": "The system's card names every dataset used to train its model.",
           "domain": "public sector",
           "assuranceGoal": "transparency"
         }
@@ -499,7 +507,7 @@
     {
       "slug": "disaggregated-evaluation",
       "name": "Disaggregated Evaluation",
-      "description": "Disaggregated evaluation assesses and reports a system's performance separately for each group of people a claim covers, and for combinations of groups (intersectional groups, such as darker-skinned women), so that a good overall score cannot hide a group for whom the system works badly. Following Barocas et al. (2021), the evaluator first fixes the design choices that change what the evaluation can show: which groups and combinations to report; how other factors that affect performance, such as lighting or recording conditions, are handled (held constant, varied deliberately, or left as they occur); which metrics to use, for a classifier often false positive and false negative rates reported separately, because each can harm different people; and whether the evaluation is exploratory, or confirmatory, meaning that it tests hypotheses stated in advance on data built to hold enough cases in every group. Each metric is then computed on a labelled evaluation set for every group and combination, together with the number of cases behind it and an interval showing how far the estimate could move through sampling alone, obtained for example by resampling the evaluation set. Groups are compared by absolute and by relative gaps, which can tell different stories: false negative rates of 1 and 10 per cent differ by nine points but tenfold. The output is a table or chart of per-group and per-combination results with their case counts and intervals, and a record of the design choices needed to interpret them; it is this design, more than any one metric or interval method, that decides which comparisons the evaluation can support and how conclusive each is.",
+      "description": "Disaggregated evaluation reports a system's performance separately for each group of people a claim covers, and for combinations (intersectional groups, such as darker-skinned women), so a good overall score cannot hide a group served badly. Following Barocas et al. (2021), the evaluator first fixes which groups and combinations to report; which metrics to use, for a classifier often the false positive rate (share of negative cases wrongly flagged) and false negative rate (share of positive cases missed), because each can harm different people; how other factors that affect performance, such as lighting, are handled (held constant, varied, or left as they occur); and whether the evaluation is exploratory or confirmatory. A confirmatory evaluation seeks conclusive evidence: it tests hypotheses stated in advance, with enough cases in every group, and must account for other factors, so leaving them as they occur suits only exploratory work. Each metric is then computed on labelled data for every group, with its case count and an interval, found for example by resampling the data, showing how far sampling alone could move the estimate. The output is a table or chart of results, compared by absolute and relative gaps, and a record of the design choices.",
       "assurance_goals": [
         "Fairness"
       ],
@@ -513,14 +521,13 @@
         "data-type/any",
         "evidence-type/quantitative-metric",
         "evidence-type/fairness-metric",
-        "expertise-needed/statistics",
-        "expertise-needed/evaluation-design",
-        "expertise-needed/domain-expertise",
         "technique-type/testing",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/system-use-and-monitoring"
+        "lifecycle-stage/system-deployment/system-use-and-monitoring",
+        "expertise-needed/statistics",
+        "expertise-needed/evaluation-design"
       ],
       "example_use_cases": [
         {
@@ -533,11 +540,11 @@
         },
         {
           "goal": "Fairness",
-          "description": "A bank's model risk team runs a confirmatory evaluation of its fraud model each quarter. The groups (age band, sex and their combinations), the metrics (false positive rate, which drives blocked legitimate payments, and false negative rate), the sample and the largest acceptable gap are fixed in a protocol before the data are drawn, and the model stays in service only if every interval for a gap lies inside that margin."
+          "description": "A bank's model risk team runs a confirmatory evaluation of its fraud model each quarter. A protocol fixes, before data are drawn, the groups (age band, sex and their combinations), the metrics (false positive rate, which drives blocked legitimate payments, and false negative rate), the sample, the largest acceptable gap, and other factors to adjust for by regression, such as payment type. The model stays in service only if every gap interval, before and after adjustment, lies inside that margin."
         },
         {
           "goal": "Fairness",
-          "description": "An exam board piloting an automated essay-scoring model runs an exploratory evaluation of its agreement with human markers, split by first language, school type and their combinations. It finds one weak cell, candidates with English as an additional language at small schools, too small to be conclusive, and commissions a confirmatory study with a sample built to fill that cell before deciding whether the scores can count towards grades."
+          "description": "An exam board piloting an automated essay-scoring model runs an exploratory evaluation of its agreement with human markers, split by first language, school type and their combinations. It finds one weak cell, candidates with English as an additional language at small schools, too small to be conclusive, and commissions a confirmatory study that fills that cell and accounts for other factors, such as essay topic, before deciding whether the scores can count towards grades."
         }
       ],
       "limitations": [
@@ -630,30 +637,30 @@
       "complexity_rating": 3,
       "computational_cost_rating": 2,
       "related_techniques": [
-        "predictive-parity-and-calibration-within-groups",
         "rich-subgroup-fairness-auditing",
+        "predictive-parity-and-calibration-within-groups",
         "demographic-parity-assessment"
       ],
       "sample_claims": [
         {
           "assuranceGoal": "fairness",
           "domain": "healthcare",
-          "text": "On the trust's locally labelled images, the skin-lesion classifier's sensitivity for each skin-tone group, and for skin tone crossed with sex, is within 5 percentage points of its overall sensitivity, with the 95 per cent interval for each gap and the number of melanoma cases in each cell reported."
+          "text": "The share of skin cancers that the skin-lesion classifier finds in patients with dark skin is no more than 5 percentage points below the share it finds in patients with light skin."
         },
         {
           "assuranceGoal": "fairness",
           "domain": "general",
-          "text": "The groups, combinations, metrics and acceptable gaps for the fairness evaluation were fixed in a protocol before the evaluation data were drawn, and every cell with too few cases to estimate its gap to the agreed precision is reported as untested rather than as passed."
+          "text": "For every combination of ethnicity and sex, the photo-tagging model's error rate is no more than 1.2 times that of the best-served combination."
         },
         {
           "assuranceGoal": "fairness",
           "domain": "finance",
-          "text": "In each of the last four quarters, the upper bound of the 95 per cent interval for the difference in false positive rate between each age-and-sex group and the best-served group was below the 1 percentage point margin set in the model risk policy."
+          "text": "For every combination of age band and sex, the fraud model wrongly flags genuine payments at no more than 1.2 times the lowest rate for any combination."
         },
         {
           "assuranceGoal": "fairness",
           "domain": "telecommunications",
-          "text": "On identical scripted passages read by speakers matched on age and gender, the upper bound of the 95 per cent interval for each speaker group's gap in word error rate to the best-served group is below the agreed margin."
+          "text": "In background noise, the call-transcription system's word error rate for speakers with regional accents is no more than 2 percentage points above its rate for other speakers."
         }
       ]
     }

@@ -1,14 +1,13 @@
 {
   "slug": "pii-detection-and-redaction-in-training-text",
   "name": "PII Detection and Redaction in Training Text",
-  "description": "PII detection and redaction finds personally identifiable information (PII), such as names, email addresses, phone numbers and account or ID numbers, in a body of text and removes or replaces it before the text is used to train or fine-tune a model, so that the model has fewer personal details to memorise and later reproduce. Presidio, a widely used open-source tool first released by Microsoft and now run as an independent community project, is the reference implementation: each document passes through a set of recognisers, in which a named-entity recognition model (by default an English spaCy model) tags names, places and dates, patterns with checksum or format checks catch structured identifiers such as card and NHS numbers, and nearby words such as 'account' raise a candidate's confidence score. Every detection above a chosen score is then replaced with a placeholder for its type (for example <PERSON>), masked, hashed, encrypted or deleted, and the cleaned corpus goes to training. Because detection is never complete, the procedure ends by measuring recall, the share of identifiers actually caught, for each type on a hand-labelled sample of the same corpus. The evidence it produces is that measured miss rate and the cleaned corpus; unlike differential privacy or synthetic data, it removes real personal details from real text and gives no bound on what remains.",
+  "description": "PII detection and redaction finds personally identifiable information (PII), such as names, email addresses, phone numbers and account numbers, in a body of text and removes or replaces it before a model is trained or fine-tuned on that text, so that the model has fewer personal details to memorise and later reproduce. In Presidio, a widely used open-source tool first released by Microsoft, each document passes through a set of recognisers: a named-entity recognition model (one trained to label names, places and dates in text) and patterns with format or checksum checks for structured identifiers such as card and NHS numbers; nearby words such as 'account' raise a candidate's confidence score. Every detection above a chosen score is replaced with a placeholder for its type (for example <PERSON>), masked, hashed, encrypted or deleted. Because detection is never complete, the procedure ends by measuring recall, the share of identifiers actually caught, for each type on a hand-labelled sample of the same corpus. The output is the cleaned text and its measured miss rate; the text is still real, unlike synthetic data, and, unlike differential privacy, the method gives no mathematical bound on what remains.",
   "assurance_goals": [
     "Privacy"
   ],
   "tags": [
     "applicable-models/architecture/model-agnostic",
     "applicable-models/architecture/neural-networks/transformer/llm",
-    "applicable-models/requirements/black-box",
     "assurance-goal-category/privacy",
     "assurance-goal-category/privacy/exposure-reduction",
     "assurance-goal-category/privacy/exposure-reduction/data-minimisation",
@@ -17,14 +16,14 @@
     "data-type/text",
     "evidence-type/modified-dataset",
     "evidence-type/quantitative-metric",
-    "expertise-needed/privacy-engineering",
-    "expertise-needed/data-engineering",
-    "expertise-needed/evaluation-design",
     "technique-type/algorithmic",
     "lifecycle-stage/project-design",
     "lifecycle-stage/project-design/data-extraction-or-procurement",
     "lifecycle-stage/model-development",
-    "lifecycle-stage/model-development/preprocessing-and-feature-engineering"
+    "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
+    "applicable-models/requirements/no-model-access",
+    "expertise-needed/privacy-engineering",
+    "expertise-needed/data-engineering"
   ],
   "example_use_cases": [
     {
@@ -45,7 +44,7 @@
       "description": "Detection always misses some identifiers, and a model can memorise and reproduce what is missed, especially details repeated across many documents. A study that fine-tuned GPT-2 on court judgments and emails scrubbed with Presidio's default tagger and a second recogniser concluded that scrubbing reduces but cannot fully prevent leakage of personal information; Presidio's README gives no guarantee of finding it all. The evidence is a measured miss rate, not proof that none remains."
     },
     {
-      "description": "It finds only the categories it has recognisers for. On a 2022 benchmark of European Court of Human Rights judgments, Presidio's default setup caught about 70 per cent of identifying mentions but only about 45 per cent of direct identifiers, because it did not recognise case numbers, which identify the applicant on their own. Details that identify someone only in combination, such as a job title, employer and town, are not entity types at all, so redacted text can still point to a person."
+      "description": "It finds only the categories it has recognisers for. On a 2022 benchmark of European Court of Human Rights judgments, Presidio's default setup caught about 70 per cent of identifying mentions but only about 45 per cent of direct identifiers, because it did not recognise case numbers, which identify the applicant on their own. By default, Presidio also ignores organisation names and has no recogniser for details such as job title or appearance, which in combination can still point to a person."
     },
     {
       "description": "The default recognisers are built for general English text. Clinical shorthand, other languages, source code and in-house identifier formats need extra recognisers or a different model, and recall measured on one corpus does not carry over to another, so the labelled sample used for the measurement must come from the corpus being cleaned and be kept apart from any tuning of the recognisers."
@@ -193,27 +192,25 @@
   ],
   "complexity_rating": 2,
   "computational_cost_rating": 2,
-  "related_techniques": [
-    "training-data-extraction-testing"
-  ],
+  "related_techniques": [],
   "sample_claims": [
     {
-      "text": "Before fine-tuning, names, email addresses, phone numbers and account numbers in all customer-service transcripts were replaced with type placeholders, and recall measured on 500 hand-labelled transcripts was at least 95 per cent for each of these types.",
+      "text": "After redaction, no more than 1 in 200 customer-service transcripts used for fine-tuning still contains a customer's name, email address, phone number or account number.",
       "assuranceGoal": "privacy",
       "domain": "finance"
     },
     {
-      "text": "The rate of undetected patient and clinician names left in the discharge-letter training corpus, measured on a labelled sample drawn from that corpus, is recorded in the data protection impact assessment and is below the limit set by the information governance group.",
+      "text": "In the discharge letters used for training, the redaction step misses the names of patients from minority ethnic groups no more often than other patients' names.",
       "assuranceGoal": "privacy",
       "domain": "healthcare"
     },
     {
-      "text": "Email addresses, IP addresses, keys and passwords found in the code corpus were replaced with placeholder tokens before training, with precision and recall for each type reported on an annotated test set of files.",
+      "text": "No more than 1 in 1,000 files in the code corpus used for training still contains a person's email address, an IP address, a key or a password.",
       "assuranceGoal": "privacy",
       "domain": "general"
     },
     {
-      "text": "Recall of the redaction step is reported separately for direct identifiers and for details that identify a person only in combination, so that a high overall figure cannot hide missed direct identifiers.",
+      "text": "The redaction step removes at least 95% of the mentions of each identifier type it targets (names, case numbers, phone numbers and addresses) in the court judgments used for training.",
       "assuranceGoal": "privacy",
       "domain": "general"
     }

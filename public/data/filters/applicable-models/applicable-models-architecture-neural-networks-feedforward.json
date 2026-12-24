@@ -32,7 +32,8 @@
         "technique-type/algorithmic",
         "applicable-models/requirements/white-box",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/system-implementation"
+        "lifecycle-stage/system-deployment/system-implementation",
+        "applicable-models/architecture/neural-networks/convolutional"
       ],
       "example_use_cases": [
         {
@@ -41,7 +42,7 @@
         },
         {
           "goal": "Security",
-          "description": "A bank outsources credit scoring to a third-party cloud host. It encrypts customer financial data under a key that never leaves the bank, so an attacker who breaches the host, or an administrator there, can only copy ciphertexts. The bank checks that the host holds no decryption key and that the chosen parameters meet its required security level."
+          "description": "A bank outsources credit scoring to a third-party cloud host. It encrypts customer financial data under a key that never leaves the bank, so an attacker who breaches the host, or an administrator there, finds only ciphertexts (encrypted values) of that data. The bank checks that the host holds no decryption key and that the chosen parameters meet its required security level. It checks separately that scores are computed correctly, which encryption does not show."
         },
         {
           "goal": "Privacy",
@@ -50,7 +51,7 @@
       ],
       "limitations": [
         {
-          "description": "Computation is typically orders of magnitude slower than on unencrypted data and ciphertexts are much larger, so real-time use, large models and large datasets are often out of reach. A published encrypted logistic regression training run took about 116 minutes on a real-world dataset."
+          "description": "Computation is typically orders of magnitude slower than on unencrypted data and ciphertexts are much larger, so real-time use, large models and large datasets are often out of reach. In a study published in 2018, training a logistic regression model on about 1,000 encrypted records with 10 features took about 116 minutes on a 16-core server."
         },
         {
           "description": "Only some computations are practical. Circuit depth is limited by noise growth unless costly bootstrapping resets it, and comparisons and non-polynomial functions, such as most neural-network activations, must be approximated or quantised to integers, which can lower accuracy compared with the unencrypted model."
@@ -59,7 +60,7 @@
           "description": "The usual security model is an honest-but-curious server. Ciphertexts can be altered, so encryption alone gives no assurance that the server ran the intended computation correctly, and a malicious host could return a wrong result that still decrypts without error."
         },
         {
-          "description": "Encryption protects data during processing, not what the result reveals. Whoever decrypts the output can still learn about the model or the data behind it through attacks such as membership inference, and with the approximate CKKS scheme, sharing decrypted results can enable a key-recovery attack."
+          "description": "Encryption protects inputs and results during processing, not everything around them. A server scoring data with a trained model usually holds that model unencrypted, so the host can see it. Whoever decrypts the output can still learn about the model or its data through attacks such as membership inference (working out whether a person's record was in the training data). With the approximate CKKS scheme, sharing decrypted results can enable a key-recovery attack."
         },
         {
           "description": "Correct use needs cryptographic expertise. Choosing scheme parameters, encodings and noise budgets wrongly can leave the system insecure or stop results decrypting correctly, and the right choices differ by scheme and library."
@@ -144,27 +145,22 @@
       "complexity_rating": 5,
       "computational_cost_rating": 5,
       "related_techniques": [
-        "zero-knowledge-proof-of-model-inference",
-        "federated-learning"
+        "federated-learning",
+        "zero-knowledge-proof-of-model-inference"
       ],
       "sample_claims": [
         {
-          "text": "The cloud provider processes the hospital's patient records only in encrypted form and holds no key that can decrypt them",
+          "text": "The cloud analysis service keeps the hospital's patient records encrypted at every step, including while it computes on them.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "Individual-level genotype data stay encrypted at every stage on the analysis server, and only the aggregate association statistics are ever decrypted",
-          "domain": "healthcare",
-          "assuranceGoal": "privacy"
-        },
-        {
-          "text": "A breach of the third-party hosting environment exposes only ciphertexts of the bank's customer data, because the secret key never leaves the bank",
+          "text": "The secret key that decrypts the bank's customer data is never present on the third-party hosting company's systems.",
           "domain": "finance",
           "assuranceGoal": "security"
         },
         {
-          "text": "Encrypted queries sent to the hosted model reveal neither the client's inputs nor the predictions to the operator, even to an administrator with full access to the server's memory and storage",
+          "text": "The hosted model's predictions stay unreadable on the server that computes them, even to an administrator with full access to its memory and storage.",
           "domain": "general",
           "assuranceGoal": "security"
         }
@@ -173,30 +169,32 @@
     {
       "slug": "smt-based-neural-network-verification",
       "name": "SMT-Based Neural Network Verification",
-      "description": "SMT-based neural network verification decides exactly whether any input in a defined region can make a trained neural network violate a stated property, and if one can, returns that input as a counterexample. SMT (satisfiability modulo theories) solvers decide whether a set of logical and arithmetic constraints can all hold at once: here the network's weighted sums become linear equations, each piecewise-linear activation such as ReLU becomes a constraint with two cases (inactive at zero, or active and passing its input through), and the input region and the negation of the property become further linear constraints. The solver searches for values that satisfy every constraint with a simplex-based linear-programming engine: it first tries to repair an activation whose current values break it, and splits it into its two cases only when repairs keep failing, while bounds on each neuron (in Marabou, by default, the linear bounds that bound propagation computes) rule cases out early. Reluplex (Katz et al., 2017) introduced this lazy treatment of ReLU inside the simplex method and used it on a prototype airborne collision avoidance network; Marabou, its maintained successor, keeps the same search structure with a newer search procedure, adds parallel solving, and can emit a proof certificate for an 'unsatisfiable' answer. The answer is 'unsat', meaning no input in the region violates the property, or 'sat' with a concrete counterexample, and for networks whose activations are all piecewise-linear the procedure is complete; the price is that the number of cases can grow exponentially with the number of neurons, so it is practical for small networks such as controllers, policies and surrogate models with few inputs rather than large image models.",
+      "description": "SMT-based neural network verification decides whether any input in a defined region can make a trained network violate a stated property, and returns such an input if one exists. The network, region and opposite of the property become constraints for a satisfiability modulo theories (SMT) solver, a program that decides whether all can hold at once; an activation, the simple function a neuron (computing unit) applies to its weighted inputs, is written as cases if it is piecewise-linear (made of straight lines; for ReLU, output zero or pass the input through). The solver looks for values that satisfy everything, splits an activation into its cases only when adjusting the values keeps failing, and rules cases out with bounds on each neuron (in Marabou, from linear bound propagation); Reluplex (Katz et al., 2017) introduced this late splitting, and Marabou is its maintained successor. The answer is 'sat' with a counterexample or 'unsat', meaning no input in the region violates the property, but a run can also time out and settle nothing. If all activations are piecewise-linear, enough time and exact arithmetic would settle every query, but cases can grow exponentially with the number of neurons, so it suits small networks.",
       "assurance_goals": [
-        "Safety"
+        "Safety",
+        "Reliability"
       ],
       "tags": [
         "applicable-models/architecture/neural-networks",
         "applicable-models/architecture/neural-networks/feedforward",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/safety",
         "assurance-goal-category/safety/verification",
+        "assurance-goal-category/reliability",
+        "assurance-goal-category/reliability/robustness",
         "data-requirements/test-scenarios",
         "data-type/tabular",
         "evidence-type/boundary-analysis",
-        "expertise-needed/deep-learning",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/safety-engineering",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "technique-type/algorithmic"
+        "technique-type/algorithmic",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/deep-learning",
+        "expertise-needed/domain-expertise"
       ],
       "example_use_cases": [
         {
-          "description": "A warehouse robotics team trains hundreds of candidate deep reinforcement learning policies for driving between shelves from range-sensor readings. Before field trials it encodes 'no move into an obstacle in the next step' and 'no repeating left-right loop over several steps' as queries over each small policy network, runs Marabou on every candidate, discards each policy for which a counterexample reading is returned, and takes only the survivors to the physical robot.",
+          "description": "A warehouse robotics team trains hundreds of candidate deep reinforcement learning policies for driving between shelves from range-sensor readings. Before field trials it encodes 'no move into an obstacle in the next step' and 'no repeating left-right loop over several steps' as queries over each small policy network and runs Marabou on every candidate. Only policies whose every query is proved unsatisfiable go to the physical robot; a counterexample or a timed-out query rules a policy out.",
           "goal": "Safety"
         },
         {
@@ -206,6 +204,10 @@
         {
           "description": "A medical-device manufacturer uses a small network to recommend infusion rates from a handful of patient measurements. Its safety engineers prove that, for every combination of measurements within the clinically plausible ranges, the recommended rate never exceeds the maximum set by the device's hazard analysis, and use any counterexample returned to retrain the network or add an output limit.",
           "goal": "Safety"
+        },
+        {
+          "description": "A railway signalling supplier uses a small network to decide from track-sensor readings whether a section of track is occupied by a train or clear. For each of a set of recorded readings the network classifies correctly, its test team asks the solver whether any change within the sensor's stated measurement error can alter the answer. It reports the share of readings proved stable, and uses each counterexample to decide whether to retrain the network or specify a more precise sensor.",
+          "goal": "Reliability"
         }
       ],
       "limitations": [
@@ -216,13 +218,13 @@
           "description": "The solver runs on ordinary processors, and its own tool paper reports a non-trivial performance gap to GPU-based bound-propagation verifiers, especially on larger networks; in the 2023 verification competition it solved 594 benchmark instances to alpha-beta-CROWN's 721. It is therefore best suited to small networks with few inputs, such as controllers, policies and surrogate models."
         },
         {
-          "description": "Exact answers hold only for piecewise-linear activations such as ReLU, max, absolute value and leaky ReLU. Sigmoid and tanh are handled by an over-approximation that is refined step by step, and softmax and bilinear layers only through a convex relaxation, so for networks that use them the procedure is no longer complete and can end without a decisive answer."
+          "description": "An answer is assured, given enough time and setting rounding aside, only if every activation is piecewise-linear, such as ReLU, max, absolute value and leaky ReLU. Sigmoid and tanh are handled by an over-approximation that is refined step by step, and softmax and bilinear layers only through a convex relaxation (a looser, simpler stand-in), so for networks that use them a run can end without a decisive answer."
         },
         {
           "description": "The query covers the network and a region of its inputs written as linear constraints, nothing more. A counterexample may lie in a part of the region no real sensor could produce, and a proof says nothing about the environment the network acts in, so choosing a region that is realistic yet small enough to solve takes domain knowledge, and a closed-loop safety claim needs further analysis."
         },
         {
-          "description": "An 'unsat' answer is only as trustworthy as the solver's implementation. Marabou can emit a proof certificate that an independent checker validates, but proof production works with only some of its features and not in parallel mode, and in the tool paper's collision-avoidance experiments certificates were produced for 113 of 180 benchmarks."
+          "description": "Reluplex and Marabou calculate in floating point, so rounding errors, like bugs, can produce a wrong 'unsat' answer. Marabou can emit a proof certificate, but only with some features and not in parallel; the default checker is part of Marabou, and using an outside one means rebuilding the tool. In the study that introduced certificates, 113 of 180 collision-avoidance queries were unsatisfiable: 97 passed the checker in full, and 16 had steps that failed and were settled by a more precise solver."
         }
       ],
       "resources": [
@@ -332,24 +334,29 @@
       ],
       "sample_claims": [
         {
-          "text": "None of the navigation policies released for field trials can command a move into an obstacle within one step from any range-sensor reading in the specified input region.",
+          "text": "None of the navigation policies released for field trials can command a move into an obstacle within one step from any range-sensor reading between 0.1 and 3.5 metres.",
           "assuranceGoal": "safety",
           "domain": "robotics"
         },
         {
-          "text": "For every encounter geometry in each specified region, the collision-avoidance network never issues a 'clear of conflict' advisory while the intruder is inside the protected volume.",
+          "text": "The collision-avoidance network never issues a 'clear of conflict' advisory when an intruder at the same altitude is approaching head-on from between 1,500 feet and 2 nautical miles ahead.",
           "assuranceGoal": "safety",
           "domain": "aviation"
         },
         {
-          "text": "For all patient measurements within the clinically plausible ranges, the infusion network never recommends a rate above the maximum set by the hazard analysis.",
+          "text": "For all readings that the patient monitor can display, the infusion network never recommends a dose rate above the hourly maximum prescribed for that patient.",
           "assuranceGoal": "safety",
           "domain": "healthcare"
         },
         {
-          "text": "Every counterexample returned while verifying the candidate controllers was replayed in simulation, and every released controller was re-verified and found to have none.",
+          "text": "At every speed from 5 to 20 km/h, the controller network commands full braking whenever its front sensor reads less than 5 metres, whatever its other inputs are.",
           "assuranceGoal": "safety",
           "domain": "general"
+        },
+        {
+          "text": "For every recorded reading from occupied track that the train-detection network classifies correctly, no change within the sensor's stated measurement error can turn its answer to 'clear'.",
+          "assuranceGoal": "reliability",
+          "domain": "transport"
         }
       ]
     }

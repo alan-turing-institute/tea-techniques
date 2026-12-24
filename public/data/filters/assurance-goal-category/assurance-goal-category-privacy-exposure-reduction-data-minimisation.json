@@ -19,25 +19,24 @@
         "applicable-models/paradigm/generative",
         "applicable-models/paradigm/unsupervised",
         "data-requirements/access-to-training-data",
-        "applicable-models/requirements/gradient-access",
         "assurance-goal-category/privacy",
         "assurance-goal-category/privacy/exposure-reduction",
         "assurance-goal-category/privacy/exposure-reduction/data-minimisation",
         "data-type/tabular",
         "evidence-type/synthetic-data",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/statistics",
-        "expertise-needed/privacy-engineering",
         "technique-type/algorithmic",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/data-extraction-or-procurement",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/preprocessing-and-feature-engineering"
+        "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/privacy-engineering"
       ],
       "example_use_cases": [
         {
           "goal": "Privacy",
-          "description": "Generating synthetic patient records from hospital databases using CTGAN to enable multi-institution collaborative research on treatment outcomes without sharing identifiable health data across organisational boundaries."
+          "description": "A hospital wants to join a multi-site study of treatment outcomes but cannot share patient records. It trains CTGAN on its own table and offers partners a synthetic version. Before release, its data protection team tests how closely the synthetic rows match real patients and decides whether the remaining risk is acceptable."
         },
         {
           "goal": "Privacy",
@@ -50,16 +49,16 @@
       ],
       "limitations": [
         {
-          "description": "Training instability inherent to GAN architectures (mode collapse, vanishing gradients) can result in synthetic data that fails to capture the full diversity of the original distribution, particularly for rare categories or tail distributions."
+          "description": "GAN training can be unstable. The generator may settle on a narrow range of outputs (known as mode collapse) and leave out part of the original distribution, particularly rare categories and extreme values. CTGAN includes steps to reduce this, but coverage of rare groups still needs checking before the table is used."
         },
         {
-          "description": "There is no reliable rule for setting CTGAN's hyperparameters, such as epochs, batch size and learning rates, so users must experiment and watch whether the generator and discriminator losses converge. Training time grows with the number of epochs and can be shortened with a GPU."
+          "description": "There is no reliable rule for setting CTGAN's hyperparameters (settings chosen before training), such as the number of epochs (passes over the data), batch size and learning rates, so users must experiment. One sign to watch is the loss, a score that each of the two networks tries to minimise and that can be reported after every epoch. If the losses do not settle, the settings or the data may be unsuitable. Training time grows with the number of epochs and can be shortened with a GPU."
         },
         {
-          "description": "Privacy guarantees are not inherent. Without additional mechanisms such as differential privacy, GAN-generated data may leak information about training records through memorisation or membership inference attacks."
+          "description": "Privacy is not guaranteed. The generator can memorise and reproduce training rows, and an attacker may be able to work out whether a particular person was in the training table (membership inference). CTGAN does not itself limit this. A formal limit needs an added mechanism such as differential privacy, which adds measured random noise so that no single record has much influence on the result."
         },
         {
-          "description": "CTGAN samples each row independently from fully connected networks, so it does not preserve row order, time dependencies or links between tables, and columns with many categories are harder to learn because each value is one-hot encoded."
+          "description": "CTGAN generates each row on its own, so it does not preserve row order, change over time or links between tables. Columns with many categories, such as detailed occupation codes, are harder to learn, because the network has to generate a separate yes/no value for every category (one-hot encoding)."
         },
         {
           "description": "The synthetic table can only reproduce what the training table contains: biases, gaps and thinly covered subgroups carry over or are lost, and models trained on synthetic rows are normally no better than models trained on the real table they imitate. Fidelity has to be tested separately against real data before the table is used."
@@ -85,7 +84,6 @@
           "title": "sdv-dev/CTGAN",
           "url": "https://github.com/sdv-dev/CTGAN",
           "source_type": "software_package",
-          "publication_date": "2026-02-25T08:42:10Z",
           "citationKey": "SdvdevCTGAN2026",
           "abstract": "Conditional GAN for generating synthetic tabular data."
         },
@@ -143,22 +141,21 @@
       "complexity_rating": 4,
       "computational_cost_rating": 4,
       "related_techniques": [
-        "sequential-cart-synthesis",
-        "fairness-gan"
+        "sequential-cart-synthesis"
       ],
       "sample_claims": [
         {
-          "text": "The patient table shared with partner institutions consists only of model-generated rows, so no original patient record leaves the hospital's controlled environment",
+          "text": "No row in the patient table that the hospital shares with partner institutions is an exact copy of a real patient's record.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "The external vendor built and tested its dashboard on a synthetic copy of the transaction table, so no real customer row was disclosed outside the bank",
+          "text": "The bank's synthetic transactions let an attacker identify no more than 2% of the customers whose records trained the generator when the attacker also wrongly picks out 1% of other customers.",
           "domain": "finance",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "Every row in the published survey file was generated by a model trained on the restricted data, not copied from a respondent's record",
+          "text": "Rows in the published synthetic survey share 15 or more of 20 answers with a training respondent no more often than with a respondent from an equally large group held back from training.",
           "domain": "public sector",
           "assuranceGoal": "privacy"
         }
@@ -167,26 +164,25 @@
     {
       "slug": "sequential-cart-synthesis",
       "name": "Sequential CART Synthesis",
-      "description": "Sequential CART synthesis creates an artificial copy of a confidential microdata set (records about individual people or organisations) that can be released in place of the real data, in the form used by the synthpop package for R. Variables are synthesised one at a time in a chosen order: the first is generated by sampling with replacement from its observed values, and for each later variable a classification or regression tree (CART) is fitted on the real data to predict it from the variables earlier in the order. Each synthetic record is passed down that tree using its already-synthesised values, and the new value is copied from a randomly chosen real record in the leaf it reaches, so the joint distribution of the data is rebuilt as a chain of conditional distributions. Disclosure risk is limited by setting a minimum leaf size, smoothing synthesised continuous values and removing synthetic records that reproduce unique real ones, and several synthetic copies can be released so that analysts can allow for the extra uncertainty that synthesis adds.",
+      "description": "Sequential CART synthesis creates an artificial copy of a confidential microdata set (records about individual people or organisations) that can be released in place of the real data, in the form used by the synthpop package for R. Variables are synthesised one at a time in a chosen order: the first is sampled with replacement from its real values, and for each later one a classification or regression tree (CART) is fitted on the real data to predict it from those already done. The tree sorts real records into groups of similar records, called leaves; each synthetic record is passed down the tree and copies its new value from a randomly chosen real record in the leaf it reaches, which keeps many of the relationships between variables. A leaf with very few people could give a real person away, so disclosure risk is limited by setting a minimum leaf size, smoothing continuous values and removing synthetic records that reproduce unique real ones. Several synthetic copies can be released so that analysts can allow for the extra uncertainty that synthesis adds.",
       "assurance_goals": [
         "Privacy"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/privacy",
         "assurance-goal-category/privacy/exposure-reduction",
         "assurance-goal-category/privacy/exposure-reduction/data-minimisation",
         "data-requirements/access-to-training-data",
         "data-type/tabular",
         "evidence-type/synthetic-data",
-        "expertise-needed/statistics",
-        "expertise-needed/privacy-engineering",
-        "expertise-needed/domain-expertise",
         "technique-type/algorithmic",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/data-extraction-or-procurement",
-        "lifecycle-stage/project-design/data-analysis"
+        "lifecycle-stage/project-design/data-analysis",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/statistics",
+        "expertise-needed/privacy-engineering"
       ],
       "example_use_cases": [
         {
@@ -204,7 +200,7 @@
       ],
       "limitations": [
         {
-          "description": "It gives no formal privacy guarantee. No synthetic record is a real person, but trees can reproduce rare combinations and extreme values, and an intruder who knows that a real record holds the largest value of a variable can bound it from the synthetic maximum. Risk must be measured for each release and reduced with larger leaves, smoothing and removal of unique matches, each of which costs analytical value."
+          "description": "It gives no formal privacy guarantee. No synthetic record is a real person, but trees can reproduce rare combinations. Where everyone in a group shares a value, such as a diagnosis, the synthetic data will probably reveal it even if no record matches a real one. Someone who knows a real record holds the largest value of a variable can bound it from the synthetic maximum. Measure matching and inference risks for each release. Larger leaves and smoothing cut risk but can cost analytical value."
         },
         {
           "description": "Relationships the trees miss disappear from the synthetic data. A tree grown from few records may never split on a variable that matters, so the synthetic data show no association where the real data have one; in the method's original evaluation a regression coefficient for sex was attenuated to zero in this way. Small subgroups and weak effects are the most exposed."
@@ -214,6 +210,9 @@
         },
         {
           "description": "Synthetic data cannot reproduce every analysis of the real data. Analyses the synthesiser did not plan for may give different answers, so a release should state which analyses it supports, and users should confirm key findings on the real data, for example through a verification service or secure access."
+        },
+        {
+          "description": "It needs a fairly large dataset. The synthpop guide advises against using it on fewer than about 500 records, because small datasets say too little about how many variables relate to each other, so a small clinical or pilot dataset may not be suitable. For a first attempt the guide suggests only 8 to 12 variables, and simplifying or leaving out any variable with more than about 20 categories, so allow time to build up to a wide table."
         }
       ],
       "resources": [
@@ -284,17 +283,17 @@
       ],
       "sample_claims": [
         {
-          "text": "The research extract released to the project team was generated by sequential CART synthesis with a minimum leaf size of ten and smoothing of continuous variables, and contains no record that reproduces a unique combination in the source data.",
+          "text": "No record in the research extract released to the project team has the same age, sex, district and occupation as a person who is the only one with those values in the source data.",
           "assuranceGoal": "privacy",
           "domain": "public sector"
         },
         {
-          "text": "No confidential microdata left the secure environment during model development: external researchers wrote and tested their code on a synthetic extract, and only the final approved model was run on the real data.",
+          "text": "The file on which external researchers write and test their analysis code contains only synthetic records.",
           "assuranceGoal": "privacy",
           "domain": "government"
         },
         {
-          "text": "A disclosure-risk assessment of the synthetic admissions table found no synthetic record matching a unique real patient on the agreed identifying variables.",
+          "text": "The synthetic admissions table lets someone who knows a patient's age, sex and postcode district guess the diagnosis correctly no more often for patients whose records built it than for similar patients left out.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         }
@@ -320,26 +319,25 @@
         "data-type/any",
         "evidence-type/quantitative-metric",
         "evidence-type/model-artefact",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/software-engineering",
-        "expertise-needed/privacy-engineering",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
-        "data-requirements/no-special-requirements"
+        "data-requirements/no-special-requirements",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/software-engineering"
       ],
       "example_use_cases": [
         {
           "goal": "Privacy",
-          "description": "A mobile keyboard team trains a next-word prediction model on users' phones and receives only model updates, so typed text never reaches its servers. The team uses this to decide whether personalised suggestions can ship without collecting message content centrally."
+          "description": "A mobile keyboard team trains a next-word prediction model on users' phones and receives only model updates, so raw typed text stays on the phone. The team combines this with an assessment of what the updates could reveal about the words typed, and uses both to decide whether personalised suggestions can ship without collecting message content centrally."
         },
         {
           "goal": "Privacy",
-          "description": "Hospitals in several countries train a model that predicts COVID-19 outcomes on their own patient records and share only model updates with a coordinating centre, so no patient record leaves a hospital. Each hospital's data governance board uses this to decide whether it can join the collaboration."
+          "description": "Hospitals in several countries train a model that predicts COVID-19 outcomes on their own patient records and share only model updates with a coordinating centre, so no patient record leaves a hospital. Each hospital's data governance board uses this, with an assessment of what the updates could reveal about patients, to decide whether it can join the collaboration."
         },
         {
           "goal": "Privacy",
-          "description": "Several banks jointly train a fraud-detection model on their own transaction data and share only model updates, so no bank's customer records reach a competitor. Each bank's compliance team uses the setup to decide whether joint training fits its data-sharing restrictions."
+          "description": "Several banks jointly train a fraud-detection model on their own transaction data and share only model updates, so no bank's customer records reach a competitor. Each bank's compliance team uses the setup, with an assessment of what the updates and the shared model could reveal about customers, to decide whether joint training fits its data-sharing restrictions."
         }
       ],
       "limitations": [
@@ -347,16 +345,16 @@
           "description": "Communication overhead can be substantial, especially with frequent model updates and large models, potentially limiting scalability and increasing training time compared to centralised approaches."
         },
         {
-          "description": "Statistical heterogeneity across participants (non-IID data distributions) can lead to training instability, slower convergence, and reduced model performance compared to centralised training on pooled data."
+          "description": "Participants' data often differ, for example when hospitals treat different patient groups or phone users type in different ways (known as non-IID data). No single party's data then represents the whole population. Training can become unstable or need more rounds, and the shared model may perform worse than one trained on all the data pooled in one place."
         },
         {
           "description": "System heterogeneity in computational capabilities, network connectivity, and availability of participating devices can create bottlenecks and introduce bias towards more capable participants."
         },
         {
-          "description": "Privacy vulnerabilities remain through gradient leakage attacks, model inversion, and membership inference attacks that can potentially reconstruct sensitive information from shared model updates."
+          "description": "Attackers can sometimes rebuild training examples from updates (gradient leakage), or use the updates or the finished model to work out whose data was used (membership inference). Protecting individuals needs added measures. Secure aggregation lets the coordinator see only the combined update, not each party's own. Differential privacy adds noise to limit what can be learned about any one person or party, at some cost in accuracy."
         },
         {
-          "description": "A faulty or malicious participant can submit harmful updates that the coordinator cannot check against the participant's data, for example to plant a hidden backdoor in the shared model. Defences such as robust aggregation add cost, and the coordinator must also be trusted with the updates it receives."
+          "description": "A faulty or malicious participant can submit harmful updates that the coordinator cannot check against the participant's data, for example to plant a hidden backdoor in the shared model. Defences add cost, and many compare individual updates, so the coordinator must see each one and be trusted with it. Secure aggregation hides individual updates, which makes such defences harder to use, though some can be adapted. A team may have to trade detection of tampering against privacy."
         }
       ],
       "resources": [
@@ -374,7 +372,6 @@
           "title": "flwrlabs/flower: Flower: A Friendly Federated AI Framework",
           "url": "https://github.com/flwrlabs/flower",
           "source_type": "software_package",
-          "publication_date": "2026-10-08T16:56:41Z",
           "citationKey": "FlwrlabsFlowerFlower2026",
           "abstract": "Flower: A Friendly Federated AI Framework"
         },
@@ -811,22 +808,22 @@
       ],
       "sample_claims": [
         {
-          "text": "The model training process does not require patient data to leave individual healthcare institutions",
+          "text": "No patient record leaves the institution that holds it at any point in the model's training.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "The keyboard prediction model learns from user typing patterns without transmitting personal text content to central servers",
+          "text": "The server deletes each phone's update to the keyboard prediction model within 10 minutes of combining it with the others.",
           "domain": "general",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "Each participating bank trained the shared fraud-detection model without moving customer transaction records out of its own environment; only model updates reached the coordinator",
+          "text": "The coordinator of the shared fraud-detection model can read only the banks' combined update, never any one bank's.",
           "domain": "finance",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "The central server holds no copy of any participant's raw training data; it holds the shared model and, briefly, the updates it is aggregating",
+          "text": "The central server receives no model update computed from the records of fewer than 500 different people.",
           "domain": "general",
           "assuranceGoal": "privacy"
         }
@@ -835,14 +832,13 @@
     {
       "slug": "pii-detection-and-redaction-in-training-text",
       "name": "PII Detection and Redaction in Training Text",
-      "description": "PII detection and redaction finds personally identifiable information (PII), such as names, email addresses, phone numbers and account or ID numbers, in a body of text and removes or replaces it before the text is used to train or fine-tune a model, so that the model has fewer personal details to memorise and later reproduce. Presidio, a widely used open-source tool first released by Microsoft and now run as an independent community project, is the reference implementation: each document passes through a set of recognisers, in which a named-entity recognition model (by default an English spaCy model) tags names, places and dates, patterns with checksum or format checks catch structured identifiers such as card and NHS numbers, and nearby words such as 'account' raise a candidate's confidence score. Every detection above a chosen score is then replaced with a placeholder for its type (for example <PERSON>), masked, hashed, encrypted or deleted, and the cleaned corpus goes to training. Because detection is never complete, the procedure ends by measuring recall, the share of identifiers actually caught, for each type on a hand-labelled sample of the same corpus. The evidence it produces is that measured miss rate and the cleaned corpus; unlike differential privacy or synthetic data, it removes real personal details from real text and gives no bound on what remains.",
+      "description": "PII detection and redaction finds personally identifiable information (PII), such as names, email addresses, phone numbers and account numbers, in a body of text and removes or replaces it before a model is trained or fine-tuned on that text, so that the model has fewer personal details to memorise and later reproduce. In Presidio, a widely used open-source tool first released by Microsoft, each document passes through a set of recognisers: a named-entity recognition model (one trained to label names, places and dates in text) and patterns with format or checksum checks for structured identifiers such as card and NHS numbers; nearby words such as 'account' raise a candidate's confidence score. Every detection above a chosen score is replaced with a placeholder for its type (for example <PERSON>), masked, hashed, encrypted or deleted. Because detection is never complete, the procedure ends by measuring recall, the share of identifiers actually caught, for each type on a hand-labelled sample of the same corpus. The output is the cleaned text and its measured miss rate; the text is still real, unlike synthetic data, and, unlike differential privacy, the method gives no mathematical bound on what remains.",
       "assurance_goals": [
         "Privacy"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
         "applicable-models/architecture/neural-networks/transformer/llm",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/privacy",
         "assurance-goal-category/privacy/exposure-reduction",
         "assurance-goal-category/privacy/exposure-reduction/data-minimisation",
@@ -851,14 +847,14 @@
         "data-type/text",
         "evidence-type/modified-dataset",
         "evidence-type/quantitative-metric",
-        "expertise-needed/privacy-engineering",
-        "expertise-needed/data-engineering",
-        "expertise-needed/evaluation-design",
         "technique-type/algorithmic",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/data-extraction-or-procurement",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/preprocessing-and-feature-engineering"
+        "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/privacy-engineering",
+        "expertise-needed/data-engineering"
       ],
       "example_use_cases": [
         {
@@ -879,7 +875,7 @@
           "description": "Detection always misses some identifiers, and a model can memorise and reproduce what is missed, especially details repeated across many documents. A study that fine-tuned GPT-2 on court judgments and emails scrubbed with Presidio's default tagger and a second recogniser concluded that scrubbing reduces but cannot fully prevent leakage of personal information; Presidio's README gives no guarantee of finding it all. The evidence is a measured miss rate, not proof that none remains."
         },
         {
-          "description": "It finds only the categories it has recognisers for. On a 2022 benchmark of European Court of Human Rights judgments, Presidio's default setup caught about 70 per cent of identifying mentions but only about 45 per cent of direct identifiers, because it did not recognise case numbers, which identify the applicant on their own. Details that identify someone only in combination, such as a job title, employer and town, are not entity types at all, so redacted text can still point to a person."
+          "description": "It finds only the categories it has recognisers for. On a 2022 benchmark of European Court of Human Rights judgments, Presidio's default setup caught about 70 per cent of identifying mentions but only about 45 per cent of direct identifiers, because it did not recognise case numbers, which identify the applicant on their own. By default, Presidio also ignores organisation names and has no recogniser for details such as job title or appearance, which in combination can still point to a person."
         },
         {
           "description": "The default recognisers are built for general English text. Clinical shorthand, other languages, source code and in-house identifier formats need extra recognisers or a different model, and recall measured on one corpus does not carry over to another, so the labelled sample used for the measurement must come from the corpus being cleaned and be kept apart from any tuning of the recognisers."
@@ -1027,27 +1023,25 @@
       ],
       "complexity_rating": 2,
       "computational_cost_rating": 2,
-      "related_techniques": [
-        "training-data-extraction-testing"
-      ],
+      "related_techniques": [],
       "sample_claims": [
         {
-          "text": "Before fine-tuning, names, email addresses, phone numbers and account numbers in all customer-service transcripts were replaced with type placeholders, and recall measured on 500 hand-labelled transcripts was at least 95 per cent for each of these types.",
+          "text": "After redaction, no more than 1 in 200 customer-service transcripts used for fine-tuning still contains a customer's name, email address, phone number or account number.",
           "assuranceGoal": "privacy",
           "domain": "finance"
         },
         {
-          "text": "The rate of undetected patient and clinician names left in the discharge-letter training corpus, measured on a labelled sample drawn from that corpus, is recorded in the data protection impact assessment and is below the limit set by the information governance group.",
+          "text": "In the discharge letters used for training, the redaction step misses the names of patients from minority ethnic groups no more often than other patients' names.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         },
         {
-          "text": "Email addresses, IP addresses, keys and passwords found in the code corpus were replaced with placeholder tokens before training, with precision and recall for each type reported on an annotated test set of files.",
+          "text": "No more than 1 in 1,000 files in the code corpus used for training still contains a person's email address, an IP address, a key or a password.",
           "assuranceGoal": "privacy",
           "domain": "general"
         },
         {
-          "text": "Recall of the redaction step is reported separately for direct identifiers and for details that identify a person only in combination, so that a high overall figure cannot hide missed direct identifiers.",
+          "text": "The redaction step removes at least 95% of the mentions of each identifier type it targets (names, case numbers, phone numbers and addresses) in the court judgments used for training.",
           "assuranceGoal": "privacy",
           "domain": "general"
         }

@@ -1,7 +1,7 @@
 {
   "slug": "layer-wise-relevance-propagation",
   "name": "Layer-wise Relevance Propagation",
-  "description": "Layer-wise Relevance Propagation (LRP) explains a neural network's prediction by working backwards from the output to the inputs. It treats the prediction score as a quantity called relevance, then passes that relevance back through each layer in proportion to how much each neuron contributed in the forward pass. The rules for this redistribution are chosen to keep the total relevance roughly constant from layer to layer, so the input scores add up to the prediction apart from small amounts absorbed by bias terms and stabilisers. Different rules can be used for different types of layer. The result is a relevance score for each input, such as a pixel or a feature, with positive values for inputs that supported the prediction and negative values for inputs that counted against it.",
+  "description": "Layer-wise Relevance Propagation (LRP) explains a neural network's prediction by working backwards from the output to the inputs. It treats the prediction score as a quantity called relevance, then passes that relevance back through each layer in proportion to how much each neuron contributed in the forward pass. The rules for this redistribution are chosen to keep the total relevance roughly constant from layer to layer, so the input scores add up to the prediction apart from small amounts absorbed by bias terms and stabilisers. Different rules can be used for different types of layer. The result is a relevance score for each input, such as a pixel or a feature, often drawn as a heatmap: positive values mark inputs that supported the prediction and, under rules that keep them, negative values mark inputs that counted against it.",
   "assurance_goals": [
     "Explainability",
     "Transparency"
@@ -17,20 +17,19 @@
     "assurance-goal-category/explainability/property/fidelity",
     "assurance-goal-category/transparency",
     "assurance-goal-category/transparency/decision-reasons",
-    "applicable-models/requirements/model-internals",
     "data-type/any",
     "evidence-type/quantitative-metric",
-    "expertise-needed/ml-engineering",
-    "expertise-needed/deep-learning",
     "explanatory-scope/local",
     "technique-type/algorithmic",
     "applicable-models/architecture/neural-networks",
     "applicable-models/paradigm/parametric",
-    "applicable-models/requirements/white-box",
     "applicable-models/requirements/differentiable",
     "data-requirements/no-special-requirements",
     "lifecycle-stage/model-development",
-    "lifecycle-stage/model-development/model-testing-and-validation"
+    "lifecycle-stage/model-development/model-testing-and-validation",
+    "applicable-models/requirements/model-internals",
+    "expertise-needed/deep-learning",
+    "evidence-type/visualisation"
   ],
   "example_use_cases": [
     {
@@ -39,7 +38,7 @@
     },
     {
       "goal": "Explainability",
-      "description": "A perception team investigating a misclassified traffic-sign image draws the relevance map for the wrong class. The map shows the relevance sitting on a sticker and the background rather than on the sign itself, which tells the team to add training images with such clutter before the model is retested."
+      "description": "A perception team investigating a misclassified traffic-sign image first checks that its relevance maps change with the class being explained, then draws the map for the wrong class. The map shows the relevance sitting on a sticker and the background rather than on the sign itself, so the team adds training images with such clutter and retests the model."
     },
     {
       "goal": "Transparency",
@@ -48,10 +47,10 @@
   ],
   "limitations": [
     {
-      "description": "Each layer type needs its own propagation rule, and a new layer type has none until someone derives one, so adapting LRP to a new architecture takes expertise and testing."
+      "description": "Each layer type needs its own propagation rule, and a new type has none until someone derives and tests one, which takes expertise. The result also depends on how the network is built: two networks that compute the same function, for example with batch normalisation (a rescaling step) placed before or after a dense layer, can get different maps. Tools such as Zennit can first convert the model to a standard form, and a report should say whether this was done."
     },
     {
-      "description": "Rule selection (LRP-ε, LRP-γ and others) changes the resulting maps, so two analysts can produce different explanations of the same prediction, and choosing among them takes expertise."
+      "description": "Rule choice (LRP-ε, LRP-γ and others) changes the map, so two analysts can explain the same prediction differently. Some rules, such as α1β0, which passes back only positive contributions, have given almost the same map for a different class or after later layers were randomised. LRP researchers argue that the randomisation test alone should not rule a method out. Before relying on a map, check that it changes with the class and the trained weights, and report the rules used."
     },
     {
       "description": "Heatmaps are hard to validate. The original paper judges them by eye and with a pixel-flipping test, and notes that quality beyond visual assessment is an open question, so a plausible-looking map does not prove the model relies on the highlighted inputs."
@@ -60,7 +59,7 @@
       "description": "Standard rules do not cover attention layers. Extensions for transformers, such as AttnLRP in the LXT library, exist but are recent and specific to certain architectures, so users of transformers or large language models must adopt them and confirm they match their model."
     },
     {
-      "description": "Bias handling and epsilon stabilisation can absorb or inject relevance, so input scores do not always sum exactly to the selected output. A report should document the accounting residual before claiming conservation."
+      "description": "Commercial use may need permission. Fraunhofer and TU Berlin hold a US patent on this way of assigning relevance scores (US 12,061,966, granted in 2024 and listed as active in December 2026). The documentation of LXT, an LRP library for transformers, says the method is free of charge only for personal and scientific purposes. An organisation planning to use LRP in a product or a paid service should check the current patent and licence position first."
     }
   ],
   "resources": [
@@ -103,7 +102,6 @@
       "title": "Zennit (chr5tphr/zennit)",
       "url": "https://github.com/chr5tphr/zennit",
       "source_type": "software_package",
-      "publication_date": "2026-09-19T18:14:02Z",
       "citationKey": "andersZennitChr5tphrZennit2026",
       "abstract": "Zennit is a high-level framework in Python using PyTorch for explaining/exploring neural networks using attribution methods like LRP."
     },
@@ -163,27 +161,28 @@
   "computational_cost_rating": 3,
   "acronym": "LRP",
   "related_techniques": [
+    "contextual-decomposition",
     "deeplift",
     "taylor-decomposition"
   ],
   "sample_claims": [
     {
-      "text": "On the audited sample of chest X-rays, the relevance for the pneumonia output lies mainly inside the lung fields and not on laterality markers, text or image borders.",
+      "text": "On every chest X-ray that the pneumonia network flags, side markers, printed text and image borders supply no more than 5% of all the contributions that raise its score.",
       "domain": "healthcare",
       "assuranceGoal": "explainability"
     },
     {
-      "text": "For every audited credit decision, the relevance scores for the decline output are stored with the decision record, and they sum to the model's score within the stated tolerance.",
+      "text": "For every declined applicant, the stored record of the credit decision names the three inputs that counted most against the applicant in the model's score.",
       "domain": "finance",
       "assuranceGoal": "transparency"
     },
     {
-      "text": "In the reviewed true positives of the defect-detection network, most of the relevance falls on the defect itself and not on the background texture that differs between production lines.",
+      "text": "In at least 95% of rejected parts with a visible crack or scratch, the damaged area adds more to the defect-detection network's rejection score than any other area of the image does.",
       "domain": "manufacturing",
       "assuranceGoal": "explainability"
     },
     {
-      "text": "Where the perception model misclassifies a traffic sign in the test set, the relevance map shows whether the evidence for the wrong class came from the sign or from its surroundings, and each case is recorded.",
+      "text": "When the perception model reads a speed-limit sign correctly, the digits add more to its score for that limit than to its score for any other limit.",
       "domain": "autonomous systems",
       "assuranceGoal": "explainability"
     }

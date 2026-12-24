@@ -1,7 +1,7 @@
 {
   "slug": "calibration-with-equality-of-opportunity",
   "name": "Calibration with Equality of Opportunity",
-  "description": "Calibration with equality of opportunity is a post-processing step that adjusts a classifier's scores so that two groups face the same error rate, in a score-based form of the equal opportunity criterion, while the scores stay calibrated. Calibrated means that, within each group, about 70% of the people given a score of 0.7 really have the outcome. The error rate is computed from the scores rather than from yes-or-no decisions, and for equality of opportunity it is how far, on average, the scores of people who truly have the outcome fall short of 1. Starting from scores already calibrated within each group, the step replaces a randomly chosen share of the scores in the group with the lower error rate by that group's overall rate of the outcome, which makes those predictions less informative until the two error rates match. Calibration is kept at a cost in accuracy for that group, and matching this score-based rate does not guarantee equal true positive rates once a decision threshold is applied.",
+  "description": "Calibration with equality of opportunity is a post-processing step that adjusts a classifier's scores so that two groups face the same error rate, in a score-based form of the equal opportunity criterion, while the scores stay calibrated. Calibrated means that, within each group, about 70% of the people given a score of 0.7 really have the outcome. The error rate is computed from the scores, not from yes-or-no decisions: it is how far, on average, the scores of people who truly have the outcome fall short of 1 (the score-based false negative rate). Starting from scores already calibrated within each group, the step replaces a randomly chosen share of the scores in the group with the lower error rate by that group's overall rate of the outcome (its base rate), which makes those predictions less informative until the two error rates match. Calibration is kept at a cost in accuracy for that group, and once scores are turned into yes-or-no decisions at a cut-off, the groups can still differ in their true positive rates (the share of people who truly have the outcome who receive a yes).",
   "assurance_goals": [
     "Fairness",
     "Reliability"
@@ -19,12 +19,11 @@
     "data-requirements/labelled-data",
     "data-requirements/sensitive-attributes",
     "data-type/any",
-    "expertise-needed/regulatory-compliance",
-    "expertise-needed/statistics",
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/model-testing-and-validation",
     "technique-type/algorithmic",
-    "evidence-type/model-artefact"
+    "evidence-type/model-artefact",
+    "expertise-needed/statistics"
   ],
   "example_use_cases": [
     {
@@ -38,13 +37,13 @@
   ],
   "limitations": [
     {
-      "description": "The target can be infeasible. If even replacing every score in the lower-error group with that group's base rate leaves its error below the other group's, the two rates cannot be matched while staying calibrated. This happens when the other group's classifier is close to uninformative."
+      "description": "The target can be infeasible. If even replacing every score in the lower-error group with its base rate (its overall rate of the outcome) leaves its error below the other group's, the rates cannot be matched while staying calibrated. That error can rise only to 1 minus the base rate, so this happens when the lower-error group has the higher base rate and the other group's scores are too weak. If the base rates are far apart, it can happen even when those scores are useful."
     },
     {
       "description": "Equality is reached by making predictions worse for the group with the lower error rate, not by improving them for the other group. A random share of that group's scores is replaced by its base rate, and the loss grows with the gap between the groups' base rates."
     },
     {
-      "description": "Calibration can coexist with only one error constraint. Matching the score-based false negative rate leaves false positive rates free to diverge, so one group can face more false alarms, and equalising both while staying calibrated is impossible except in trivial cases."
+      "description": "When the groups' base rates differ, scores that stay calibrated can meet only one error constraint, which the user must choose. Equality of opportunity needs the score-based false negative rate, but the AIF360 software defaults to a weighted mix of both error types. Once false negative rates match, people without the outcome get higher scores, on average, in the group with the higher base rate, unless prediction is perfect. That group can therefore face more false alarms."
     },
     {
       "description": "Because the replaced predictions are chosen at random, two similar people in the same group can receive different outcomes. Those affected may reasonably object that a consequential decision was made by withholding information, which makes the method hard to justify in high-stakes settings."
@@ -127,29 +126,23 @@
   "complexity_rating": 4,
   "computational_cost_rating": 2,
   "related_techniques": [
-    "threshold-optimiser",
-    "reject-option-classification"
+    "threshold-optimiser"
   ],
   "sample_claims": [
     {
-      "text": "The screening model's score-based false negative rate differs between women and men by less than the tolerance in the fairness requirement, measured on held-out validation data",
+      "text": "Among patients who have the condition, the screening model's average risk score for women is between 90% and 110% of its average for men.",
       "domain": "healthcare",
       "assuranceGoal": "fairness"
     },
     {
-      "text": "Within each student fee-status group, the dropout-risk scores remain calibrated after adjustment, so a score of 0.3 corresponds to roughly 30% of students in that group leaving",
+      "text": "In each fee-status group and each tenth of the risk scale, the average predicted dropout risk is within 3 percentage points of the share of students who withdraw before completing their course.",
       "domain": "education",
       "assuranceGoal": "reliability"
     },
     {
-      "text": "The score-based error for students who go on to drop out is matched across fee-status groups within the stated tolerance, and each group's false positive rate is reported alongside",
+      "text": "The fairness adjustment replaces no more than 10% of either fee-status group's dropout scores with the group average.",
       "domain": "education",
       "assuranceGoal": "fairness"
-    },
-    {
-      "text": "The accuracy lost by the group whose predictions were randomised is documented, and the model still meets the clinical acceptance threshold for both groups",
-      "domain": "healthcare",
-      "assuranceGoal": "reliability"
     }
   ]
 }

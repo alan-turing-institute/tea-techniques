@@ -2,7 +2,7 @@
   "tag": {
     "name": "lifecycle-stage/project-design/data-extraction-or-procurement",
     "slug": "lifecycle-stage-project-design-data-extraction-or-procurement",
-    "count": 8,
+    "count": 11,
     "category": "lifecycle-stage"
   },
   "techniques": [
@@ -19,25 +19,24 @@
         "applicable-models/paradigm/generative",
         "applicable-models/paradigm/unsupervised",
         "data-requirements/access-to-training-data",
-        "applicable-models/requirements/gradient-access",
         "assurance-goal-category/privacy",
         "assurance-goal-category/privacy/exposure-reduction",
         "assurance-goal-category/privacy/exposure-reduction/data-minimisation",
         "data-type/tabular",
         "evidence-type/synthetic-data",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/statistics",
-        "expertise-needed/privacy-engineering",
         "technique-type/algorithmic",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/data-extraction-or-procurement",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/preprocessing-and-feature-engineering"
+        "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/privacy-engineering"
       ],
       "example_use_cases": [
         {
           "goal": "Privacy",
-          "description": "Generating synthetic patient records from hospital databases using CTGAN to enable multi-institution collaborative research on treatment outcomes without sharing identifiable health data across organisational boundaries."
+          "description": "A hospital wants to join a multi-site study of treatment outcomes but cannot share patient records. It trains CTGAN on its own table and offers partners a synthetic version. Before release, its data protection team tests how closely the synthetic rows match real patients and decides whether the remaining risk is acceptable."
         },
         {
           "goal": "Privacy",
@@ -50,16 +49,16 @@
       ],
       "limitations": [
         {
-          "description": "Training instability inherent to GAN architectures (mode collapse, vanishing gradients) can result in synthetic data that fails to capture the full diversity of the original distribution, particularly for rare categories or tail distributions."
+          "description": "GAN training can be unstable. The generator may settle on a narrow range of outputs (known as mode collapse) and leave out part of the original distribution, particularly rare categories and extreme values. CTGAN includes steps to reduce this, but coverage of rare groups still needs checking before the table is used."
         },
         {
-          "description": "There is no reliable rule for setting CTGAN's hyperparameters, such as epochs, batch size and learning rates, so users must experiment and watch whether the generator and discriminator losses converge. Training time grows with the number of epochs and can be shortened with a GPU."
+          "description": "There is no reliable rule for setting CTGAN's hyperparameters (settings chosen before training), such as the number of epochs (passes over the data), batch size and learning rates, so users must experiment. One sign to watch is the loss, a score that each of the two networks tries to minimise and that can be reported after every epoch. If the losses do not settle, the settings or the data may be unsuitable. Training time grows with the number of epochs and can be shortened with a GPU."
         },
         {
-          "description": "Privacy guarantees are not inherent. Without additional mechanisms such as differential privacy, GAN-generated data may leak information about training records through memorisation or membership inference attacks."
+          "description": "Privacy is not guaranteed. The generator can memorise and reproduce training rows, and an attacker may be able to work out whether a particular person was in the training table (membership inference). CTGAN does not itself limit this. A formal limit needs an added mechanism such as differential privacy, which adds measured random noise so that no single record has much influence on the result."
         },
         {
-          "description": "CTGAN samples each row independently from fully connected networks, so it does not preserve row order, time dependencies or links between tables, and columns with many categories are harder to learn because each value is one-hot encoded."
+          "description": "CTGAN generates each row on its own, so it does not preserve row order, change over time or links between tables. Columns with many categories, such as detailed occupation codes, are harder to learn, because the network has to generate a separate yes/no value for every category (one-hot encoding)."
         },
         {
           "description": "The synthetic table can only reproduce what the training table contains: biases, gaps and thinly covered subgroups carry over or are lost, and models trained on synthetic rows are normally no better than models trained on the real table they imitate. Fidelity has to be tested separately against real data before the table is used."
@@ -85,7 +84,6 @@
           "title": "sdv-dev/CTGAN",
           "url": "https://github.com/sdv-dev/CTGAN",
           "source_type": "software_package",
-          "publication_date": "2026-02-25T08:42:10Z",
           "citationKey": "SdvdevCTGAN2026",
           "abstract": "Conditional GAN for generating synthetic tabular data."
         },
@@ -143,22 +141,21 @@
       "complexity_rating": 4,
       "computational_cost_rating": 4,
       "related_techniques": [
-        "sequential-cart-synthesis",
-        "fairness-gan"
+        "sequential-cart-synthesis"
       ],
       "sample_claims": [
         {
-          "text": "The patient table shared with partner institutions consists only of model-generated rows, so no original patient record leaves the hospital's controlled environment",
+          "text": "No row in the patient table that the hospital shares with partner institutions is an exact copy of a real patient's record.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "The external vendor built and tested its dashboard on a synthetic copy of the transaction table, so no real customer row was disclosed outside the bank",
+          "text": "The bank's synthetic transactions let an attacker identify no more than 2% of the customers whose records trained the generator when the attacker also wrongly picks out 1% of other customers.",
           "domain": "finance",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "Every row in the published survey file was generated by a model trained on the restricted data, not copied from a respondent's record",
+          "text": "Rows in the published synthetic survey share 15 or more of 20 answers with a training respondent no more often than with a respondent from an equally large group held back from training.",
           "domain": "public sector",
           "assuranceGoal": "privacy"
         }
@@ -167,26 +164,25 @@
     {
       "slug": "sequential-cart-synthesis",
       "name": "Sequential CART Synthesis",
-      "description": "Sequential CART synthesis creates an artificial copy of a confidential microdata set (records about individual people or organisations) that can be released in place of the real data, in the form used by the synthpop package for R. Variables are synthesised one at a time in a chosen order: the first is generated by sampling with replacement from its observed values, and for each later variable a classification or regression tree (CART) is fitted on the real data to predict it from the variables earlier in the order. Each synthetic record is passed down that tree using its already-synthesised values, and the new value is copied from a randomly chosen real record in the leaf it reaches, so the joint distribution of the data is rebuilt as a chain of conditional distributions. Disclosure risk is limited by setting a minimum leaf size, smoothing synthesised continuous values and removing synthetic records that reproduce unique real ones, and several synthetic copies can be released so that analysts can allow for the extra uncertainty that synthesis adds.",
+      "description": "Sequential CART synthesis creates an artificial copy of a confidential microdata set (records about individual people or organisations) that can be released in place of the real data, in the form used by the synthpop package for R. Variables are synthesised one at a time in a chosen order: the first is sampled with replacement from its real values, and for each later one a classification or regression tree (CART) is fitted on the real data to predict it from those already done. The tree sorts real records into groups of similar records, called leaves; each synthetic record is passed down the tree and copies its new value from a randomly chosen real record in the leaf it reaches, which keeps many of the relationships between variables. A leaf with very few people could give a real person away, so disclosure risk is limited by setting a minimum leaf size, smoothing continuous values and removing synthetic records that reproduce unique real ones. Several synthetic copies can be released so that analysts can allow for the extra uncertainty that synthesis adds.",
       "assurance_goals": [
         "Privacy"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/privacy",
         "assurance-goal-category/privacy/exposure-reduction",
         "assurance-goal-category/privacy/exposure-reduction/data-minimisation",
         "data-requirements/access-to-training-data",
         "data-type/tabular",
         "evidence-type/synthetic-data",
-        "expertise-needed/statistics",
-        "expertise-needed/privacy-engineering",
-        "expertise-needed/domain-expertise",
         "technique-type/algorithmic",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/data-extraction-or-procurement",
-        "lifecycle-stage/project-design/data-analysis"
+        "lifecycle-stage/project-design/data-analysis",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/statistics",
+        "expertise-needed/privacy-engineering"
       ],
       "example_use_cases": [
         {
@@ -204,7 +200,7 @@
       ],
       "limitations": [
         {
-          "description": "It gives no formal privacy guarantee. No synthetic record is a real person, but trees can reproduce rare combinations and extreme values, and an intruder who knows that a real record holds the largest value of a variable can bound it from the synthetic maximum. Risk must be measured for each release and reduced with larger leaves, smoothing and removal of unique matches, each of which costs analytical value."
+          "description": "It gives no formal privacy guarantee. No synthetic record is a real person, but trees can reproduce rare combinations. Where everyone in a group shares a value, such as a diagnosis, the synthetic data will probably reveal it even if no record matches a real one. Someone who knows a real record holds the largest value of a variable can bound it from the synthetic maximum. Measure matching and inference risks for each release. Larger leaves and smoothing cut risk but can cost analytical value."
         },
         {
           "description": "Relationships the trees miss disappear from the synthetic data. A tree grown from few records may never split on a variable that matters, so the synthetic data show no association where the real data have one; in the method's original evaluation a regression coefficient for sex was attenuated to zero in this way. Small subgroups and weak effects are the most exposed."
@@ -214,6 +210,9 @@
         },
         {
           "description": "Synthetic data cannot reproduce every analysis of the real data. Analyses the synthesiser did not plan for may give different answers, so a release should state which analyses it supports, and users should confirm key findings on the real data, for example through a verification service or secure access."
+        },
+        {
+          "description": "It needs a fairly large dataset. The synthpop guide advises against using it on fewer than about 500 records, because small datasets say too little about how many variables relate to each other, so a small clinical or pilot dataset may not be suitable. For a first attempt the guide suggests only 8 to 12 variables, and simplifying or leaving out any variable with more than about 20 categories, so allow time to build up to a wide table."
         }
       ],
       "resources": [
@@ -284,17 +283,17 @@
       ],
       "sample_claims": [
         {
-          "text": "The research extract released to the project team was generated by sequential CART synthesis with a minimum leaf size of ten and smoothing of continuous variables, and contains no record that reproduces a unique combination in the source data.",
+          "text": "No record in the research extract released to the project team has the same age, sex, district and occupation as a person who is the only one with those values in the source data.",
           "assuranceGoal": "privacy",
           "domain": "public sector"
         },
         {
-          "text": "No confidential microdata left the secure environment during model development: external researchers wrote and tested their code on a synthetic extract, and only the final approved model was run on the real data.",
+          "text": "The file on which external researchers write and test their analysis code contains only synthetic records.",
           "assuranceGoal": "privacy",
           "domain": "government"
         },
         {
-          "text": "A disclosure-risk assessment of the synthetic admissions table found no synthetic record matching a unique real patient on the agreed identifying variables.",
+          "text": "The synthetic admissions table lets someone who knows a patient's age, sex and postcode district guess the diagnosis correctly no more often for patients whose records built it than for similar patients left out.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         }
@@ -311,14 +310,9 @@
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "data-requirements/no-special-requirements",
         "data-type/any",
         "evidence-type/documentation",
-        "expertise-needed/domain-expertise",
-        "expertise-needed/regulatory-compliance",
-        "expertise-needed/governance-and-audit",
-        "expertise-needed/data-engineering",
         "technique-type/documentation",
         "assurance-goal-category/general",
         "assurance-goal-category/general/documentation-and-records",
@@ -330,7 +324,10 @@
         "assurance-goal-category/safety",
         "assurance-goal-category/safety/safeguards",
         "assurance-goal-category/transparency",
-        "assurance-goal-category/transparency/documentation"
+        "assurance-goal-category/transparency/documentation",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/governance-and-audit",
+        "expertise-needed/domain-expertise"
       ],
       "example_use_cases": [
         {
@@ -339,7 +336,7 @@
         },
         {
           "goal": "Safety",
-          "description": "Documenting a safety-critical autonomous vehicle perception dataset with records of sensor calibration procedures, environmental conditions during collection, edge-case scenario coverage, and known distributional gaps, enabling safety engineers to assess whether training data adequately represents the operating conditions required for safe deployment and to support regulatory type-approval submissions."
+          "description": "A self-driving vehicle team writes a datasheet for the images used to train its pedestrian detector. It records how the sensors were calibrated, the weather and lighting during collection, and the road situations known to be missing. Safety engineers compare these gaps with the conditions the vehicle will meet, then decide where to collect more data or restrict where the vehicle may drive."
         },
         {
           "goal": "General",
@@ -355,7 +352,7 @@
           "description": "Writing a thorough datasheet takes time and knowledge of how the dataset was built, and the work recurs with each version, which can delay release. Gebru et al. note that the overhead is real and that organisational workflows and incentives need to change to accommodate it."
         },
         {
-          "description": "A datasheet describes the dataset as it was when written. Cleaning, augmentation or new data make it wrong unless it is revised, and Gebru et al. say the format fits dynamic datasets poorly, so each updated version needs an updated datasheet."
+          "description": "A datasheet describes the dataset as it was when written, so cleaning, augmentation or new data make it wrong unless it is revised. For datasets that change only now and then, Gebru et al. recommend an updated datasheet with each updated version. They say the questions and workflow may pose problems for dynamic datasets but do not say how to handle them, so a team with continuously refreshed data must decide how often to revise the sheet."
         },
         {
           "description": "There is no single mandated template. Gebru et al. give a set of questions and say it is not prescriptive. ECMA-424 (CycloneDX 1.7, December 2025) standardises a machine-readable record of a dataset's contents, sensitive data and owners, but not the account of motivation, collection and intended use. Without enforcement, depth and completeness vary."
@@ -393,6 +390,17 @@
           "abstract": "The machine learning community currently has no standardized process for documenting datasets, which can lead to severe consequences in high-stakes domains. To address this gap, we propose datasheets for datasets. In the electronics industry, every component, no matter how simple or complex, is accompanied with a datasheet that describes its operating characteristics, test results, recommended uses, and other information. By analogy, we propose that every dataset be accompanied with a datasheet that documents its motivation, composition, collection process, recommended uses, and so on. Datasheets for datasets will facilitate better communication between dataset creators and dataset consumers, and encourage the machine learning community to prioritize transparency and accountability."
         },
         {
+          "title": "Markdown Datasheet for Datasets (JRMeyer/markdown-datasheet-for-datasets)",
+          "url": "https://github.com/JRMeyer/markdown-datasheet-for-datasets",
+          "source_type": "tutorial",
+          "authors": [
+            "Josh Meyer"
+          ],
+          "publication_date": "2022",
+          "citationKey": "meyerMarkdownDatasheetDatasets",
+          "abstract": "Markdown template for Dataseets for Datasets"
+        },
+        {
           "title": "Understanding Machine Learning Practitioners' Data Documentation Perceptions, Needs, Challenges, and Desiderata",
           "url": "https://doi.org/10.1145/3555760",
           "source_type": "application_paper",
@@ -406,13 +414,6 @@
           "publication_date": "2022-06-06",
           "citationKey": "k.hegerUnderstandingMachineLearning2022",
           "abstract": "Data is central to the development and evaluation of machine learning (ML) models. However, the use of problematic or inappropriate datasets can result in harms when the resulting models are deployed. To encourage responsible AI practice through more deliberate reflection on datasets and transparency around the processes by which they are created, researchers and practitioners have begun to advocate for increased data documentation and have proposed several data documentation frameworks. However, there is little research on whether these data documentation frameworks meet the needs of ML practitioners, who both create and consume datasets. To address this gap, we set out to understand ML practitioners' data documentation perceptions, needs, challenges, and desiderata, with the goal of deriving design requirements that can inform future data documentation frameworks. We conducted a series of semi-structured interviews with 14 ML practitioners at a single large, international technology company. We had them answer a list of questions taken from datasheets for datasets (Gebru, 2021). Our findings show that current approaches to data documentation are largely ad hoc and myopic in nature. Participants expressed needs for data documentation frameworks to be adaptable to their contexts, integrated into their existing tools and workflows, and automated wherever possible. Despite the fact that data documentation frameworks are often motivated from the perspective of responsible AI, participants did not make the connection between the questions that they were asked to answer and their responsible AI implications. In addition, participants often had difficulties prioritizing the needs of dataset consumers and providing information that someone unfamiliar with their datasets might need to know. Based on these findings, we derive seven design requirements for future data documentation frameworks."
-        },
-        {
-          "title": "Create a dataset card — Hugging Face Datasets documentation",
-          "url": "https://huggingface.co/docs/datasets/dataset_card",
-          "source_type": "tutorial",
-          "citationKey": "CreateDatasetCard",
-          "abstract": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
         },
         {
           "title": "Datasheets for Datasets help ML Engineers Notice and Understand Ethical Issues in Training Data",
@@ -430,32 +431,31 @@
       "computational_cost_rating": 1,
       "related_techniques": [
         "model-cards",
-        "ai-factsheets",
-        "data-version-control"
+        "ai-factsheets"
       ],
       "sample_claims": [
         {
-          "text": "The training dataset's collection methodology, participant consent procedures, and intended use constraints are documented and accessible to model developers",
+          "text": "For every source of patient records in the training dataset, the datasheet states whether the patients consented and, if they did not, the legal basis for using their records.",
           "domain": "healthcare",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The dataset's composition by demographic group and its sampling method are documented, so model developers can judge whether the data represents the population the model will serve.",
+          "text": "The lending dataset's datasheet gives the share of records that comes from each age, sex and ethnic group.",
           "domain": "finance",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "Every dataset used to train the eligibility model has a completed datasheet that the data governance group reviewed before training began.",
+          "text": "Every dataset used to train the eligibility model has a datasheet for the exact version used in training.",
           "domain": "general",
           "assuranceGoal": "general"
         },
         {
-          "text": "The data provenance from original sources through preprocessing transformations is traceable for regulatory review",
+          "text": "The training dataset's datasheet states how the raw data was cleaned and labelled.",
           "domain": "public sector",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The datasheet for the perception training data records the operating conditions covered and those known to be missing, so the safety case can state the limits of the data.",
+          "text": "The perception training data's documentation names the driving conditions known to be missing from the data, such as heavy snow or unlit roads.",
           "domain": "autonomous systems",
           "assuranceGoal": "safety"
         }
@@ -464,17 +464,13 @@
     {
       "slug": "fairness-gan",
       "name": "Fairness GAN",
-      "description": "Fairness GAN is a pre-processing method that generates a synthetic training dataset in which decisions no longer track a protected attribute such as gender or skin tone. A generative adversarial network (GAN) is a pair of networks trained against each other, one producing fake examples and one trying to tell them from real ones. Here the generator is conditioned on the protected attribute and produces both an example and its decision label, such as hired or rejected (images in the original work, table rows in Xu et al.'s separate FairGAN). An extra network tries to predict the protected attribute from the generated output, and the generator is rewarded for defeating it, so favourable decisions become more similar across groups. The user can aim for demographic parity, meaning equal rates of favourable decisions, or for equality of opportunity, which applies the constraint only to favourable decisions.",
+      "description": "Fairness GAN is a pre-processing method: it generates a synthetic dataset, for training another model, in which decisions should no longer track a protected attribute such as gender or skin tone. A generative adversarial network (GAN) is a pair of networks trained against each other, one producing fake examples and one trying to tell them from real ones. Here the generator is told which protected group to produce and creates both an example and its decision label, such as hired or rejected (images in the original work, table rows in Xu et al.'s separate FairGAN). An extra classifier tries to predict the protected attribute from the generated label alone, and the generator is rewarded for defeating it, so favourable decisions become more similar across groups; this does not remove the attribute from the images, whereas FairGAN hides it from the whole row. The user can aim for demographic parity, meaning equal rates of favourable decisions, or for equality of opportunity, meaning that people who should receive a favourable decision are equally likely to get one in each group (here the constraint applies only to favourable decisions).",
       "assurance_goals": [
         "Fairness"
       ],
       "tags": [
-        "applicable-models/architecture/neural-networks/generative/gan",
-        "applicable-models/paradigm/generative",
         "applicable-models/paradigm/supervised",
-        "applicable-models/requirements/gradient-access",
         "data-requirements/access-to-training-data",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/pre-processing",
         "data-requirements/labelled-data",
@@ -483,13 +479,15 @@
         "data-type/tabular",
         "evidence-type/fairness-metric",
         "evidence-type/synthetic-data",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/statistics",
         "technique-type/algorithmic",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/data-extraction-or-procurement",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/preprocessing-and-feature-engineering"
+        "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/deep-learning",
+        "applicable-models/architecture/model-agnostic"
       ],
       "example_use_cases": [
         {
@@ -506,10 +504,10 @@
           "description": "GAN training is unstable and the fairness loss adds a further pull on the generator. The original authors used spectral normalisation, softened outcome values and added noise to keep training stable, and results still varied across datasets. Expect tuning effort and repeated runs."
         },
         {
-          "description": "Fairness and accuracy trade off, and the gain is uneven. In the original experiments a classifier trained on debiased CelebA data went from about 20 to about 29 per cent error. Demographic parity improved on three of four datasets but not on Quick, Draw!, and the demographic-parity version made equality of opportunity worse on the soccer data."
+          "description": "Fairness and accuracy trade off, and the gain is uneven. In the original paper's demographic-parity version, training on synthetic data raised a classifier's error on CelebA face photos from about 20 to 29 per cent (gender) and 19 to 34 per cent (skin tone). The paper's demographic parity figure is the gap in error rates between groups, not in favourable decisions. It narrowed in three of four tests (not Quick, Draw! sketches), and equality of opportunity worsened on the soccer and sketch data."
         },
         {
-          "description": "It needs a lot of data. The authors had only 1,501 labelled soccer images, so they borrowed more than 200,000 unlabelled CelebA faces to help the generator, which is possible only when a large related set exists."
+          "description": "It needs a lot of data. The authors had only 1,501 labelled soccer images, so they borrowed more than 200,000 CelebA faces to help the generator. Those faces had no decision label but still needed the protected attribute, so the authors labelled skin tone by hand for 10,177 people. This is possible only when a large related set exists and its protected attribute is known or can be labelled."
         },
         {
           "description": "The original method covers a narrow setting: image inputs, one binary protected attribute and a binary outcome, with demographic parity or equality of opportunity but not equalised odds. Continuous protected attributes and non-image data are left as future work, and tabular versions such as FairGAN are separate methods with their own evidence."
@@ -520,14 +518,7 @@
       ],
       "resources": [
         {
-          "title": "TabFairGAN",
-          "url": "https://github.com/amirarsalan90/TabFairGAN",
-          "source_type": "software_package",
-          "publication_date": "2026-01-08T10:43:12Z",
-          "citationKey": "arsalanTabFairGAN2026"
-        },
-        {
-          "title": "Fairness GAN",
+          "title": "Fairness GAN: Generating datasets with fairness properties using a generative adversarial network",
           "url": "https://doi.org/10.1147/jrd.2019.2945519",
           "source_type": "technical_paper",
           "authors": [
@@ -536,7 +527,7 @@
             "Vijil Chenthamarakshan",
             "Kush R. Varshney"
           ],
-          "publication_date": "2018-05-24",
+          "publication_date": "2019-07-01",
           "citationKey": "sattigeriFairnessGAN2018",
           "abstract": "In this paper, we introduce the Fairness GAN, an approach for generating a dataset that is plausibly similar to a given multimedia dataset, but is more fair with respect to protected attributes in allocative decision making. We propose a novel auxiliary classifier GAN that strives for demographic parity or equality of opportunity and show empirical results on several datasets, including the CelebFaces Attributes (CelebA) dataset, the Quick, Draw!\\ dataset, and a dataset of soccer player images and the offenses they were called for. The proposed formulation is well-suited to absorbing unlabeled data; we leverage this to augment the soccer dataset with the much larger CelebA dataset. The methodology tends to improve demographic parity and equality of opportunity while generating plausible images."
         },
@@ -588,23 +579,23 @@
       "complexity_rating": 5,
       "computational_cost_rating": 5,
       "related_techniques": [
-        "statistical-oversampling-methods",
         "fair-adversarial-networks",
-        "learning-adversarially-fair-and-transferable-representations"
+        "statistical-oversampling-methods",
+        "attribute-removal-fairness-through-unawareness"
       ],
       "sample_claims": [
         {
-          "text": "In the synthetic training set generated for the screening model, the rate of favourable shortlisting decisions for women and men differs by less than the tolerance set in the project's fairness requirement.",
+          "text": "In the synthetic training set for the screening model, the rates of favourable shortlisting decisions for women and men differ by no more than 1 percentage point.",
           "domain": "general",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "A credit scoring model trained on the synthetic loan data shows a smaller gap in approval rates between women and men, on held-out real applications, than a model trained on the original data.",
+          "text": "Trained on the synthetic loan data, the credit scoring model approves women and men at rates that differ by no more than 3 percentage points on real applications.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The synthetic data remain close enough to the original for the model's purpose: the accuracy cost of training on them, compared with the original data, was measured and judged acceptable.",
+          "text": "Among real applicants who meet the job's requirements, the screening model trained on the synthetic data rejects women at a rate within 3 percentage points of its rate for men.",
           "domain": "general",
           "assuranceGoal": "fairness"
         }
@@ -662,7 +653,7 @@
           "description": "It cannot check what is not visible or audible. Names, places, events and other context in a news photograph or an archive recording are outside what the encoder can match, and the original authors found the image score weaker than reference-based metrics on news captions, so it should not be the only check where such facts matter."
         },
         {
-          "description": "Scores inherit the encoder's training data, which is mostly web alt-text, and its biases. An audit of CLIP-based filtering found that data associated with LGBTQ+ people, older women and younger men was excluded at higher rates, so a single threshold can be stricter for some subjects than others and needs checking by group."
+          "description": "Scores inherit biases from the encoder's training data (for CLIP, image-text pairs from the web). An audit of CLIP-based filtering found that data associated with LGBTQ+ people, older women and younger men was excluded at higher rates, so one threshold can be stricter for some subjects and needs checking by group. An image generator steered by a CLIP model can also gain more in score than in human ratings of prompt match, as the GLIDE study reported, so confirm comparisons with human ratings."
         },
         {
           "description": "Scores have no absolute meaning: they depend on the encoder checkpoint and on the tool's scaling (the original CLIPScore multiplies the cosine similarity by 2.5, torchmetrics by 100), so values are not comparable across checkpoints or tools. The default CLIP text encoder also reads at most 77 tokens, so longer descriptions are judged on their opening only. Thresholds must be set and reported for the specific model and settings used."
@@ -688,6 +679,13 @@
           "abstract": "Machine learning metrics for distributed, scalable PyTorch applications."
         },
         {
+          "title": "CLAP: Contrastive Language-Audio Pretraining (LAION-AI/CLAP)",
+          "url": "https://github.com/LAION-AI/CLAP",
+          "source_type": "software_package",
+          "citationKey": "CLAPContrastiveLanguageAudio2026",
+          "abstract": "Contrastive Language-Audio Pretraining"
+        },
+        {
           "title": "CLIPScore: A Reference-free Evaluation Metric for Image Captioning",
           "url": "https://doi.org/10.18653/v1/2021.emnlp-main.595",
           "source_type": "technical_paper",
@@ -701,6 +699,21 @@
           "publication_date": "2021",
           "citationKey": "hesselCLIPScoreReferencefreeEvaluation2021",
           "abstract": "Image captioning has conventionally relied on reference-based automatic evaluations, where machine captions are compared against captions written by humans.This is in contrast to the reference-free manner in which humans assess caption quality.In this paper, we report the surprising empirical finding that CLIP (Radford et al., 2021), a cross-modal model pretrained on 400M im-age+caption pairs from the web, can be used for robust automatic evaluation of image captioning without the need for references.Experiments spanning several corpora demonstrate that our new reference-free metric, CLIPScore, achieves the highest correlation with human judgements, outperforming existing reference-based metrics like CIDEr and SPICE.Information gain experiments demonstrate that CLIPScore, with its tight focus on image-text compatibility, is complementary to existing reference-based metrics that emphasize text-text similarities.Thus, we also present a reference-augmented version, RefCLIPScore, which achieves even higher correlation.Beyond literal description tasks, several case studies reveal domains where CLIPScore performs well (clip-art images, alt-text rating), but also where it is relatively weaker in comparison to reference-based metrics, e.g., news captions that require richer contextual knowledge."
+        },
+        {
+          "title": "RELATE: Subjective evaluation dataset for automatic evaluation of relevance between text and audio",
+          "url": "https://doi.org/10.21437/interspeech.2025-1830",
+          "source_type": "technical_paper",
+          "authors": [
+            "Yusuke Kanamori",
+            "Yuki Okamoto",
+            "Taisei Takano",
+            "Shinnosuke Takamichi",
+            "Yuki Saito",
+            "Hiroshi Saruwatari"
+          ],
+          "publication_date": "2025-8-17",
+          "citationKey": "kanamoriRELATESubjectiveEvaluation2025"
         },
         {
           "title": "Evaluating Diffusion Models — Hugging Face Diffusers documentation",
@@ -747,37 +760,22 @@
           "publication_date": "2024-10-29",
           "citationKey": "hongWhosWhosOut2024",
           "abstract": "As training datasets become increasingly drawn from unstructured, uncontrolled environments such as the web, researchers and industry practitioners have increasingly relied upon data filtering techniques to “filter out the noise” of web-scraped data. While datasets have been widely shown to reflect the biases and values of their creators, in this paper we contribute to an emerging body of research that assesses the filters used to create these datasets. We show that image-text data filtering also has biases and is value-laden, encoding specific notions of what is counted as “high-quality” data. In our work, we audit a standard approach of image-text CLIP-filtering on the academic benchmark DataComp’s CommonPool by analyzing discrepancies of filtering through various annotation techniques across multiple modalities of image, text, and website source. We find that data relating to several imputed demographic groups — such as LGBTQ+ people, older women, and younger men — are associated with higher rates of exclusion. We also find prevalence of Western bias, where the CLIP filter is more likely to include data related to Western countries compared to that of non-Western countries. Moreover, we demonstrate cases of exclusion amplification: not only are certain marginalized groups already underrepresented in the unfiltered data, but CLIP-filtering excludes data from these groups at higher rates. The data-filtering step in the machine learning pipeline can therefore exacerbate representation disparities already present in the data-gathering step, especially when existing filters are designed to optimize a specifically-chosen downstream performance metric like zero-shot image classification accuracy. Finally, we show that the NSFW filter fails to remove sexually-explicit content from CommonPool, and that CLIP-filtering includes several categories of copyrighted content at high rates. Our conclusions point to a need for fundamental changes in dataset creation and filtering practices. Content warning: This paper discusses societal stereotypes and sexually-explicit material that may be disturbing, distressing, and/or offensive to the reader."
-        },
-        {
-          "title": "RELATE: Subjective evaluation dataset for automatic evaluation of relevance between text and audio",
-          "url": "https://doi.org/10.21437/interspeech.2025-1830",
-          "source_type": "technical_paper",
-          "authors": [
-            "Yusuke Kanamori",
-            "Yuki Okamoto",
-            "Taisei Takano",
-            "Shinnosuke Takamichi",
-            "Yuki Saito",
-            "Hiroshi Saruwatari"
-          ],
-          "publication_date": "2025-8-17",
-          "citationKey": "kanamoriRELATESubjectiveEvaluation2025"
         }
       ],
       "related_techniques": [],
       "sample_claims": [
         {
-          "text": "Every automatically generated alt-text description published on the collection website has an image-text consistency score above the threshold validated against staff ratings, or has been reviewed by a cataloguer",
+          "text": "Before an editor checks them, at least 95% of the automatic alt-text descriptions for the collection website name the main subject of their image.",
           "domain": "public sector",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "The new text-to-image model version follows prompts at least as well as the current version, measured by average image-prompt consistency on a fixed, varied prompt set and confirmed by human ratings on a subset",
+          "text": "The new version of the text-to-image model shows the main object named in the prompt in at least as large a share of its images as the current version does.",
           "domain": "general",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "Image-caption pairs in the training set meet the stated consistency threshold, and the pairs the filter removed were audited for disproportionate exclusion of any demographic group",
+          "text": "When set to drop 90% of mismatched pairs, the caption filter also drops no more than 5% of the training pairs whose caption names what the image shows.",
           "domain": "general",
           "assuranceGoal": "reliability"
         }
@@ -786,27 +784,26 @@
     {
       "slug": "attacker-model-re-identification-risk-measurement",
       "name": "Attacker-Model Re-identification Risk Measurement",
-      "description": "Attacker-model re-identification risk measurement estimates, for a table of real records about people that is about to be released or shared, the probability that an attacker who links it with other information could correctly match a record to the person it describes. This record follows the attacker models of El Emam and Dankar (prosecutor and journalist) and of Dankar and El Emam (marketer), as implemented in the ARX tool: the assessor lists the quasi-identifiers (columns such as age, sex, postcode and admission date that an attacker could know or find), groups the records that share the same values on them, and names the attacker being guarded against. For a prosecutor, who knows the target is in the table, a record's risk is one over the size of its group in the table; for a journalist, who does not know this and links to a register of the wider population, it is one over the size of the matching group in that population, estimated with a statistical model when the population counts are not known; for a marketer, who tries to match as many records as possible, the measure is the expected share of records matched correctly. The assessor reports the highest record risk, the average risk and the share of records above a threshold set for the release, which decides whether the table can go out as it is or needs more generalisation or suppression first. It measures how easily records can be matched to people under the stated assumptions, unlike k-anonymity, which transforms the data, and it does not measure what can be learned about someone from values their whole group shares.",
+      "description": "Attacker-model re-identification risk measurement estimates how likely it is that someone who links a table of real records about people with other information could match a record to the right person. The assessor lists the quasi-identifiers (columns an attacker could know or find, such as age, sex and postcode), groups the records that share the same values on them, and picks one of three attackers defined in work by El Emam and Dankar. A prosecutor knows the target is in the table, so a record's risk is one over the size of its group there; a journalist does not, so the risk is one over the size of the matching group in the wider population, counted or estimated; a marketer tries to match as many records as possible, so the measure is the expected share matched correctly. The highest risk, average risk and share of records above a threshold, which the ARX anonymisation tool reports, show whether the table can be shared or first needs values removed (suppression) or made coarser (generalisation). Unlike k-anonymity, a minimum group size that a table is altered to meet, the method reports risk and changes nothing.",
       "assurance_goals": [
         "Privacy"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/privacy",
         "assurance-goal-category/privacy/leakage-testing",
         "data-requirements/access-to-training-data",
         "data-type/tabular",
         "evidence-type/quantitative-metric",
         "evidence-type/dataset-analysis",
-        "expertise-needed/privacy-engineering",
-        "expertise-needed/statistics",
-        "expertise-needed/domain-expertise",
         "technique-type/metric",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/data-extraction-or-procurement",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/preprocessing-and-feature-engineering"
+        "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/privacy-engineering",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
@@ -814,7 +811,7 @@
           "goal": "Privacy"
         },
         {
-          "description": "A pharmaceutical company sharing participant-level data from a completed trial with external researchers measures risk against the wider population, not the trial sample, because the participants are a small sample of everyone with the condition. It estimates how many records are unique in that population with ARX's uniqueness models and records the quasi-identifiers, attacker model, estimator and threshold in the data-sharing agreement for the researchers' data access committee to review.",
+          "description": "A pharmaceutical company sharing participant-level trial data with external researchers measures risk against everyone with the condition, because participants are a small part of that group. Trial recruitment is not random sampling, so it counts matching groups in a patient registry and does not rely on ARX's uniqueness models. It records the quasi-identifiers, attacker model, source of the population counts and threshold in the data-sharing agreement for the data access committee to review.",
           "goal": "Privacy"
         },
         {
@@ -830,10 +827,10 @@
           "description": "It measures the chance of finding which record is a person's, not what can be learned about them. If all 20 records in a group share the same diagnosis, each has a measured risk of 1 in 20, yet anyone known to belong to the group has their diagnosis disclosed. Checks on the sensitive values, such as l-diversity, are needed alongside it when the release contains sensitive columns."
         },
         {
-          "description": "The journalist measure needs to know how common each record's values are in the wider population, which is rarely known and is estimated from the sample with statistical models; an evaluation of four estimators of population uniqueness on six clinical datasets found none accurate in all conditions. A small sample does not make re-identification unlikely in itself: one study estimated that 15 demographic attributes would let 99.98 per cent of Americans be correctly re-identified in any dataset."
+          "description": "The journalist measure needs group sizes in the wider population, which are rarely known. ARX can estimate how many records are unique in that population, but its models assume a uniform sample, which trial data rarely are. On six clinical datasets no single estimator always did well; a rule for choosing between them, also in ARX, did better. A small sample is no protection: one study estimated that 15 demographic attributes would correctly re-identify 99.98% of Americans in any dataset."
         },
         {
-          "description": "There is no universal threshold, and the measure chosen changes the answer. For the same records the prosecutor measure is always at least as high as the journalist measure, so applying it to a release that is a small sample of a population over-protects and strips detail the data's users need; El Emam and Dankar found this effect strongest at small sampling fractions. The threshold, and which measure it applies to, must be justified for each release."
+          "description": "There is no universal threshold, and the measure chosen changes the answer. The prosecutor measure is always at least as high as the journalist measure, so using it for a small sample of a population over-protects and strips detail the data's users need. Unless a population table is loaded, ARX's risk analysis treats the released table as the whole population and so gives the same figure for both. The threshold, and which measure it applies to, must be justified for each release."
         },
         {
           "description": "It measures one table as released, at one time. An attacker can combine several releases of the same data, or successive versions of a table that is updated, and longitudinal data, where each person has many events, need the attacker's knowledge of several events to be modelled explicitly. The basic measures do neither, so each additional or updated release needs its own assessment that takes the earlier ones into account."
@@ -917,26 +914,26 @@
       "computational_cost_rating": 1,
       "related_techniques": [
         "k-anonymity",
-        "membership-inference-attack-testing"
+        "differential-privacy-auditing"
       ],
       "sample_claims": [
         {
-          "text": "Under a prosecutor attack using age band, sex and postcode district, no record in the released extract has a re-identification probability above 0.09.",
+          "text": "No record in the released extract has more than a 9% chance of being matched to the right person by someone who knows that person is in it and knows their age band, sex and postcode district.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         },
         {
-          "text": "The expected proportion of records in the competition dataset that an attacker could correctly match by linking it to the state voter register is below 0.1 per cent.",
+          "text": "The expected proportion of records in the competition dataset that an attacker could correctly match by linking them to a public register of voters is below 0.1%.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         },
         {
-          "text": "The re-identification risk assessment for the shared trial data states the quasi-identifiers, attacker model, population estimator and threshold used, and the highest record risk is below the agreed threshold.",
+          "text": "Every record in the shared trial data matches at least 20 people in the wider patient population on age band, sex, country, ethnic group and body mass index band.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         },
         {
-          "text": "Fewer than 1 per cent of records in the commuting dataset shared with the contractor are estimated to be unique in the city's population on home district, work district and age band.",
+          "text": "In the commuting dataset shared with the contractor, no more than 0.5% of people are the only person with their home district, work district and age band.",
           "assuranceGoal": "privacy",
           "domain": "transport"
         }
@@ -945,27 +942,26 @@
     {
       "slug": "k-anonymity",
       "name": "k-Anonymity",
-      "description": "k-Anonymity is a property that a table of real records about people can be made to satisfy before it is released or shared, in which every record shares its values on the quasi-identifiers with at least k-1 other records, so anyone linking the table to another source on those columns always matches a group of at least k records, which is k people only when each person has one record. Quasi-identifiers are columns that are not names or ID numbers but could be found elsewhere and combined to single a person out, such as date of birth, sex and postcode, and because the data holder chooses them, the protection covers only those columns. To reach a chosen k, each quasi-identifier is coarsened along a hierarchy set in advance (exact age to five-year band, full postcode to district), and the values or records that would still sit in a group smaller than k are suppressed, with a search choosing the coarsening that loses least information. The output is the transformed table of real records made less specific, not artificial ones, together with the k it achieves and a measure of the detail lost. Unlike differential privacy, it gives no bound on what an observer can learn, because it blocks linking on the listed columns but does not stop someone learning a sensitive value that everyone in a group shares.",
+      "description": "Making a table of records about people k-anonymous means changing it before release so that every record has the same values as at least k-1 others on the quasi-identifiers. These are columns that are not names or ID numbers but could be found elsewhere and combined to single a person out, such as date of birth, sex and postcode; the data holder chooses them, and only they are protected. To reach a chosen k, their values are made coarser (generalised) in steps set in advance, such as exact age to five-year band, values or records still in groups smaller than k are removed (suppressed), and a search picks the version that loses least information. The output is the coarser table of real, not artificial, records, with the k achieved and a measure of the detail lost; anyone linking it to another source on those columns matches either no record or at least k records, which is k people only when each person has one record. Unlike differential privacy, it sets no bound on what an observer can learn: it does not stop someone learning a sensitive value that everyone in a group shares.",
       "assurance_goals": [
         "Privacy"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/privacy",
         "assurance-goal-category/privacy/exposure-reduction",
         "data-requirements/access-to-training-data",
         "data-type/tabular",
         "evidence-type/modified-dataset",
         "evidence-type/quantitative-metric",
-        "expertise-needed/privacy-engineering",
-        "expertise-needed/statistics",
-        "expertise-needed/domain-expertise",
         "technique-type/algorithmic",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/data-extraction-or-procurement",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/preprocessing-and-feature-engineering"
+        "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/privacy-engineering",
+        "expertise-needed/domain-expertise"
       ],
       "example_use_cases": [
         {
@@ -977,7 +973,7 @@
           "goal": "Privacy"
         },
         {
-          "description": "A motor insurer sharing a claims table with an analytics firm that will build a fraud-detection model applies 10-anonymity to policyholder age, vehicle model and postcode district. Before release it agrees with the firm that the coarser bands still carry enough signal for the model, and it keeps the generalisation scheme so that later releases are generalised from the same scheme rather than a new one.",
+          "description": "A motor insurer sharing a claims table with an analytics firm that will build a fraud-detection model applies 10-anonymity to policyholder age, vehicle model and postcode district. Before release it agrees with the firm that the coarser bands still carry enough signal for the model. It keeps the released table, so that each later release is built from it, with new claims placed in the same bands, and not generalised afresh.",
           "goal": "Privacy"
         }
       ],
@@ -1072,22 +1068,17 @@
       ],
       "sample_claims": [
         {
-          "text": "Every record in the emergency-attendance extract shares its age band, sex, postcode district and attendance week with at least four other records.",
+          "text": "Every record in the emergency-attendance extract has the same age band, sex, postcode district and attendance week as the records of at least four other patients.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         },
         {
-          "text": "The household survey's scientific-use file is 3-anonymous on age band, sex, region and household size, and the number of values suppressed to achieve this is published with the file.",
+          "text": "In the household survey file, every combination of age band, sex, region and household size that occurs is shared by at least three different households.",
           "assuranceGoal": "privacy",
           "domain": "public sector"
         },
         {
-          "text": "The quasi-identifiers used for the release were chosen against a documented list of the public and commercial sources an attacker could link to, and the release is k-anonymous on all of them.",
-          "assuranceGoal": "privacy",
-          "domain": "general"
-        },
-        {
-          "text": "Every later release of the claims data is generalised from the same scheme as the first, as required to stop releases being joined to form groups of fewer than ten policyholders.",
+          "text": "Joining all releases of the claims data leaves every claim sharing its policyholder age band, vehicle group and postcode area with the claims of at least nine other policyholders.",
           "assuranceGoal": "privacy",
           "domain": "finance"
         }
@@ -1096,14 +1087,13 @@
     {
       "slug": "pii-detection-and-redaction-in-training-text",
       "name": "PII Detection and Redaction in Training Text",
-      "description": "PII detection and redaction finds personally identifiable information (PII), such as names, email addresses, phone numbers and account or ID numbers, in a body of text and removes or replaces it before the text is used to train or fine-tune a model, so that the model has fewer personal details to memorise and later reproduce. Presidio, a widely used open-source tool first released by Microsoft and now run as an independent community project, is the reference implementation: each document passes through a set of recognisers, in which a named-entity recognition model (by default an English spaCy model) tags names, places and dates, patterns with checksum or format checks catch structured identifiers such as card and NHS numbers, and nearby words such as 'account' raise a candidate's confidence score. Every detection above a chosen score is then replaced with a placeholder for its type (for example <PERSON>), masked, hashed, encrypted or deleted, and the cleaned corpus goes to training. Because detection is never complete, the procedure ends by measuring recall, the share of identifiers actually caught, for each type on a hand-labelled sample of the same corpus. The evidence it produces is that measured miss rate and the cleaned corpus; unlike differential privacy or synthetic data, it removes real personal details from real text and gives no bound on what remains.",
+      "description": "PII detection and redaction finds personally identifiable information (PII), such as names, email addresses, phone numbers and account numbers, in a body of text and removes or replaces it before a model is trained or fine-tuned on that text, so that the model has fewer personal details to memorise and later reproduce. In Presidio, a widely used open-source tool first released by Microsoft, each document passes through a set of recognisers: a named-entity recognition model (one trained to label names, places and dates in text) and patterns with format or checksum checks for structured identifiers such as card and NHS numbers; nearby words such as 'account' raise a candidate's confidence score. Every detection above a chosen score is replaced with a placeholder for its type (for example <PERSON>), masked, hashed, encrypted or deleted. Because detection is never complete, the procedure ends by measuring recall, the share of identifiers actually caught, for each type on a hand-labelled sample of the same corpus. The output is the cleaned text and its measured miss rate; the text is still real, unlike synthetic data, and, unlike differential privacy, the method gives no mathematical bound on what remains.",
       "assurance_goals": [
         "Privacy"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
         "applicable-models/architecture/neural-networks/transformer/llm",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/privacy",
         "assurance-goal-category/privacy/exposure-reduction",
         "assurance-goal-category/privacy/exposure-reduction/data-minimisation",
@@ -1112,14 +1102,14 @@
         "data-type/text",
         "evidence-type/modified-dataset",
         "evidence-type/quantitative-metric",
-        "expertise-needed/privacy-engineering",
-        "expertise-needed/data-engineering",
-        "expertise-needed/evaluation-design",
         "technique-type/algorithmic",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/data-extraction-or-procurement",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/preprocessing-and-feature-engineering"
+        "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/privacy-engineering",
+        "expertise-needed/data-engineering"
       ],
       "example_use_cases": [
         {
@@ -1140,7 +1130,7 @@
           "description": "Detection always misses some identifiers, and a model can memorise and reproduce what is missed, especially details repeated across many documents. A study that fine-tuned GPT-2 on court judgments and emails scrubbed with Presidio's default tagger and a second recogniser concluded that scrubbing reduces but cannot fully prevent leakage of personal information; Presidio's README gives no guarantee of finding it all. The evidence is a measured miss rate, not proof that none remains."
         },
         {
-          "description": "It finds only the categories it has recognisers for. On a 2022 benchmark of European Court of Human Rights judgments, Presidio's default setup caught about 70 per cent of identifying mentions but only about 45 per cent of direct identifiers, because it did not recognise case numbers, which identify the applicant on their own. Details that identify someone only in combination, such as a job title, employer and town, are not entity types at all, so redacted text can still point to a person."
+          "description": "It finds only the categories it has recognisers for. On a 2022 benchmark of European Court of Human Rights judgments, Presidio's default setup caught about 70 per cent of identifying mentions but only about 45 per cent of direct identifiers, because it did not recognise case numbers, which identify the applicant on their own. By default, Presidio also ignores organisation names and has no recogniser for details such as job title or appearance, which in combination can still point to a person."
         },
         {
           "description": "The default recognisers are built for general English text. Clinical shorthand, other languages, source code and in-house identifier formats need extra recognisers or a different model, and recall measured on one corpus does not carry over to another, so the labelled sample used for the measurement must come from the corpus being cleaned and be kept apart from any tuning of the recognisers."
@@ -1288,32 +1278,515 @@
       ],
       "complexity_rating": 2,
       "computational_cost_rating": 2,
-      "related_techniques": [
-        "training-data-extraction-testing"
-      ],
+      "related_techniques": [],
       "sample_claims": [
         {
-          "text": "Before fine-tuning, names, email addresses, phone numbers and account numbers in all customer-service transcripts were replaced with type placeholders, and recall measured on 500 hand-labelled transcripts was at least 95 per cent for each of these types.",
+          "text": "After redaction, no more than 1 in 200 customer-service transcripts used for fine-tuning still contains a customer's name, email address, phone number or account number.",
           "assuranceGoal": "privacy",
           "domain": "finance"
         },
         {
-          "text": "The rate of undetected patient and clinician names left in the discharge-letter training corpus, measured on a labelled sample drawn from that corpus, is recorded in the data protection impact assessment and is below the limit set by the information governance group.",
+          "text": "In the discharge letters used for training, the redaction step misses the names of patients from minority ethnic groups no more often than other patients' names.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         },
         {
-          "text": "Email addresses, IP addresses, keys and passwords found in the code corpus were replaced with placeholder tokens before training, with precision and recall for each type reported on an annotated test set of files.",
+          "text": "No more than 1 in 1,000 files in the code corpus used for training still contains a person's email address, an IP address, a key or a password.",
           "assuranceGoal": "privacy",
           "domain": "general"
         },
         {
-          "text": "Recall of the redaction step is reported separately for direct identifiers and for details that identify a person only in combination, so that a high overall figure cannot hide missed direct identifiers.",
+          "text": "The redaction step removes at least 95% of the mentions of each identifier type it targets (names, case numbers, phone numbers and addresses) in the court judgments used for training.",
           "assuranceGoal": "privacy",
           "domain": "general"
         }
       ]
+    },
+    {
+      "slug": "combinatorial-coverage-of-test-conditions",
+      "name": "Combinatorial Coverage of Test Conditions",
+      "description": "This method measures which combinations of operating conditions appear in a test dataset and which are missing. The team lists the conditions that matter for the model, for example weather, time of day and road type, gives each a short set of values, and labels every test case with them. Numbers, for example temperature, are first cut into bands, and combinations that cannot happen are removed. A program then takes every pair of conditions, or every set of three, and counts which combinations of their values occur in at least one test case; the share that occur is the combinatorial coverage. Run on two datasets, the same count gives the share of combinations found in one and absent from the other, for example present in field records but never tested. The output is a percentage for each size of combination, the missing combinations, and the number of cases behind each one present. The measure comes from software testing, where a single test of a combination can expose a fault; a trained model can pass one case and fail the next under the same conditions. The result therefore describes the test data, not how well the model did on it.",
+      "assurance_goals": [
+        "Reliability"
+      ],
+      "tags": [
+        "applicable-models/architecture/model-agnostic",
+        "applicable-models/requirements/no-model-access",
+        "assurance-goal-category/reliability",
+        "assurance-goal-category/reliability/shift-detection",
+        "data-requirements/test-scenarios",
+        "data-type/any",
+        "evidence-type/dataset-analysis",
+        "evidence-type/quantitative-metric",
+        "expertise-needed/domain-expertise",
+        "expertise-needed/evaluation-design",
+        "lifecycle-stage/model-development",
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "lifecycle-stage/project-design",
+        "lifecycle-stage/project-design/data-extraction-or-procurement",
+        "technique-type/metric"
+      ],
+      "example_use_cases": [
+        {
+          "description": "Researchers compared two sets of satellite images, from Southern and Northern California, used to train models that spot aircraft. Each pair joined one of twelve colour measurements, cut into three bands, with the label 'plane' or 'no plane': 72 possible pairs. Of the 67 found in the northern set, 8 (12%) were absent from the southern set; in reverse it was 1 of 60 (2%). A model trained on southern images did worse on northern ones, but not the other way round.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "A bus operator's safety team is testing a pedestrian detector. It labels each test clip by rain, light level, road type and how crowded the pavement is, then lists the missing pairs and threes. No clip shows heavy rain at night beside a crowded stop, which drivers say happens every winter. The team films that condition before it measures accuracy, and sets a minimum of 50 clips for each combination drivers consider common.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "An electricity network's forecasting team compares its demand-forecast test period with ten years of operating records, by temperature band, type of day and region. Very cold public holidays occur in the records but not in the test period. The team retrains the model on data from before an earlier cold winter and tests it on that winter, so that no test day was used in training. Its report lists the combinations still missing as untested.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "A telecoms company buying a speech assistant for its helpline asks the supplier for test calls labelled by accent, line quality and background noise. It counts the combinations itself, without access to the model. Several accents turn out to be recorded only on clear lines, so the company asks for more calls before it accepts the supplier's accuracy figure for poor lines.",
+          "goal": "Reliability"
+        }
+      ],
+      "limitations": [
+        {
+          "description": "Only the listed conditions are counted. If the team leaves out a condition that affects the model, coverage can reach 100% and the gap stays hidden. In one study of rotated handwritten digits, the link between coverage and error vanished when one factor was left out. Agree the list with people who know the operating setting, and revisit it when the model fails in a way the list cannot describe."
+        },
+        {
+          "description": "A combination counts as covered after one case. A model can handle one image of fog at night and fail on the next, so full coverage may rest on far too few cases to say how it performs there. Report the number of cases for each combination and set a minimum before counting."
+        },
+        {
+          "description": "Full coverage of pairs says nothing about threes. One early self-driving system worked in the dry but had repeated problems in rain, because its cameras struggled when wet surfaces, the angle of the sun and the angle of the car came together. Checking larger combinations is costly: ten conditions with four values each give 720 pairs of values and 7,680 threes."
+        },
+        {
+          "description": "The percentage depends on how values are banded and labelled. With a single band for all temperatures below 5 °C, a test set with no icy days still looks complete, and narrower bands lower the figure for the same data. Wrong labels hide or invent gaps. Two percentages can be compared only if they use the same conditions, bands and exclusions."
+        },
+        {
+          "description": "High coverage is not evidence of good performance. Two early studies that link coverage with accuracy used one image dataset each, and one of them asks for tests on larger data with richer condition labels. Use the result to decide what to test and what to report as untested, and measure accuracy in each combination separately."
+        }
+      ],
+      "resources": [
+        {
+          "title": "Combinatorial Testing for AI-Enabled Systems (NIST project page)",
+          "url": "https://csrc.nist.gov/Projects/combinatorial-testing-for-ai-enabled-systems",
+          "source_type": "documentation",
+          "authors": [
+            "National Institute of Standards and Technology"
+          ],
+          "publication_date": "2024-09-06",
+          "citationKey": "nationalInstituteStandarCombinatorialTestingAI2024"
+        },
+        {
+          "title": "CODEX",
+          "url": "https://github.com/vtnsi/codex",
+          "source_type": "software_package",
+          "citationKey": "virginiaTechNationalSecuCODEX"
+        },
+        {
+          "title": "Combinatorial Testing Metrics for Machine Learning",
+          "url": "https://doi.org/10.1109/icstw52544.2021.00025",
+          "source_type": "technical_paper",
+          "authors": [
+            "Erin Lanus",
+            "Laura J. Freeman",
+            "D. Richard Kuhn",
+            "Raghu N. Kacker"
+          ],
+          "publication_date": "2021-04-12",
+          "citationKey": "lanusCombinatorialTestingMetrics2021"
+        },
+        {
+          "title": "Combinatorial Coverage Measurement",
+          "url": "https://doi.org/10.6028/nist.ir.7878",
+          "source_type": "technical_paper",
+          "authors": [
+            "Richard Kuhn",
+            "Raghu N. Kacker",
+            "Yu Lei"
+          ],
+          "publication_date": "2012-10",
+          "citationKey": "kuhnCombinatorialCoverageMeasurement2012"
+        },
+        {
+          "title": "Data Assurance and Combinatorial Coverage (slides)",
+          "url": "https://csrc.nist.gov/csrc/media/Projects/automated-combinatorial-testing-for-software/documents/CT%20for%20Data%20Assurance.pdf",
+          "source_type": "tutorial",
+          "authors": [
+            "Erin Lanus"
+          ],
+          "publication_date": "2024-09-04",
+          "citationKey": "lanusDataAssuranceCombinatorial2024"
+        },
+        {
+          "title": "Systematic Training and Testing for Machine Learning Using Combinatorial Interaction Testing",
+          "url": "https://doi.org/10.1109/icstw55395.2022.00031",
+          "source_type": "application_paper",
+          "authors": [
+            "Tyler Cody",
+            "Erin Lanus",
+            "Daniel D. Doyle",
+            "Laura Freeman"
+          ],
+          "publication_date": "2022-04-04",
+          "citationKey": "codySystematicTrainingTesting2022"
+        },
+        {
+          "title": "Leveraging Combinatorial Testing for Safety-Critical Computer Vision Datasets",
+          "url": "https://doi.org/10.1109/cvprw50498.2020.00170",
+          "source_type": "application_paper",
+          "authors": [
+            "Christoph Gladisch",
+            "Christian Heinzemann",
+            "Martin Herrmann",
+            "Matthias Woehrle"
+          ],
+          "publication_date": "2020",
+          "citationKey": "gladischLeveragingCombinatorialTesting2020"
+        }
+      ],
+      "related_techniques": [],
+      "sample_claims": [
+        {
+          "text": "Every possible pair of values of rain, light level, road type and pavement crowding appears in clips from at least 50 separate drives in the pedestrian detector's test set.",
+          "assuranceGoal": "reliability",
+          "domain": "transport"
+        },
+        {
+          "text": "Every combination of region and type of day that reached the coldest temperature band in ten years of operating records also reaches that band in the demand-forecast model's test period.",
+          "assuranceGoal": "reliability",
+          "domain": "energy"
+        },
+        {
+          "text": "Every two-way combination of accent, line quality and background noise found in last year's helpline calls appears in at least 100 of the speech assistant's training calls.",
+          "assuranceGoal": "reliability",
+          "domain": "telecommunications"
+        },
+        {
+          "text": "Taking part type, surface finish, lighting and camera position two at a time, the inspection model's test set contains at least 98% of the possible combinations of their values.",
+          "assuranceGoal": "reliability",
+          "domain": "manufacturing"
+        }
+      ]
+    },
+    {
+      "slug": "data-protection-impact-assessment",
+      "name": "Data Protection Impact Assessment",
+      "acronym": "DPIA",
+      "description": "Before an AI system uses personal data (information about identifiable people), including for training, a data protection impact assessment (DPIA) sets out in writing what harm this could do to them and how to prevent or reduce it. UK and EU law requires one when the use is likely to pose a high risk; the duty falls on the organisation that decides why and how the data is used (the controller). By law, the assessment must describe the use and its purposes, judge whether it is necessary and proportionate (its benefit justifies its effect on people), assess the risks to people and set out measures against them. The controller must also seek advice from its data protection officer, an independent adviser, if it has one. If a high risk would remain, it must consult the data protection regulator before the use begins. Regulators also advise it to consider less intrusive ways, rate the likelihood and severity of each harm, such as disclosure or loss of access to a service, and have a named person approve the result. The outcome is a dated record, kept under review, which shows that privacy was considered, not that it is protected.",
+      "assurance_goals": [
+        "General",
+        "Privacy"
+      ],
+      "tags": [
+        "applicable-models/architecture/model-agnostic",
+        "applicable-models/requirements/no-model-access",
+        "assurance-goal-category/general",
+        "assurance-goal-category/general/governance-and-review",
+        "assurance-goal-category/privacy",
+        "assurance-goal-category/privacy/risk-assessment",
+        "data-requirements/no-special-requirements",
+        "data-type/any",
+        "evidence-type/decision-record",
+        "evidence-type/qualitative-report",
+        "technique-type/process",
+        "lifecycle-stage/project-design",
+        "lifecycle-stage/project-design/project-planning",
+        "lifecycle-stage/project-design/data-extraction-or-procurement",
+        "lifecycle-stage/system-deployment",
+        "lifecycle-stage/system-deployment/system-use-and-monitoring",
+        "lifecycle-stage/other/cross-cutting",
+        "expertise-needed/regulatory-compliance",
+        "expertise-needed/governance-and-audit"
+      ],
+      "example_use_cases": [
+        {
+          "description": "A telecoms company plans to train a customer-service assistant on two years of call transcripts. Its assessment asks whether all of them are needed, and the team cuts the set to six months. It rates the risk that the assistant repeats a customer's details as high, and chooses redaction as the measure, with a limit on the share of names missed. Before launch, tests that try to extract customers' details from the trained model show whether the lower rating it then gave was justified.",
+          "goal": "Privacy"
+        },
+        {
+          "description": "A bus operator considers in-cab cameras that use AI to spot tired drivers, and carries out the assessment before signing a contract. It records the views of drivers' representatives, compares the cameras with changes to shift patterns, and limits the system to live alerts with no video kept. The data protection officer advises against any use in disciplinary cases. The operations director accepts that advice in writing and approves the assessment.",
+          "goal": "General"
+        },
+        {
+          "description": "A schools trust wants a tool that gives pupils feedback on their essays. The assessment finds that the supplier would keep the essays to improve its own model, which the trust's purpose does not need and pupils would not expect. The trust will start only under a contract that bars this reuse and requires deletion after 30 days, and it replaces pupils' names with codes before any essay is sent.",
+          "goal": "Privacy"
+        },
+        {
+          "description": "A bank assessed its fraud-detection model before training it on customers' records. When the team proposes adding the location of customers' phones, the bank reopens the assessment instead of treating the change as a routine update. The risk to customers stays high after every measure the team can offer, so the bank holds the change and consults the regulator. The dated record shows the risk committee what was proposed, what was tried and why the change is on hold.",
+          "goal": "General"
+        }
+      ],
+      "limitations": [
+        {
+          "description": "An assessment shows that privacy was considered, not that it is protected. Its ratings are judgements made before the system runs. Whether a model reveals its training data has to be tested separately, and the rating checked against the result. An assessment can also rest on a legal mistake: in 2020 the Court of Appeal found that South Wales Police's assessment of live facial recognition, made under separate policing law, wrongly assumed that people's right to private life was not infringed."
+        },
+        {
+          "description": "The organisation that wants to use the data does the assessment, rates the risks and approves the result. Unless the law or a regulator's list settles it, it also decides whether one is needed. In general it must consult the regulator only if it finds a high risk remains. In 2026 the UK regulator reported on evidence from over 30 employers about automated recruitment. Several had not seen that they needed one, and most assessments with incomplete risk sections had been signed off anyway."
+        },
+        {
+          "description": "In 2026, UK and EU law set the minimum contents of an assessment but no rule for scoring risks. Two teams can rate the same system differently, so a rating means little unless the rule, and the level that counts as high, were written down first. Teams can also rate the wrong thing: in a 2020 study, UK charity workers who had just been briefed on the method named mainly risks to their organisations, not to the people whose data was used."
+        },
+        {
+          "description": "When a system is bought in, the organisation that must do the assessment may not know what the model was trained on or how it works. By law, its contract must oblige a supplier that handles data only on its instructions to help, but this does not cover a supplier that uses the data for its own purposes. The UK regulator's 2026 report on recruitment found that most assessments covered a supplier's tool and tended to say little about how it worked. Risks inside such a system can go unrated."
+        },
+        {
+          "description": "It covers only the use of personal data, as planned when it was written. A system that uses none needs a different assessment, and new data, a new model version or a new purpose can make the record out of date. Regulators publish lists of uses that need an assessment, but some entries apply only when another risk factor is present. These lists, the guidance and the templates change. Check the current versions for each country whose data protection law applies, not an old template."
+        }
+      ],
+      "resources": [
+        {
+          "title": "UK General Data Protection Regulation, Article 35: Data protection impact assessment",
+          "url": "https://www.legislation.gov.uk/eur/2016/679/article/35",
+          "source_type": "documentation",
+          "authors": [
+            "UK Government"
+          ],
+          "publication_date": "2016-04-27",
+          "citationKey": "UKGovernmentUKGeneralData2016"
+        },
+        {
+          "title": "What are the accountability and governance implications of AI? (Guidance on AI and data protection)",
+          "url": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/artificial-intelligence/guidance-on-ai-and-data-protection/what-are-the-accountability-and-governance-implications-of-ai/",
+          "source_type": "documentation",
+          "authors": [
+            "Information Commissioner's Office"
+          ],
+          "publication_date": "2023-03-15",
+          "citationKey": "informationCommissionerSAccountabilityGovernanceImplications2023"
+        },
+        {
+          "title": "Guidelines on Data Protection Impact Assessment (DPIA) and determining whether processing is \"likely to result in a high risk\" for the purposes of Regulation 2016/679 (wp248rev.01)",
+          "url": "https://www.edpb.europa.eu/documents/guideline/data-protection-impact-assessments-high-risk-processing_en",
+          "source_type": "documentation",
+          "authors": [
+            "Article 29 Data Protection Working Party"
+          ],
+          "publication_date": "2017-10-04",
+          "citationKey": "article29DataProtectionWGuidelinesDataProtection2017"
+        },
+        {
+          "title": "PIA (privacy impact assessment software)",
+          "url": "https://github.com/LINCnil/pia",
+          "source_type": "software_package",
+          "citationKey": "commissionNationaleDeLInPIAPrivacyImpact"
+        },
+        {
+          "title": "Privacy impact assessment: Its origins and development",
+          "url": "https://doi.org/10.1016/j.clsr.2009.02.002",
+          "source_type": "technical_paper",
+          "authors": [
+            "Roger Clarke"
+          ],
+          "publication_date": "2009",
+          "citationKey": "clarkePrivacyImpactAssessment2009"
+        },
+        {
+          "title": "How do we do a DPIA?",
+          "url": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/accountability-and-governance/data-protection-impact-assessments-dpias/how-do-we-do-a-dpia/",
+          "source_type": "tutorial",
+          "authors": [
+            "Information Commissioner's Office"
+          ],
+          "publication_date": "2026-02-18",
+          "citationKey": "informationCommissionerSWeDPIA2026"
+        },
+        {
+          "title": "DPIA in Context: Applying DPIA to Assess Privacy Risks of Cyber Physical Systems",
+          "url": "https://doi.org/10.3390/fi12050093",
+          "source_type": "application_paper",
+          "authors": [
+            "Jane Henriksen-Bulmer",
+            "Shamal Faily",
+            "Sheridan Jeary"
+          ],
+          "publication_date": "2020-05-24",
+          "citationKey": "henriksenBulmerDPIAContextApplying2020"
+        }
+      ],
+      "related_techniques": [
+        "huderia",
+        "algorithm-review-boards"
+      ],
+      "sample_claims": [
+        {
+          "text": "With its safeguards in place, every privacy risk from the call-transcript assistant that is rated 4 or 5 out of 5 for severity is rated 1 out of 5 for likelihood.",
+          "assuranceGoal": "privacy",
+          "domain": "telecommunications"
+        },
+        {
+          "text": "Every type of pupil data that the essay-feedback tool uses has a written reason why the feedback could not be given without it.",
+          "assuranceGoal": "privacy",
+          "domain": "education"
+        },
+        {
+          "text": "No fatigue-detection camera was switched on before the assessment of its risks to drivers' privacy was completed with the data protection officer's recorded advice.",
+          "assuranceGoal": "general",
+          "domain": "transport"
+        },
+        {
+          "text": "Every change in the past year to the fraud model's data sources, purpose or suppliers had its risks to customers' privacy rated before it took effect.",
+          "assuranceGoal": "general",
+          "domain": "finance"
+        },
+        {
+          "text": "Every safeguard that the council's privacy assessment requires of the benefits assistant has a named person responsible for keeping it in place.",
+          "assuranceGoal": "general",
+          "domain": "public sector"
+        }
+      ]
+    },
+    {
+      "slug": "inter-rater-agreement",
+      "name": "Inter-Rater Agreement",
+      "description": "Inter-rater agreement measures how consistently people label or score the same items when they work separately. At least two raters, and preferably three or more, follow the same written instructions and label a random sample of items without seeing each other's answers. The main figure here is Krippendorff's alpha, which compares how much the raters disagree with how much they would disagree by chance. An alpha of 1 means perfect agreement and 0 means no better than chance; it falls below 0 when raters disagree more than chance would produce. Alpha works with any number of raters, with missing answers, and with either categories or scales. Cohen's kappa is a similar figure for exactly two raters who sort items into categories. The result is the figure, a range (95% confidence interval) that reflects the number of items, and a table showing which categories are confused with which. It shows whether labels are consistent enough to train or test a model on, but not whether they are correct.",
+      "assurance_goals": [
+        "Reliability"
+      ],
+      "tags": [
+        "applicable-models/architecture/model-agnostic",
+        "applicable-models/requirements/no-model-access",
+        "assurance-goal-category/reliability",
+        "assurance-goal-category/reliability/performance-assessment",
+        "data-requirements/no-special-requirements",
+        "data-type/any",
+        "evidence-type/quantitative-metric",
+        "evidence-type/dataset-analysis",
+        "expertise-needed/statistics",
+        "expertise-needed/evaluation-design",
+        "lifecycle-stage/project-design",
+        "lifecycle-stage/project-design/data-extraction-or-procurement",
+        "lifecycle-stage/model-development",
+        "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "technique-type/metric"
+      ],
+      "example_use_cases": [
+        {
+          "description": "A bank wants to train a model that sorts complaints into eight causes. Three handlers separately label the same 300 complaints from the same written instructions. Agreement is good overall but poor for 'bad advice' and 'unclear information'. The bank rewrites those two definitions and checks agreement again on 300 new complaints before it pays for the other 20,000 to be labelled.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "A steel maker plans to test a camera system against inspectors' judgements of surface defects. Five inspectors from two plants separately label the same 250 photographs, and the analyst works out alpha for all five and for each plant alone. Agreement is high within each plant but low across the two. The plants are using different standards, and this must be settled before any accuracy figure for the camera is trusted.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "A local authority will test a model that scores the urgency of housing repairs from 1 to 5 against scores given by officers. Before scoring starts, the analyst chooses the form of alpha for ordered scales, so that 4 against 5 counts as a smaller disagreement than 1 against 5. Four officers then separately score the same 200 requests.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "A telecoms company sorts failed conversations with its AI agent by cause, and uses the counts to decide what to fix first. Two engineers separately sort the same 150 conversations. Their totals for each cause look alike, but Cohen's kappa is only 0.35: they often give the same conversation different causes. The company stops using the counts until the list of causes is clearer and a new sample shows better agreement.",
+          "goal": "Reliability"
+        }
+      ],
+      "limitations": [
+        {
+          "description": "Agreement is not correctness. Raters with the same training or the same prejudice can agree closely and all be wrong, and a high alpha will not show it. This matters most when a label stands for a fact that comes to light later, such as whether a part failed in use. Where that fact is known, compare a sample of the labels with it."
+        },
+        {
+          "description": "Alpha and kappa can be low although raters rarely differ, if nearly every item falls in one category. Suppose two raters each flag 15 of 1,000 items, and only five are the same. They give the same answer for 98% of items, yet both figures are about 0.32, because the raters do not agree on the rare items. Report the rare category on its own, and make sure that the sample holds enough of it."
+        },
+        {
+          "description": "There is no agreed pass mark. One convention treats 0.80 as good and 0.67 to 0.80 as enough only for tentative conclusions, but a 2008 review doubts that one limit suits every purpose. Set the limit in advance, from what a wrong label would cost, and report the range. In a published example with five raters and 40 articles, alpha was 0.76 and its 95% range ran from 0.71 to 0.81. The authors put the chance that the true value was below 0.80 at about 95%."
+        },
+        {
+          "description": "The figure depends on which form of alpha is used. In an example published in 2007, the same scores gave 0.76 when treated as an ordered scale and 0.48 when treated as unrelated categories. Someone who tries several forms and reports the highest one overstates the agreement. Choose the form that fits the scale before the ratings are made, and name it whenever the figure is quoted."
+        },
+        {
+          "description": "The figure is not valid if raters did not work apart. If they discuss items, or settle differences by vote before the calculation, it no longer shows whether other people could follow the instructions. Close colleagues are a similar problem, because they may agree through shared knowledge that the instructions leave out. Include a rater from outside the team, and keep the separate answers even if a final label is agreed afterwards."
+        }
+      ],
+      "resources": [
+        {
+          "title": "nltk.metrics.agreement module",
+          "url": "https://www.nltk.org/api/nltk.metrics.agreement.html",
+          "source_type": "documentation",
+          "authors": [
+            "NLTK Project"
+          ],
+          "publication_date": "2025-10-01",
+          "citationKey": "NLTKProjectNltkmetricsagreementModule2025"
+        },
+        {
+          "title": "Krippendorff (fast-krippendorff)",
+          "url": "https://github.com/pln-fing-udelar/fast-krippendorff",
+          "source_type": "software_package",
+          "citationKey": "castroKrippendorffFastKrippendorff"
+        },
+        {
+          "title": "Answering the Call for a Standard Reliability Measure for Coding Data",
+          "url": "https://doi.org/10.1080/19312450709336664",
+          "source_type": "technical_paper",
+          "authors": [
+            "Andrew F. Hayes",
+            "Klaus Krippendorff"
+          ],
+          "publication_date": "2007-04",
+          "citationKey": "hayesAnsweringCallStandard2007"
+        },
+        {
+          "title": "Inter-Coder Agreement for Computational Linguistics",
+          "url": "https://doi.org/10.1162/coli.07-034-r2",
+          "source_type": "technical_paper",
+          "authors": [
+            "Ron Artstein",
+            "Massimo Poesio"
+          ],
+          "publication_date": "2008-12",
+          "citationKey": "artsteinInterCoderAgreement2008"
+        },
+        {
+          "title": "Computing Krippendorff's Alpha-Reliability",
+          "url": "https://repository.upenn.edu/asc_papers/43",
+          "source_type": "tutorial",
+          "authors": [
+            "Klaus Krippendorff"
+          ],
+          "publication_date": "2011-01-25",
+          "citationKey": "krippendorffComputingKrippendorffAlpha2011"
+        },
+        {
+          "title": "Why Do Multi-Agent LLM Systems Fail?",
+          "url": "https://doi.org/10.52202/085713-4082",
+          "source_type": "application_paper",
+          "authors": [
+            "Mert Cemri",
+            "Melissa Z Pan",
+            "Shuyi Yang",
+            "Lakshya A Agrawal",
+            "Bhavya Chopra",
+            "Rishabh Tiwari",
+            "Kurt Keutzer",
+            "Aditya Parameswaran",
+            "Dan Klein",
+            "Kannan Ramchandran",
+            "Matei A Zaharia",
+            "Joseph Gonzalez",
+            "Ion Stoica"
+          ],
+          "publication_date": "2025",
+          "citationKey": "cemriMultiAgentLLM2025"
+        }
+      ],
+      "related_techniques": [],
+      "sample_claims": [
+        {
+          "text": "The complaint labels used to train the sorting model reach a Krippendorff's alpha (agreement beyond chance) of at least 0.80 between handlers.",
+          "assuranceGoal": "reliability",
+          "domain": "finance"
+        },
+        {
+          "text": "The 'crack' labels on the training photographs are matched by a second inspector from another plant at most 5 percentage points less often than by one from the same plant.",
+          "assuranceGoal": "reliability",
+          "domain": "manufacturing"
+        },
+        {
+          "text": "The rewritten labelling instructions raise agreement beyond chance (Krippendorff's alpha) on the 'bad advice' label by at least 0.15 over the old instructions.",
+          "assuranceGoal": "reliability",
+          "domain": "finance"
+        },
+        {
+          "text": "Of the test requests that one officer scores 5 for urgency on the repairs model's five-point scale, at least 95% are scored 4 or 5 by another officer.",
+          "assuranceGoal": "reliability",
+          "domain": "public sector"
+        }
+      ]
     }
   ],
-  "count": 8
+  "count": 11
 }

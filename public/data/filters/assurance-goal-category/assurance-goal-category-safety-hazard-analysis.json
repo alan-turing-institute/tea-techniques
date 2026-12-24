@@ -19,8 +19,6 @@
         "applicable-models/architecture/neural-networks/transformer",
         "applicable-models/architecture/neural-networks/transformer/llm",
         "applicable-models/paradigm/generative",
-        "applicable-models/requirements/model-internals",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/causal-analysis/mediation-analysis",
         "assurance-goal-category/explainability/explains/causal-pathways",
@@ -35,18 +33,18 @@
         "evidence-type/causal-analysis",
         "explanatory-scope/global",
         "explanatory-scope/local",
-        "expertise-needed/causal-inference",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/deep-learning",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "technique-type/algorithmic",
-        "data-requirements/no-special-requirements"
+        "applicable-models/requirements/model-internals",
+        "data-requirements/test-scenarios",
+        "expertise-needed/deep-learning",
+        "expertise-needed/causal-inference"
       ],
       "example_use_cases": [
         {
           "goal": "Safety",
-          "description": "A safety team finds that a language model gives unsafe medical advice when a request is phrased as an instruction rather than a question. They compare outputs for the two phrasings and use mediation analysis to find which attention heads carry most of the shift in the probability of the unsafe reply, so a fix can target those heads and the analysis can be rerun to check it worked."
+          "description": "A safety team finds that a language model gives unsafe medical advice when a request is phrased as an instruction rather than a question. They write matched pairs of requests, one in each phrasing and equal in length, and use mediation analysis to find which attention heads carry most of the shift in the probability of the unsafe reply, so a fix can target those heads and the analysis can be rerun to check it worked."
         },
         {
           "goal": "Explainability",
@@ -59,10 +57,10 @@
       ],
       "limitations": [
         {
-          "description": "Needs white-box access and knowledge of the architecture. The analyst must read and overwrite activations at chosen points inside the model, so it cannot be used on a model offered only through an API, and a poorly chosen intervention point can give misleading conclusions."
+          "description": "Needs white-box access and knowledge of the architecture. The analyst must read and overwrite activations at chosen points inside the model, so it cannot be used on a model offered only through an API, and a poorly chosen point can mislead. Each copied activation needs a matching position in the other input. This is simplest when both have the same number of tokens (words or word pieces), so match reworded prompts in length, or decide which positions correspond."
         },
         {
-          "description": "Conclusions hold for the contrast tested. Swapping 'nurse' for 'man' and tracking one probability ratio tests a single contrast, and a different prompt set or outcome measure can point to different components. Effects also differ between models: larger GPT-2 models showed larger effects, and masked language models matched less well."
+          "description": "Conclusions hold for the contrast tested. Swapping 'nurse' for 'man' and tracking one probability ratio tests a single contrast, and a different prompt set or outcome measure can point to different components. Effects also differ between models. In Vig et al. the overall effect mostly rose with GPT-2 model size on sentences that test who a pronoun refers to, but not reliably on prompts that swap an occupation word, so the analysis has to be rerun for each model."
         },
         {
           "description": "Every component and every prompt needs its own forward passes, so testing all the neurons or heads of a large model on many prompts is expensive. Analysts often test a subset or groups of components, which can miss effects elsewhere in the network."
@@ -71,7 +69,7 @@
           "description": "Single-component effects do not simply add up. Vig et al. found that intervening on all neurons together produced an effect far larger than the sum of the single-neuron effects, so ranking components one at a time can understate or misplace where a behaviour is carried."
         },
         {
-          "description": "The split into direct and indirect effects is not guaranteed to be exact. In a non-linear network the total effect need not equal their sum, and Vig et al. report only an approximate match for GPT-2, so the split should be checked rather than assumed."
+          "description": "The split into direct and indirect effects is not guaranteed to be exact. In a non-linear network the total effect (the full shift in the output when the input is changed and no component is held fixed) need not equal their sum. Vig et al. report only an approximate match for GPT-2, so the split should be checked rather than assumed."
         }
       ],
       "resources": [
@@ -85,7 +83,6 @@
           "title": "pyvene: A Library for Understanding and Improving PyTorch Models via Interventions",
           "url": "https://github.com/stanfordnlp/pyvene",
           "source_type": "software_package",
-          "publication_date": "2026-10-05T22:52:40Z",
           "citationKey": "PyveneLibraryUnderstanding2026",
           "abstract": "Stanford NLP Python library for understanding and improving PyTorch models via interventions"
         },
@@ -93,7 +90,6 @@
           "title": "CausalMediationAnalysis (code for Vig et al. 2020)",
           "url": "https://github.com/sebastianGehrmann/CausalMediationAnalysis",
           "source_type": "software_package",
-          "publication_date": "2026-07-15T15:19:41Z",
           "citationKey": "gehrmannCausalMediationAnalysisCodeVig2026",
           "abstract": "Code for the paper \"Causal Mediation Analysis for Interpreting Neural NLP: The Case of Gender Bias\""
         },
@@ -156,32 +152,33 @@
       "complexity_rating": 5,
       "computational_cost_rating": 4,
       "related_techniques": [
+        "attention-weight-analysis",
         "sparse-autoencoder-feature-analysis",
-        "attention-weight-analysis"
+        "chain-of-thought-faithfulness-evaluation"
       ],
       "sample_claims": [
         {
-          "text": "On the tested prompts, most of the effect of the input change on the language model's output is carried by a small number of attention heads, each with a measured indirect effect.",
+          "text": "When a true-or-false statement is negated, ten of the language model's attention heads carry at least 70% of the resulting change in the probability it gives to 'true'.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The model's subject-verb agreement behaviour is carried by identifiable neurons that are reused across sentences of similar structure.",
+          "text": "Of the 20 neurons that do most to make the language model's verbs agree with their subjects in statements, at least 15 are also among the top 20 in questions.",
           "domain": "language technology",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "For the recruitment drafting model, the shift in the probability ratio between 'he' and 'she' caused by replacing an occupation word with a gendered one is traced to named neurons, with the indirect effect of each and the remaining direct effect reported, and the finding is reproduced on held-out occupation prompts.",
+          "text": "The live recruitment drafting model, which holds 40 neurons linked to gender bias at fixed values, changes its odds of 'he' over 'she' by no more than 10% when a prompt's occupation changes.",
           "domain": "employment",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The shift in the probability of the unsafe reply caused by the instruction phrasing is mediated mainly by identified components, and the finding is reproduced on held-out prompts.",
+          "text": "When the attention heads watched by the runtime monitor are stopped from responding to role-play wording, the effect of that wording on the rate of safety-policy breaches falls by at least 80%.",
           "domain": "generative AI",
           "assuranceGoal": "safety"
         },
         {
-          "text": "After mitigation is applied to the components identified as carrying the unsafe behaviour, rerunning the same analysis shows a reduced indirect effect.",
+          "text": "The safety update cuts by at least 90% the increase in safety-policy breaches that role-play wording causes through the assistant's attention heads.",
           "domain": "generative AI",
           "assuranceGoal": "safety"
         }
@@ -190,35 +187,34 @@
     {
       "slug": "fault-tree-analysis",
       "name": "Fault Tree Analysis",
-      "description": "Fault tree analysis (FTA) is a deductive, top-down method that starts from one undesired system-level event, such as an automated braking function failing to brake for an obstacle, and works backwards to the combinations of lower-level events that could cause it. The analyst builds a tree of logic gates beneath that top event: an OR gate means any one of its inputs is enough to cause the event above it, an AND gate means all of its inputs must occur together, and the branches end in basic events such as a hardware failure, a human error or a software error. Solving the tree gives its minimal cut sets, the smallest combinations of basic events that produce the top event (a set with a single event is a single point of failure), and, when each basic event has a probability, the probability of the top event, which can be checked against a target or used to set a probability budget for each part. In a system with a machine-learning component, the model's errors enter the tree as basic events of their own, which unlike random hardware failures happen during normal operation at a rate that has to be measured on test or operational data, often depend on conditions such as weather or occlusion that can be added beneath it as conditioning events, and can be correlated from one input to the next. Working down from an acceptable top-event probability turns the model's share into a budget for its error rate, which becomes a performance requirement on the model; the tree shows where model errors matter in the system and how much error it can tolerate, but not why the model makes them.",
+      "description": "Fault tree analysis (FTA) is a top-down method that starts from one undesired system-level event (the top event), such as an automated brake failing to stop for an obstacle, and works backwards to its causes. The analyst builds a tree of logic gates beneath the top event: an OR gate means any one of its inputs causes the event above, an AND gate means all must occur together, and branches end in basic events such as a hardware failure, human error or software error. Solving the tree gives its minimal cut sets, the smallest combinations of basic events that produce the top event (a set of one is a single point of failure), and, if every basic event has a probability, the top event's probability. A machine-learning model's errors enter as basic events that happen in normal operation at a rate measured on test or operational data; any condition they depend on, such as fog, is attached through a gate that combines it with the error. Working down from an acceptable top-event probability gives the model an error budget, which becomes a performance requirement; the tree shows how much model error the system can tolerate, not why the model errs.",
       "assurance_goals": [
         "Safety"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/safety",
         "assurance-goal-category/safety/hazard-analysis",
         "data-requirements/no-special-requirements",
         "data-type/any",
         "evidence-type/structured-output",
         "evidence-type/quantitative-metric",
-        "expertise-needed/safety-engineering",
-        "expertise-needed/statistics",
-        "expertise-needed/domain-expertise",
         "technique-type/process",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/project-planning",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/system-implementation"
+        "lifecycle-stage/system-deployment/system-implementation",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/safety-engineering",
+        "expertise-needed/domain-expertise"
       ],
       "example_use_cases": [
         {
-          "description": "An avionics team designing an emergency braking system for taxiing aircraft, in which a neural network detects 'No Entry' signs, builds a quantitative fault tree for loss of the restricted-area alert, budgets the detector's misses beside the hardware failures, converts that budget into a maximum per-frame miss probability for the network, and checks on recorded taxi data whether misses in successive frames are independent, as the calculation assumes.",
+          "description": "An avionics team designing an emergency braking system for taxiing aircraft, in which a neural network detects 'No Entry' signs, builds a quantitative fault tree for loss of the restricted-area alert, budgets the detector's misses beside the hardware failures, converts that budget into a maximum per-frame miss probability, and checks on recorded taxi data whether the detection window (the stretch in which the sign must be seen) holds as many uncorrelated frames as the calculation assumes.",
           "goal": "Safety"
         },
         {
-          "description": "A driving-automation developer analysing the top event 'object not detected in time' adds weather, occlusion and lighting as triggering conditions beneath the camera detector's miss event. Quantifying the tree with rates measured on its own test drives shows which conditions dominate, and it uses the result to decide where a second sensor is needed before widening the vehicle's operating domain.",
+          "description": "A driving-automation developer analysing the top event 'object not detected in time' attaches weather, occlusion and lighting to the camera detector's miss event as triggering conditions. Quantifying the tree with rates measured on its own test drives shows which conditions dominate, and it uses the result to decide where a second sensor is needed before widening the vehicle's operating domain.",
           "goal": "Safety"
         },
         {
@@ -228,7 +224,7 @@
       ],
       "limitations": [
         {
-          "description": "The tree explains only the top events the analysts choose and the causes they think of. Hazards nobody posed as a top event, and losses that arise from interactions between parts that each worked as specified, do not appear, so a fault tree needs a prior hazard identification to decide which top events matter."
+          "description": "The tree covers only the top events the analysts choose and the causes they think of, so it needs a prior hazard identification, and it misses losses from interactions between parts that each worked as specified. Each event either happens or does not, so gradual degradation needs a threshold for failure. AND and OR gates ignore order; where it matters, as when a switch to a backup must not break before the main part fails, use special gates or a dynamic fault tree, which models sequence."
         },
         {
           "description": "A probability for a model-error event is only as good as the data it was measured on. A miss rate estimated on test data holds for the conditions and input mix in that data and changes when the operating environment shifts, so the top-event probability can be badly wrong in conditions the test set under-represents. The main aerospace safety-assessment guidance gives no method for such performance failures, so each assessment has to justify its own."
@@ -237,7 +233,7 @@
           "description": "Quantifying a tree usually assumes basic events are independent, and machine-learning errors often are not: misses on successive camera frames are correlated, and one condition such as fog can degrade a model and the sensor or person meant to back it up at the same time. Unmodelled dependence makes an AND gate look far more protective than it is, so dependence must be checked on data or modelled explicitly."
         },
         {
-          "description": "The model appears in the tree as one or a few basic events, so the analysis says how often the model may err and where its errors matter, not why it errs or which inputs cause the errors. The triggering conditions added beneath a model-error event are only those the analysts already suspect, and finding others needs analysis of the model and its data."
+          "description": "The model appears in the tree as one or a few basic events, so the analysis says how often the model may err and where its errors matter, not why it errs or which inputs cause the errors. The triggering conditions attached to a model-error event are only those the analysts already suspect, and finding others needs analysis of the model and its data."
         },
         {
           "description": "Building and maintaining a tree for a large system is laborious, and it must be revised whenever the architecture or the model changes. Quantification needs a probability for every basic event, and for software, human and model events those numbers are often unavailable or disputed; aviation software guidance, for example, does not accept software reliability rates in the system safety assessment."
@@ -270,6 +266,16 @@
           "citationKey": "FaultTreeHandbooka"
         },
         {
+          "title": "Planning for Mistakes, in Machine Learning in Production: From Models to Products",
+          "url": "https://mlip-cmu.github.io/book/07-planning-for-mistakes.html",
+          "source_type": "tutorial",
+          "authors": [
+            "Christian Kästner"
+          ],
+          "publication_date": "2025-04-08",
+          "citationKey": "kastnerPlanningMistakes2025"
+        },
+        {
           "title": "Safety Assessment of a Machine Learning-Based Aircraft Emergency Braking System: A Case Study",
           "url": "https://doi.org/10.1109/dasc62030.2024.10749696",
           "source_type": "application_paper",
@@ -291,26 +297,27 @@
       "acronym": "FTA",
       "related_techniques": [
         "system-theoretic-process-analysis",
-        "machine-learning-fmea"
+        "machine-learning-fmea",
+        "probabilistic-model-checking"
       ],
       "sample_claims": [
         {
-          "text": "The quantified fault tree shows the probability of losing the restricted-area proximity alert, including the contribution of the sign detector's misses, to be below 1 in 1,000 per flight hour.",
+          "text": "On each taxi to or from the runway, the probability that the aircraft's restricted-area alert fails to sound when it should, from any cause including a missed sign, is below 1 in 10,000.",
           "assuranceGoal": "safety",
           "domain": "transport"
         },
         {
-          "text": "Measured on recorded taxi data, the sign detector's per-frame miss probability is below the budget derived from the fault tree, and the independence assumption used to derive that budget has been checked on the same data.",
+          "text": "The aircraft's chance of entering a closed taxiway, counting the sign detector's misses of closure signs, is below 1 in 100,000 per flight.",
           "assuranceGoal": "safety",
           "domain": "transport"
         },
         {
-          "text": "No minimal cut set for the top event 'object not detected in time' consists of the camera-based detector's miss alone.",
+          "text": "A miss by the camera-based detector cannot, on its own, leave the vehicle unaware of an object within its stopping distance.",
           "assuranceGoal": "safety",
           "domain": "autonomous systems"
         },
         {
-          "text": "The estimated probability of a harmful overdose reaching a patient accounts for dependence between the dose checker's misses and the pharmacist's, rather than assuming they are independent.",
+          "text": "With the dose checker in use, fewer than 1 in 100,000 doses that reach patients are harmful overdoses.",
           "assuranceGoal": "safety",
           "domain": "healthcare"
         }
@@ -319,27 +326,28 @@
     {
       "slug": "machine-learning-fmea",
       "name": "Machine Learning Failure Mode and Effects Analysis",
-      "description": "Machine Learning Failure Mode and Effects Analysis (ML FMEA) applies the process form of failure mode and effects analysis, a long-established worksheet method in which a team lists what could go wrong at each step of a process, rates each failure and acts on the worst first, to the pipeline that produces a machine-learning model rather than to the model alone. The team works through the pipeline one step at a time (in the 2025 reference version: collect data requests, collect data, ingest data, validate data, preprocess data, train, tune, analyse, deploy and validate the model, and analyse feedback from the field) and, prompted by guide words such as missing, incorrect or too late, records for each step how the resulting model could fail, the effect on the wider system, the pipeline causes, and the current practices that would prevent or catch the failure. Each row is rated for severity, occurrence and detection, and the product of the three, the risk priority number, ranks the rows so that recommended actions and owners go to the highest risks first; severity is taken from the system-level hazard analysis, because the harm a model failure can do depends on the system it sits in. The method's authors publish a pre-populated template listing typical failure modes, causes and mitigations for each step, which a team tailors to its own model and application. The result is a worksheet of ranked pipeline failure modes, their controls and assigned actions, kept up to date as the pipeline changes; it looks at failures one at a time in how the model is built and does not by itself analyse how the deployed system behaves.",
+      "description": "Machine Learning Failure Mode and Effects Analysis (ML FMEA) is a worksheet method for finding and ranking what could go wrong in the pipeline that produces a machine-learning model, not in the model alone. It adapts process failure mode and effects analysis, well established in many industries, and its authors publish a template of typical failures, causes and controls for a team to tailor. The team takes each pipeline step in turn, from requesting data through training to feedback from the field, and uses prompts such as missing, incorrect or too late to record how the model could fail, the effect on the wider system, the causes and the current controls. Each row is rated for severity (taken from a system-level hazard analysis, a separate study of how the whole system could cause harm), for occurrence (how often the failure is likely to happen) and for detection, where a high score means the failure is unlikely to be caught; multiplied together, they give a risk priority number that helps decide which rows get actions and owners first. The result is a ranked worksheet, updated as the pipeline changes; it does not analyse how the deployed system behaves.",
       "assurance_goals": [
         "Safety"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/safety",
         "assurance-goal-category/safety/hazard-analysis",
         "data-requirements/no-special-requirements",
         "data-type/any",
         "evidence-type/structured-output",
         "evidence-type/documentation",
-        "expertise-needed/safety-engineering",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/domain-expertise",
         "technique-type/process",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/project-planning",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-selection-and-training"
+        "lifecycle-stage/model-development/model-selection-and-training",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/safety-engineering",
+        "expertise-needed/domain-expertise",
+        "lifecycle-stage/system-deployment",
+        "lifecycle-stage/system-deployment/system-use-and-monitoring"
       ],
       "example_use_cases": [
         {
@@ -360,16 +368,16 @@
           "description": "It considers one failure mode at a time, step by step, so it does not show how failures in different steps combine, or how a model that meets its specification can still contribute to an accident through its interaction with people and other parts of the system. Teams that need those combinations and interactions have to pair it with a system-level analysis."
         },
         {
-          "description": "Severity, occurrence and detection are judgements on ordinal scales, and there is little data on how often an ML pipeline failure occurs or how reliably a control catches it. The method's authors introduced ML-specific rating criteria in 2026 because traditional FMEA criteria proved ambiguous for ML development; the public template, last updated in April 2025, has no rating criteria, so teams must set and record their own."
+          "description": "The three ratings are judgements, with little data on how often ML pipeline failures occur or are caught. Multiplying them can rank a severe but rare failure below a milder, more frequent one, so high-severity rows need checking whatever their rank; the 2019 automotive FMEA handbook replaced the product with a priority table. The public template (April 2025) has no rating criteria, so teams must use those in the authors' 2026 paper or set their own, and record which they used."
         },
         {
-          "description": "It analyses how the model is built, not how it behaves in use: a complete worksheet shows that known pipeline failure modes have controls, not that the deployed model performs safely. Severity has to come from a system-level hazard analysis, so the method cannot stand alone, and its authors present it as one part of a safety management system and safety case."
+          "description": "It analyses how the model is built, so the team needs knowledge of every pipeline step; an organisation using a supplier's model needs the supplier's help to complete the rows for the supplier's steps. A complete worksheet shows that known pipeline failure modes have controls, not that the deployed model performs safely. Severity has to come from a system-level hazard analysis, so the method cannot stand alone, and its authors present it as one part of a safety management system and safety case."
         },
         {
           "description": "The pre-populated template makes a quick start but invites teams to tick through the listed failure modes instead of looking for ones specific to their system. Its examples come mostly from autonomous-vehicle development, so teams in other domains, or with other kinds of model such as language models, must add their own failure modes; the 2026 revision added steps for problem definition and for building ground truth or reward signals."
         },
         {
-          "description": "Published evidence that the method finds failures other methods miss is limited. The 2025 paper that introduced it gave no applied example, and the 2026 follow-up reporting applications to autonomous vehicles and humanoid robots is led by the method's originators: four of its twelve authors, including the first author, wrote the 2025 paper, so no independent group has yet reported using it."
+          "description": "Published evidence that the method finds failures other methods miss is limited. The 2025 paper that introduced it gave no applied example. The 2026 follow-up, which reports applications to autonomous vehicles and humanoid robots, has the same first author, and four of its twelve authors wrote the 2025 paper, so it is not independent evidence. No applied report by a group without any of the original authors had been found by December 2026."
         }
       ],
       "resources": [
@@ -427,28 +435,28 @@
       "computational_cost_rating": 1,
       "acronym": "ML-FMEA",
       "related_techniques": [
-        "system-theoretic-process-analysis",
         "fault-tree-analysis",
+        "system-theoretic-process-analysis",
         "stride-ai-threat-modelling"
       ],
       "sample_claims": [
         {
-          "text": "Every step of the lane-detection model's development pipeline has been analysed for failure modes, and each failure mode ranked above the agreed action limit has an implemented mitigation with a named owner.",
+          "text": "With controls in place, no possible failure listed for the lane-detection model's pipeline that is rated 9 or 10 for severity is rated above 2 out of 10 for likelihood.",
           "assuranceGoal": "safety",
           "domain": "autonomous systems"
         },
         {
-          "text": "Severity ratings in the triage model's ML FMEA are taken from the system-level hazard analysis, so each pipeline risk is rated by its possible effect on patients before it is ranked.",
+          "text": "Every failure in the triage model's development pipeline that the hazard analysis links to serious patient harm has a check designed to catch it before release.",
           "assuranceGoal": "safety",
           "domain": "healthcare"
         },
         {
-          "text": "Collection and labelling of the perception model's training data are covered by a documented control for each failure mode identified in the ML FMEA, including seasonal and weather coverage.",
+          "text": "Every possible failure listed for collecting or labelling the perception model's training data that is rated unlikely to be caught has a completed corrective action.",
           "assuranceGoal": "safety",
           "domain": "transport"
         },
         {
-          "text": "Following the field incident, the ML FMEA was revised to add the missing control for unseen packaging types, and the affected failure modes were re-rated.",
+          "text": "The inspection model's release process includes an automatic check for packaging types with fewer than 500 training images.",
           "assuranceGoal": "safety",
           "domain": "manufacturing"
         }
@@ -457,27 +465,26 @@
     {
       "slug": "system-theoretic-process-analysis",
       "name": "System-Theoretic Process Analysis",
-      "description": "System-Theoretic Process Analysis (STPA) is a hazard analysis method developed by Nancy Leveson at MIT that treats safety as a control problem: a loss can occur when parts of a system that have not failed interact unsafely, for example when a controller acts on a wrong belief about the process it controls. The analysis has four steps: define the losses to prevent and the system-level hazards that lead to them; model the system as a control structure of controllers, the control actions they issue and the feedback they receive; identify unsafe control actions; and write loss scenarios explaining how each could arise. An unsafe control action is one of four types (not providing an action causes a hazard, providing it causes a hazard, providing it too early, too late or in the wrong order, or stopping it too soon or applying it too long), and loss scenarios cover causes such as missing or wrong feedback, a flawed control algorithm, or a controller's process model (its internal picture of what it controls) that no longer matches reality. In a system with machine-learning components, a learned model appears in the control structure as a controller whose control algorithm and process model were learned from data, or as a feedback source, such as a perception model, whose errors mislead a controller; loss scenarios include training data that missed an operating condition, a shift from training to deployment conditions, and operators who over-rely on the model, and published adaptations also model data collection, training and evaluation as control loops, so that a scenario can trace an unsafe control action back to a development decision such as an incomplete reward function. The output is a traceable set of unsafe control actions, loss scenarios and the safety constraints and requirements derived from them, which the team uses to change the design and to decide what to test; it analyses a model of the system before or alongside testing, and it gives no probabilities.",
+      "description": "System-Theoretic Process Analysis (STPA), developed by Nancy Leveson at MIT, is a hazard analysis method that treats safety as a control problem: losses can occur when parts that have not failed interact unsafely. It has four steps: define the losses to prevent and the hazards behind them; model the system as a control structure of controllers, the actions they issue and the feedback they receive; identify unsafe control actions (missing, wrongly given, mistimed or out of order, stopped too soon or applied too long); and write loss scenarios. The scenarios explain why an unsafe control action might occur, such as wrong or missing feedback, a flawed control algorithm (how the controller decides) or a wrong process model (its internal picture of what it controls), and why a safe one might not be carried out properly. A machine-learning model can be a controller or a source of feedback, with scenarios such as operators over-relying on it; published adaptations also trace causes to its development. The output is a traceable set of unsafe control actions, scenarios, safety constraints and requirements, used to change the design and choose tests; it gives no probabilities.",
       "assurance_goals": [
         "Safety"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/safety",
         "assurance-goal-category/safety/hazard-analysis",
         "data-requirements/no-special-requirements",
         "data-type/any",
         "evidence-type/qualitative-report",
         "evidence-type/structured-output",
-        "expertise-needed/safety-engineering",
-        "expertise-needed/domain-expertise",
-        "expertise-needed/ml-engineering",
         "technique-type/process",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/project-planning",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/system-implementation"
+        "lifecycle-stage/system-deployment/system-implementation",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/safety-engineering",
+        "expertise-needed/domain-expertise"
       ],
       "example_use_cases": [
         {
@@ -584,22 +591,22 @@
       ],
       "sample_claims": [
         {
-          "text": "Each unsafe control action identified for the emergency braking controller, including those caused by missed detections from the pedestrian detector, is traced to a safety constraint and to a verified requirement on the detector or the vehicle.",
+          "text": "The emergency braking system's requirements include a constraint against every unsafe control action identified for its controller.",
           "assuranceGoal": "safety",
           "domain": "autonomous systems"
         },
         {
-          "text": "The hazard analysis of the early-warning score covered the clinicians who act on its alerts and the data feeds it depends on as well as the model, and every loss scenario it found has a mitigation recorded in the deployment plan.",
+          "text": "The early-warning score's design requires a warning to clinicians within five minutes whenever a data feed that the score depends on stops updating.",
           "assuranceGoal": "safety",
           "domain": "healthcare"
         },
         {
-          "text": "Unsafe control actions arising from late or missing review of the coding agent's sessions were identified, and each has a design constraint that bounds the time between an agent's action and its review.",
+          "text": "Every action in the coding agent's design that changes a production system requires approval by a human reviewer before it takes effect.",
           "assuranceGoal": "safety",
           "domain": "general"
         },
         {
-          "text": "Each loss scenario derived for the drone-landing policy's approach, descent and touchdown phases is covered by at least one simulation test case.",
+          "text": "Every hazardous scenario recorded for the drone-landing policy's approach, descent and touchdown phases is recreated by at least one simulation test case.",
           "assuranceGoal": "safety",
           "domain": "autonomous systems"
         }

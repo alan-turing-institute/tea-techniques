@@ -1,7 +1,7 @@
 {
   "slug": "generalized-additive-models",
   "name": "Generalised Additive Models",
-  "description": "A generalised additive model (GAM) builds its prediction by adding a baseline and one smooth curve for each input feature. It extends linear and logistic regression by letting each feature's effect bend, so the model can follow patterns such as risk that climbs steeply after a certain age. Each curve is learned from the data with a smoothing method, such as splines (flexible curves built from joined polynomial pieces). Plotting the curves shows how each feature moves the prediction across its range, so the model can be read directly without a separate explanation method. Because the curves are added together, the model does not capture the joint effect of two features unless a combined term is added by hand.",
+  "description": "A generalised additive model (GAM) computes a score by adding a baseline and one smooth curve for each input feature; the score is either the prediction itself or is converted to one, for example to a probability for a yes/no outcome. It extends linear and logistic regression by letting each feature's effect bend, so the model can follow patterns such as risk that climbs steeply after a certain age. Each curve is learned from the data with a smoothing method, such as splines (flexible curves built from joined polynomial pieces). Plotting the curves shows how each feature moves the score across its range, so the model can be read directly without a separate explanation method. Because the curves are added together, the model does not capture the joint effect of two features unless a combined term is added, either by hand or by a variant that searches for useful pairs.",
   "assurance_goals": [
     "Transparency",
     "Explainability"
@@ -16,7 +16,6 @@
     "assurance-goal-category/explainability/explains/feature-importance",
     "assurance-goal-category/explainability/property/comprehensibility",
     "assurance-goal-category/explainability/property/fidelity",
-    "assurance-goal-category/explainability/property/sparsity",
     "assurance-goal-category/explainability/surrogate-models/global-surrogates",
     "assurance-goal-category/explainability/visualization-methods/feature-relationships",
     "assurance-goal-category/transparency",
@@ -28,7 +27,8 @@
     "explanatory-scope/global",
     "technique-type/algorithmic",
     "lifecycle-stage/model-development",
-    "lifecycle-stage/model-development/model-selection-and-training"
+    "lifecycle-stage/model-development/model-selection-and-training",
+    "explanatory-scope/local"
   ],
   "example_use_cases": [
     {
@@ -46,19 +46,19 @@
   ],
   "limitations": [
     {
-      "description": "Each feature acts separately, so the model cannot represent effects that depend on two features together, such as the impact of a dose varying with age. Product terms can be added by hand, but each must be thought of in advance and adds a surface that is harder to read than a curve."
+      "description": "A basic GAM gives each feature its own curve, so it cannot represent effects that depend on two features together, such as the impact of a dose varying with age. Two-feature terms can be added by hand, and some variants, such as GA2M (a GAM with added pairs), search for useful pairs automatically. Each such term is a surface or heat map, which is harder to read than a curve."
     },
     {
-      "description": "The smoothness of each curve is a modelling choice. Cross-validation or penalised fitting selects it automatically, but too little smoothing gives wiggly curves that look like real effects and too much hides genuine bends, so each curve should be read with its confidence band."
+      "description": "The smoothness of each curve is a modelling choice. Some software selects it from the data by default; other software uses a fixed setting unless the user runs a search. Too little smoothing gives wiggly curves that look like real effects and too much hides genuine bends. Each curve should be read with its confidence band (the range showing how uncertain the curve is), though the band often takes the chosen smoothness as given."
     },
     {
-      "description": "When features are strongly related, such as income and age, a nonlinear form of collinearity called concurvity lets one curve absorb part of another's effect. The individual curves can then misstate how much each feature influences the prediction."
+      "description": "When features are strongly related, such as income and age, a nonlinear form of collinearity called concurvity lets one curve absorb part of another's effect. Each curve still shows exactly what its feature adds to the model's score, but it may not show the feature's own relationship with the outcome, and the curves can change when a related feature is added or removed and the model is refitted."
     },
     {
       "description": "A model with dozens of smooth terms produces dozens of curves. Reading them all is slow, so reviewers tend to inspect only the largest effects, and the transparency benefit shrinks as the number of terms grows."
     },
     {
-      "description": "Terms add on the chosen link scale. In a logistic GAM they are contributions to log-odds, not independent additions to readmission probability or guaranteed causal feature effects."
+      "description": "The curves add up to a score, which is not always the prediction itself. For a yes/no outcome the score is usually the logarithm of the odds, so the same rise on a curve changes the predicted probability by different amounts for different people. Read a curve for the direction and relative size of an effect, not as a change in probability. The curves also show association in the data, not proof that changing a feature would change the outcome."
     }
   ],
   "resources": [
@@ -96,17 +96,6 @@
       "abstract": "Likelihood-based regression models such as the normal linear regression model and the linear logistic model, assume a linear (or some other parametric) form for the covariates X1, X2, …, Xp. We introduce the class of generalized additive models which replaces the linear form Σ βjXj by a sum of smooth functions Σ sj(Xj). The sj(·)'s are unspecified functions that are estimated using a scatterplot smoother, in an iterative procedure we call the local scoring algorithm. The technique is applicable to any likelihood-based regression model: the class of generalized linear models contains many of these. In this class the linear predictor η = Σ βjXj is replaced by the additive predictor Σ sj(Xj); hence, the name generalized additive models. We illustrate the technique with binary response and survival data. In both cases, the method proves to be useful in uncovering nonlinear covariate effects. It has the advantage of being completely automatic, i.e., no \"detective work\" is needed on the part of the statistician. As a theoretical underpinning, the technique is viewed as an empirical method of maximizing the expected log likelihood, or equivalently, of minimizing the Kullback-Leibler distance to the true model."
     },
     {
-      "title": "Fast Stable Restricted Maximum Likelihood and Marginal Likelihood Estimation of Semiparametric Generalized Linear Models",
-      "url": "https://doi.org/10.1111/j.1467-9868.2010.00749.x",
-      "source_type": "technical_paper",
-      "authors": [
-        "Simon N. Wood"
-      ],
-      "publication_date": "2010-9-14",
-      "citationKey": "woodFastStableRestricted2010",
-      "abstract": "Recent work by Reiss and Ogden provides a theoretical basis for sometimes preferring restricted maximum likelihood (REML) to generalized cross-validation (GCV) for smoothing parameter selection in semiparametric regression. However, existing REML or marginal likelihood (ML) based methods for semiparametric generalized linear models (GLMs) use iterative REML or ML estimation of the smoothing parameters of working linear approximations to the GLM. Such indirect schemes need not converge and fail to do so in a non-negligible proportion of practical analyses. By contrast, very reliable prediction error criteria smoothing parameter selection methods are available, based on direct optimization of GCV, or related criteria, for the GLM itself. Since such methods directly optimize properly defined functions of the smoothing parameters, they have much more reliable convergence properties. The paper develops the first such method for REML or ML estimation of smoothing parameters. A Laplace approximation is used to obtain an approximate REML or ML for any GLM, which is suitable for efficient direct optimization. This REML or ML criterion requires that Newton–Raphson iteration, rather than Fisher scoring, be used for GLM fitting, and a computationally stable approach to this is proposed. The REML or ML criterion itself is optimized by a Newton method, with the derivatives required obtained by a mixture of implicit differentiation and direct methods. The method will cope with numerical rank deficiency in the fitted model and in fact provides a slight improvement in numerical robustness on the earlier method of Wood for prediction error criteria based smoothness selection. Simulation results suggest that the new REML and ML methods offer some improvement in mean-square error performance relative to GCV or Akaike’s information criterion in most cases, without the small number of severe undersmoothing failures to which Akaike’s information criterion and GCV are prone. This is achieved at the same computational cost as GCV or Akaike’s information criterion. The new approach also eliminates the convergence failures of previous REML- or ML-based approaches for penalized GLMs and usually has lower computational cost than these alternatives. Example applications are presented in adaptive smoothing, scalar on function regression and generalized additive model selection."
-    },
-    {
       "title": "A Tour of pyGAM — pyGAM documentation",
       "url": "https://pygam.readthedocs.io/en/latest/notebooks/tour_of_pygam.html",
       "source_type": "tutorial",
@@ -138,27 +127,27 @@
   "acronym": "GAMs",
   "related_techniques": [
     "rulefit",
-    "partial-dependence-plots",
+    "ridge-regression-surrogates",
     "coefficient-magnitudes-in-linear-models"
   ],
   "sample_claims": [
     {
-      "text": "Every input to the readmission risk model acts through a single plotted curve, so a clinician can read off how predicted risk changes with each input without running a separate explanation method.",
+      "text": "Every input to the readmission risk model affects predicted risk only through its own plotted curve.",
       "domain": "healthcare",
       "assuranceGoal": "transparency"
     },
     {
-      "text": "The direction of each applicant attribute's effect in the credit model, as plotted with its confidence band, matches what credit risk specialists expect, and any departure has been explained.",
+      "text": "The credit model has no applicant attribute whose effect on the score, at any point in its range, runs against the direction stated in the lender's credit policy.",
       "domain": "finance",
       "assuranceGoal": "explainability"
     },
     {
-      "text": "The resource allocation model's score for any case is a baseline plus one contribution per policy factor, so each factor's share of a decision can be stated and audited.",
+      "text": "The resource allocation model's published baseline and factor curves add up to its actual score for every past case, to within 0.1 points out of 100.",
       "domain": "public sector",
       "assuranceGoal": "transparency"
     },
     {
-      "text": "Each nonlinear effect the model reports departs from a straight line by more than the width of its confidence band, so the bend is not an artefact of over-flexible smoothing.",
+      "text": "Each of the model's feature curves keeps the same number of peaks and troughs when the smoothing penalty is cut or raised tenfold.",
       "domain": "general",
       "assuranceGoal": "explainability"
     }

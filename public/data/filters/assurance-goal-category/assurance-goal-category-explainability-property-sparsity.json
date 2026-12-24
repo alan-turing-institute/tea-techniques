@@ -2,14 +2,14 @@
   "tag": {
     "name": "assurance-goal-category/explainability/property/sparsity",
     "slug": "assurance-goal-category-explainability-property-sparsity",
-    "count": 10,
+    "count": 8,
     "category": "assurance-goal-category"
   },
   "techniques": [
     {
       "slug": "gradient-weighted-class-activation-mapping",
       "name": "Gradient-weighted Class Activation Mapping",
-      "description": "Grad-CAM (Gradient-weighted Class Activation Mapping) draws a heatmap over an image showing which regions most raise a convolutional neural network's score for a chosen class, which need not be the one the model predicted. The last convolutional layer produces a stack of feature maps, each a coarse grid recording where one learned pattern appears. Grad-CAM takes the gradient of the class score with respect to each map (how much the score changes as that map's values change), averages it to give the map a weight, and adds the weighted maps together. It keeps only the positive values, so the result marks regions that count in favour of the class, then enlarges the coarse grid to the image's size and lays it over the image, so the output shows broad regions rather than pixels. In a bias-diagnosis use, the maps are laid over the errors of a classifier already known to err more for one group, to see which image region the model relies on; the group-wise errors and the training-data counts come from separate checks.",
+      "description": "Grad-CAM (Gradient-weighted Class Activation Mapping) draws a heatmap over an image showing which regions most raise a model's score for a chosen class, which need not be the one the model predicted. It was designed for convolutional neural networks, image models that scan a picture with small learned filters and whose last convolutional layer produces feature maps, coarse grids that each record where one learned pattern appears. Grad-CAM weights each map by the average gradient of the class score with respect to it (how much the score changes as the map's values change), adds the weighted maps together and keeps only the positive values, so the result marks regions that count in favour of the class. The grid is then enlarged to the image's size, so the output shows broad regions rather than pixels. In a bias-diagnosis use, the maps are laid over the errors of a classifier already known to err more for some groups, to see which image regions raised the wrong class's score; the group-wise errors and the training-data counts come from separate checks.",
       "assurance_goals": [
         "Explainability",
         "Fairness"
@@ -18,7 +18,6 @@
         "applicable-models/architecture/neural-networks/convolutional",
         "applicable-models/requirements/architecture-specific",
         "applicable-models/requirements/gradient-access",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/attribution-methods/gradient-based",
         "assurance-goal-category/explainability/explains/feature-importance",
@@ -29,17 +28,16 @@
         "assurance-goal-category/explainability/visualization-methods/activation-maps",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/bias-diagnosis",
-        "applicable-models/requirements/model-internals",
         "data-type/image",
         "evidence-type/visualisation",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/deep-learning",
         "explanatory-scope/local",
         "lifecycle-stage/model-development",
         "technique-type/algorithmic",
         "technique-type/visualisation",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "data-requirements/no-special-requirements"
+        "data-requirements/no-special-requirements",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/deep-learning"
       ],
       "example_use_cases": [
         {
@@ -52,12 +50,12 @@
         },
         {
           "goal": "Fairness",
-          "description": "A team studying dataset bias fine-tunes an image classifier to separate doctors from nurses in photographs and finds, on a gender-balanced test set, that it errs far more often for one gender. It overlays Grad-CAM on those errors: heat on faces and hairstyles rather than on uniforms or equipment shows the model has learned a gender shortcut, and a count of the training photographs by gender shows why. The team rebalances the photographs, retrains and checks that the heat moves."
+          "description": "A team fine-tunes an image classifier to tell doctors from nurses. On a gender-balanced test set it often labels female doctors as nurses and male nurses as doctors. Grad-CAM on those errors puts the heat on faces and hair, not on uniforms or equipment, which points to a gender shortcut. A count of the training photographs supports this: most doctors are men and most nurses are women. The team rebalances the photographs, retrains, then checks that the errors fall and the heat moves."
         }
       ],
       "limitations": [
         {
-          "description": "Needs the network's gradients and its last convolutional feature maps, so it cannot be run on a model reached only through an API, or on architectures without convolutional layers. The user must also choose which layer to use, and the paper reports that maps become progressively worse for earlier layers (Selvaraju et al., Sec 3)."
+          "description": "Needs the network's gradients and internal feature maps, so it cannot be run on a model reached only through an API. It was designed for networks with convolutional layers. Software such as pytorch-grad-cam adapts it to vision transformers by reshaping a layer's output into a grid, which goes beyond what the original paper tested. The user must also choose the layer, and the paper reports that maps become progressively worse for earlier layers (Selvaraju et al., Sec 3)."
         },
         {
           "description": "The map has the resolution of the last convolutional layer (14 by 14 for VGG-16 and AlexNet), then is enlarged to the image. Small or irregular findings, such as a few-millimetre lesion or a thin sign pole, fall inside one or two cells, so the overlay cannot show whether the model attended to the finding or to its surroundings."
@@ -66,7 +64,7 @@
           "description": "In a chest X-ray benchmark Grad-CAM generally located pathologies better than six other saliency methods but worse than radiologists, with the largest gap for small, complex-shaped findings, and it located them better when the model was confident (Saporta et al., 2022). The overlays are least reliable for the uncertain, hard cases where a reviewer most wants an explanation."
         },
         {
-          "description": "A bright region means features there raise the class score under a local linear approximation, not that the model relied on them. In the paper's own check, Grad-CAM's ranking of image patches agreed only moderately with occlusion, which masks patches and re-scores the image (rank correlation 0.254, Sec 5.3). The ReLU also hides regions that count against the class."
+          "description": "A bright region means that the patterns found there would raise the class score if they became very slightly stronger. It does not mean the model relied on them, since the score might hold up if the region were hidden. In the paper's own check, Grad-CAM's ranking of image patches agreed only weakly with hiding each patch and re-scoring (rank correlation 0.254, where 1 is full agreement, Sec 5.3), though better than three other methods. Regions that count against the class are not shown."
         }
       ],
       "resources": [
@@ -167,216 +165,36 @@
       "acronym": "Grad-CAM",
       "related_techniques": [
         "gradient-saliency",
-        "attention-weight-analysis",
-        "integrated-gradients"
+        "integrated-gradients",
+        "concept-activation-vectors"
       ],
       "sample_claims": [
         {
-          "text": "For the melanoma classifier's validation images, the Grad-CAM region for the predicted class overlaps the clinician-drawn lesion outline in at least the proportion of cases set in the acceptance criteria",
+          "text": "In at least 95% of melanoma images, the area that counts most towards the melanoma classifier's score lies on the lesion and not on clear skin, a ruler or a pen mark.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "For the traffic sign recogniser's misclassified test images, the Grad-CAM region falls on the sign face and not the background in all but a reported fraction of cases, and each remaining case has been reviewed",
+          "text": "For at least 90% of signs, the part of the sign that most supports the traffic sign recogniser's answer is the same by day and by night.",
           "domain": "autonomous systems",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The land-cover classifier's Grad-CAM region for each class in the labelled satellite tiles falls on the matching surface type and not on shadows or neighbouring land",
+          "text": "In at least 90% of satellite tiles that show both forest and open water, the land-cover classifier's forest score and water score are raised most by different areas of the tile.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "On the audit images, the retrained doctor-versus-nurse classifier's Grad-CAM regions fall on uniforms and equipment rather than on faces and hair, the cue found on its errors before the training photographs were rebalanced",
+          "text": "Faces and hair supply no more than 10% of the support for either job in the doctor-versus-nurse image classifier's score.",
           "domain": "general",
           "assuranceGoal": "fairness"
         }
       ]
     },
     {
-      "slug": "occlusion-sensitivity",
-      "name": "Occlusion Sensitivity",
-      "description": "Occlusion sensitivity shows which parts of an input a model's prediction is sensitive to. A region of the input, such as a square patch of an image, is hidden by replacing it with a neutral value like grey, and the change in the model's output is recorded, usually the probability of the class of interest. Sliding the patch across the whole input gives a map of how much the output changes when each region is hidden. A large drop marks a region the prediction depends on. The method treats the model as a black box, needing only its inputs and outputs, and is most often used on images.",
-      "assurance_goals": [
-        "Explainability"
-      ],
-      "tags": [
-        "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
-        "assurance-goal-category/explainability",
-        "assurance-goal-category/explainability/attribution-methods/perturbation-based",
-        "assurance-goal-category/explainability/explains/feature-importance",
-        "assurance-goal-category/explainability/property/sparsity",
-        "data-requirements/no-special-requirements",
-        "data-type/image",
-        "evidence-type/quantitative-metric",
-        "evidence-type/visualisation",
-        "expertise-needed/ml-engineering",
-        "explanatory-scope/local",
-        "technique-type/algorithmic",
-        "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
-      ],
-      "example_use_cases": [
-        {
-          "goal": "Explainability",
-          "description": "Testing which regions of a chest X-ray are critical for pneumonia detection by systematically covering different areas with grey patches and measuring how much the model's confidence drops for each occluded region."
-        },
-        {
-          "goal": "Explainability",
-          "description": "Evaluating whether a facial recognition system relies on specific facial features by masking eyes, nose, mouth, or other regions to identify which areas cause the biggest drop in recognition accuracy."
-        },
-        {
-          "goal": "Explainability",
-          "description": "Analysing agricultural crop disease classification models to verify that predictions focus on visible disease symptoms (discolouration, lesions, wilting) rather than background elements like soil or irrigation equipment, so that a model relying on the background is caught before use on farms with different surroundings."
-        }
-      ],
-      "limitations": [
-        {
-          "description": "Computationally expensive as it requires running inference multiple times for each region tested, scaling poorly with input size."
-        },
-        {
-          "description": "The choice of patch size, shape and stride changes the map. A patch that is too small may miss features that are informative only together, and one that is too large covers several relevant regions at once and blurs the result."
-        },
-        {
-          "description": "Cannot capture interactions between multiple regions that jointly contribute to the prediction but are individually less important. If two regions carry the same evidence, hiding either one alone may change little, so both can look unimportant."
-        },
-        {
-          "description": "The occluding patch is itself an unnatural input. A change in the output may reflect the model reacting to the grey or black patch and not to the missing content, and the map can change with the fill value chosen."
-        }
-      ],
-      "resources": [
-        {
-          "title": "Occlusion Sensitivity — tf-explain documentation",
-          "url": "https://tf-explain.readthedocs.io/en/latest/methods.html",
-          "source_type": "documentation",
-          "authors": [
-            "Tf-explain Developers"
-          ],
-          "publication_date": "2020",
-          "citationKey": "tf-explaindevelopersOcclusionSensitivityTfexplain2020"
-        },
-        {
-          "title": "Occlusion — Captum API reference",
-          "url": "https://captum.ai/api/occlusion.html",
-          "source_type": "documentation",
-          "citationKey": "OcclusionCaptumAPI",
-          "abstract": "Model Interpretability for PyTorch"
-        },
-        {
-          "title": "tf-explain",
-          "url": "https://github.com/sicara/tf-explain",
-          "source_type": "software_package",
-          "publication_date": "2019-07-15",
-          "citationKey": "sicaraTfexplain2019",
-          "abstract": "Interpretability Methods for tf.keras models with Tensorflow 2.x"
-        },
-        {
-          "title": "captum",
-          "url": "https://github.com/meta-pytorch/captum",
-          "source_type": "software_package",
-          "publication_date": "2019-08-27",
-          "citationKey": "meta-pytorchCaptum2019",
-          "abstract": "Model interpretability and understanding for PyTorch"
-        },
-        {
-          "title": "Visualizing and Understanding Convolutional Networks",
-          "url": "https://doi.org/10.1007/978-3-319-10590-1_53",
-          "source_type": "technical_paper",
-          "authors": [
-            "Matthew D. Zeiler",
-            "Rob Fergus"
-          ],
-          "publication_date": "2014",
-          "citationKey": "zeilerVisualizingUnderstandingConvolutional2014",
-          "abstract": "Large Convolutional Network models have recently demonstrated impressive classification performance on the ImageNet benchmark Krizhevsky et al. [18]. However there is no clear understanding of why they perform so well, or how they might be improved. In this paper we explore both issues. We introduce a novel visualization technique that gives insight into the function of intermediate feature layers and the operation of the classifier. Used in a diagnostic role, these visualizations allow us to find model architectures that outperform Krizhevsky et al on the ImageNet classification benchmark. We also perform an ablation study to discover the performance contribution from different model layers. We show our ImageNet model generalizes well to other datasets: when the softmax classifier is retrained, it convincingly beats the current state-of-the-art results on Caltech-101 and Caltech-256 datasets."
-        },
-        {
-          "title": "Interpreting vision with Pretrained Models — Captum tutorial",
-          "url": "https://captum.ai/tutorials/TorchVision_Interpret",
-          "source_type": "tutorial",
-          "citationKey": "InterpretingVisionPretrained",
-          "abstract": "Model Interpretability for PyTorch"
-        },
-        {
-          "title": "Identifying Medical Diagnoses and Treatable Diseases by Image-Based Deep Learning",
-          "url": "https://doi.org/10.1016/j.cell.2018.02.010",
-          "source_type": "application_paper",
-          "authors": [
-            "Daniel S. Kermany",
-            "Michael Goldbaum",
-            "Wenjia Cai",
-            "Carolina C.S. Valentim",
-            "Huiying Liang",
-            "Sally L. Baxter",
-            "Alex McKeown",
-            "Ge Yang",
-            "Xiaokang Wu",
-            "Fangbing Yan",
-            "Justin Dong",
-            "Made K. Prasadha",
-            "Jacqueline Pei",
-            "Magdalene Y.L. Ting",
-            "Jie Zhu",
-            "Christina Li",
-            "Sierra Hewett",
-            "Jason Dong",
-            "Ian Ziyar",
-            "Alexander Shi",
-            "Runze Zhang",
-            "Lianghong Zheng",
-            "Rui Hou",
-            "William Shi",
-            "Xin Fu",
-            "Yaou Duan",
-            "Viet A.N. Huu",
-            "Cindy Wen",
-            "Edward D. Zhang",
-            "Charlotte L. Zhang",
-            "Oulan Li",
-            "Xiaobo Wang",
-            "Michael A. Singer",
-            "Xiaodong Sun",
-            "Jie Xu",
-            "Ali Tafreshi",
-            "M. Anthony Lewis",
-            "Huimin Xia",
-            "Kang Zhang"
-          ],
-          "publication_date": "2018-2",
-          "citationKey": "kermanyIdentifyingMedicalDiagnoses2018"
-        }
-      ],
-      "complexity_rating": 2,
-      "computational_cost_rating": 4,
-      "related_techniques": [],
-      "sample_claims": [
-        {
-          "text": "The diagnostic system's classifications remain stable when non-pathological image regions are masked or removed",
-          "domain": "healthcare",
-          "assuranceGoal": "explainability"
-        },
-        {
-          "text": "On the images examined, the crop disease classifier's confidence falls when leaf lesions are masked and changes little when soil or background is masked.",
-          "domain": "environmental",
-          "assuranceGoal": "explainability"
-        },
-        {
-          "text": "The traffic-sign classifier's confidence in the correct class falls sharply only when the sign face is covered, not when the surrounding scenery is covered.",
-          "domain": "autonomous systems",
-          "assuranceGoal": "explainability"
-        },
-        {
-          "text": "The image classifier's prediction does not depend on watermarks, borders or other artefacts, because masking them leaves the output unchanged on the test images.",
-          "domain": "general",
-          "assuranceGoal": "explainability"
-        }
-      ]
-    },
-    {
       "slug": "prototype-and-criticism-models",
       "name": "Prototype and Criticism Models",
-      "description": "Prototype and criticism methods summarise a dataset with a small set of real examples. Prototypes are instances chosen to represent the bulk of the data, so that together they match its overall distribution as closely as possible. Criticisms are the instances the prototypes represent worst, which shows what the summary leaves out. In a set of customer transactions, prototypes might be the usual buying patterns and criticisms might be bulk buyers or one-off high-value customers. A reviewer can read a few dozen examples instead of the whole dataset, but the method describes the data only, so how a model performs on the unusual cases needs a separate check.",
+      "description": "Prototype and criticism methods summarise a dataset with two small sets of real examples: prototypes, which are typical of it, and criticisms, which the prototypes represent badly. MMD-critic (Kim, Khanna and Koyejo, 2016), the method that introduced criticisms, needs a measure of how similar two examples are. It picks prototypes one at a time so that together they match the overall distribution of the data as closely as possible (judged by a statistic called maximum mean discrepancy, the MMD in the name), then picks a varied set of criticisms from the places where that match is worst. In a set of customer transactions, prototypes might be the usual buying patterns and criticisms might be bulk buyers or one-off high-value customers. A reviewer can read a few dozen examples instead of the whole dataset, but the method describes the data only, so how a model performs on the criticisms needs a separate check.",
       "assurance_goals": [
         "Explainability"
       ],
@@ -384,46 +202,47 @@
         "applicable-models/architecture/model-agnostic",
         "applicable-models/paradigm/supervised",
         "applicable-models/paradigm/unsupervised",
-        "applicable-models/requirements/black-box",
         "data-requirements/access-to-training-data",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/explains/data-patterns",
-        "assurance-goal-category/explainability/explains/decision-boundaries",
         "assurance-goal-category/explainability/instance-based/prototypes",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/explainability/property/sparsity",
         "data-type/any",
         "evidence-type/dataset-analysis",
         "evidence-type/structured-output",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/global",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "technique-type/algorithmic"
+        "technique-type/algorithmic",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/statistics",
+        "lifecycle-stage/project-design",
+        "lifecycle-stage/project-design/data-analysis"
       ],
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "A radiology team summarises a medical imaging dataset with prototypes and criticisms. The prototypes show the typical scans that dominate the data, and the criticisms show rare presentations the data covers thinly. The team uses the criticisms to choose cases for a separate check of how accurate the model is on rare presentations."
+          "description": "A radiology team summarises a medical imaging dataset with prototypes and criticisms. The prototypes show the typical scans that dominate the data, and the criticisms show scans the prototypes represent poorly. Radiologists review the criticisms to separate rare presentations from common cases and faulty images. The team then uses the rare ones to choose cases for a separate check of how accurate the model is on them."
         },
         {
           "goal": "Explainability",
-          "description": "A credit risk team summarises its borrower records with prototypes (typical low-risk profiles) and criticisms (unusual but legitimate patterns, such as irregular self-employed income). It passes the criticism cases to a separate accuracy check, to see whether the scoring model handles them as well as typical borrowers."
+          "description": "A credit risk team summarises its borrower records with prototypes (typical low-risk profiles) and criticisms (profiles the prototypes represent poorly, such as irregular self-employed income). Staff confirm that the criticism cases are genuine records, then pass them to a separate accuracy check, to see whether the scoring model handles them as well as typical borrowers."
         },
         {
           "goal": "Explainability",
-          "description": "An engineer preparing a visual inspection model for a production line computes prototypes and criticisms for each defect class on the model's image embeddings. The criticisms show unusual captures, such as odd lighting or partial views, which the team adds to the test set so the model is checked on them."
+          "description": "An engineer preparing a visual inspection model for a production line computes prototypes and criticisms for each defect class on the model's image embeddings. The criticisms show captures the prototypes represent poorly, such as odd lighting or partial views, which the team adds to the test set so the model is checked on them."
         }
       ],
       "limitations": [
         {
-          "description": "Which examples are chosen depends on the similarity measure and its settings, so different reasonable choices give different prototypes and criticisms. The original paper lists the effect of the kernel choice as future work, so there is no settled guidance."
+          "description": "Which examples are chosen depends on the similarity measure (the kernel) and its settings, so different reasonable choices give different prototypes and criticisms. With labelled data the settings can be tuned by how well the prototypes classify the other examples, as the original paper did. Without labels there is no settled way to choose, so repeat the selection with other settings and report how much it changes."
         },
         {
           "description": "The method needs a similarity score between every pair of examples, so memory and time grow with the square of the dataset size. Large datasets may need to be sampled before the method is run."
         },
         {
-          "description": "The user sets the number of prototypes and criticisms. Too few leaves large parts of the data unrepresented, and too many defeats the purpose of a summary short enough for a person to read."
+          "description": "The user sets the number of prototypes and criticisms, and the criticisms depend on that choice. With too few prototypes, common cases that no prototype covers can be picked as criticisms, so a criticism is not proof that a case is rare. Too many examples defeat the purpose of a summary short enough for a person to read."
         },
         {
           "description": "It describes the data, not the model. Criticisms are the examples the prototypes represent worst, which is not the same as the examples the model gets wrong, so a separate evaluation is needed to learn how the model performs on them."
@@ -434,26 +253,25 @@
       ],
       "resources": [
         {
-          "title": "Alibi Explain Documentation",
-          "url": "https://docs.seldon.ai/alibi-explain/prototypes/methods",
+          "title": "mmd-critic package page",
+          "url": "https://pypi.org/project/mmd-critic/",
           "source_type": "documentation",
-          "publication_date": "2019",
-          "citationKey": "AlibiExplainDocumentation2019"
-        },
-        {
-          "title": "alibi",
-          "url": "https://github.com/SeldonIO/alibi",
-          "source_type": "software_package",
-          "publication_date": "2019-02-26",
-          "citationKey": "seldonioAlibi2019",
-          "abstract": "Algorithms for explaining machine learning models"
+          "publication_date": "2025-01-02",
+          "citationKey": "MmdcriticPackagePage2025",
+          "abstract": "Python package for the MMD Critic method"
         },
         {
           "title": "MMD-Critic (BeenKim/MMD-Critic)",
           "url": "https://github.com/BeenKim/MMD-Critic",
           "source_type": "software_package",
-          "publication_date": "2026-02-27T10:02:29Z",
           "citationKey": "kimMMDCriticBeenKimMMDCritic2026"
+        },
+        {
+          "title": "mmd-critic (PhysBoom/mmd_critic)",
+          "url": "https://github.com/PhysBoom/mmd_critic",
+          "source_type": "software_package",
+          "citationKey": "chakMmdcriticPhysBoomMmd_critic2026",
+          "abstract": "Python package for the MMD Critic method"
         },
         {
           "title": "Examples are not Enough, Learn to Criticize! Criticism for Interpretability",
@@ -487,11 +305,11 @@
           "citationKey": "PrototypesCriticismsInterpretable"
         },
         {
-          "title": "ProtoSelect on Adult Census and CIFAR10 — Alibi Explain",
-          "url": "https://docs.seldon.ai/alibi-explain/prototypes/examples/protoselect_adult_cifar10",
+          "title": "mmd-critic worked example: handwritten digits (notebook)",
+          "url": "https://github.com/PhysBoom/mmd_critic/blob/main/examples/mnist.ipynb",
           "source_type": "tutorial",
-          "publication_date": "2024-07-08",
-          "citationKey": "ProtoSelectAdultCensus2024"
+          "citationKey": "MmdcriticWorkedExample",
+          "abstract": "Python package for the MMD Critic method. Contribute to PhysBoom/mmd_critic development by creating an account on GitHub."
         },
         {
           "title": "A Novel MMD-Critic-XAI-Based Intrusion Detection System for Cyber-Physical Microgrids",
@@ -511,22 +329,22 @@
       "related_techniques": [],
       "sample_claims": [
         {
-          "text": "The training scans have been summarised by a reviewed set of prototypes and criticisms, and radiologists have confirmed that the criticisms are genuine rare presentations and not artefacts or mislabelled cases.",
+          "text": "At least 40 of the 50 scans listed as atypical in the training-data summary stay on the list when the similarity setting used to choose them is doubled or halved.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Every borrower profile flagged as a criticism has been reviewed by credit risk staff and either documented as legitimate or corrected, so the scoring model's evaluation can include atypical applicants.",
+          "text": "The share of self-employed applicants among the 20 borrower profiles published to represent the scoring model's training data is within 5 percentage points of their share of that data.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The monitoring system's training data covers the common measurement conditions shown by its prototypes, and the unusual conditions shown by its criticisms are reflected in the test set.",
+          "text": "No single station in the 60-station monitoring network supplies more than three of the 40 records that the training-data summary lists as atypical.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "A short, reviewable summary of the training data (the prototypes) represents its typical contents, and what the summary leaves out (the criticisms) has been listed alongside it.",
+          "text": "For every label in the training data, at least 80% of the records with that label are closer to a published summary example with the same label than to one with any other label.",
           "domain": "general",
           "assuranceGoal": "explainability"
         }
@@ -535,7 +353,7 @@
     {
       "slug": "contrastive-explanation-method",
       "name": "Contrastive Explanation Method",
-      "description": "The Contrastive Explanation Method (CEM) explains one prediction of a classifier, such as a neural network, by describing what is present and what is absent in the input. A pertinent positive is the smallest set of features already present that is enough for the model to give the same prediction. A pertinent negative is the smallest set of features not currently present that would change the prediction to a different class if they were added. CEM finds both by solving an optimisation problem that searches for the smallest change to the input, and it can use an autoencoder (a model trained to reconstruct realistic inputs) to keep the changed inputs realistic. An explanation reads like 'this digit is a 3 because these strokes are present and because a short bar at the top is absent', since adding that bar would make it a 5.",
+      "description": "The Contrastive Explanation Method (CEM) explains one prediction of a classifier, such as a neural network, by describing what is present and what is absent in the input. A pertinent positive is the smallest set of features already present that is enough for the model to give the same prediction. A pertinent negative is the smallest set of features not currently present that would change the prediction to a different class if they were added. CEM finds each by solving its own optimisation problem, one searching for the smallest part of the input that keeps the prediction and the other for the smallest addition that changes it, and it can use an autoencoder (a model trained to reconstruct realistic inputs) to keep the results realistic. An explanation reads like 'this digit is a 3 because these strokes are present and because a short bar at the top is absent', since adding that bar would make it a 5.",
       "assurance_goals": [
         "Explainability",
         "Transparency"
@@ -546,7 +364,6 @@
         "applicable-models/paradigm/supervised",
         "applicable-models/requirements/differentiable",
         "applicable-models/requirements/gradient-access",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/attribution-methods/perturbation-based",
         "assurance-goal-category/explainability/explains/decision-boundaries",
@@ -558,13 +375,15 @@
         "assurance-goal-category/transparency",
         "assurance-goal-category/transparency/notice-and-recourse",
         "data-requirements/no-special-requirements",
-        "data-type/any",
         "evidence-type/structured-output",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/local",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/domain-expertise",
+        "data-type/image",
+        "data-type/tabular"
       ],
       "example_use_cases": [
         {
@@ -582,7 +401,7 @@
       ],
       "limitations": [
         {
-          "description": "Each explanation needs its own optimisation run for a single instance, so explaining many decisions is slow. Models whose gradients cannot be accessed need numerical gradient estimates, which slows it further."
+          "description": "Each explanation needs separate optimisation runs for that one instance, one for the pertinent positive and one for the pertinent negative, so explaining many decisions is slow. Models whose gradients cannot be accessed need numerical gradient estimates, which slows it further."
         },
         {
           "description": "Several settings shape the result, including how strongly the search favours small changes, how confident the model must be in the new class, and whether an autoencoder is used. Different settings can give different pertinent positives and negatives for the same instance, so they need checking with someone who knows the domain."
@@ -591,7 +410,7 @@
           "description": "Changed inputs can be unrealistic. Without an autoencoder trained on good-quality data, a pertinent negative may describe an input that could never occur, so the explanation says little about real cases. Where data is scarce or poor, a good autoencoder may not be possible."
         },
         {
-          "description": "Absence has to be defined by the user. CEM adds or removes features relative to a value that stands for no signal, such as a blank pixel, and a poor choice gives meaningless pertinent negatives. This is natural for images and binary indicators, and needs domain judgement for continuous or categorical tabular data."
+          "description": "Absence has to be defined by the user. CEM adds or removes features relative to a value that stands for no signal, such as a blank pixel, and a poor choice gives meaningless pertinent negatives. This is natural for images and yes/no indicators and needs domain judgement for continuous data. Features with several categories, such as occupation, fit poorly: the documentation of the Alibi software says its version is most suitable for images and tabular data without categorical features."
         },
         {
           "description": "A pertinent negative is the smallest change the model responds to, not advice a person can act on. It may involve a feature that cannot be changed, such as age, and nothing in the method checks that the change is feasible. It is most useful when the two classes are close; if they are very different, there can be too many pertinent negatives to read."
@@ -617,7 +436,6 @@
           "title": "AI Explainability 360 (Trusted-AI/AIX360)",
           "url": "https://github.com/Trusted-AI/AIX360",
           "source_type": "software_package",
-          "publication_date": "2026-10-06T08:52:44Z",
           "citationKey": "AIExplainability3602026",
           "abstract": "Interpretability and explainability of data and machine learning models"
         },
@@ -666,32 +484,32 @@
       "acronym": "CEM",
       "related_techniques": [
         "diverse-counterfactual-explanations",
-        "local-interpretable-model-agnostic-explanations",
-        "gnnexplainer"
+        "gnnexplainer",
+        "local-interpretable-model-agnostic-explanations"
       ],
       "sample_claims": [
         {
-          "text": "For the invoices the risk model rates high, compliance reviewers judge that the pertinent positives are sufficient grounds for the rating and the pertinent negatives are events that would lower it.",
+          "text": "For at least 95% of the invoices that the risk model rates as high risk, every detail in the smallest set that is enough for the rating is a warning sign in the fraud policy.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "For each flagged patient record, the pertinent positives and negatives match the findings clinicians use to tell the model's diagnosis from the nearest alternative.",
+          "text": "For at least 95% of patients, the smallest set of added findings that would switch the diagnostic model to another diagnosis contains only findings that the clinical guideline lists in favour of that diagnosis.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "On the instances tested, keeping only the pertinent positive leaves the model's prediction unchanged, and adding the pertinent negative changes it to a different class.",
+          "text": "For at least 95% of handwritten digits, the smallest part that is enough for the form reader to give its answer is also enough for a person to read the same digit.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Each applicant declined for credit is told which absent factors, if present, would have changed the model's decision, and a reviewer has confirmed that each is something the applicant could change.",
+          "text": "Where a decline notice from the lender gives missing items as the reason, adding exactly those items to the application leads the credit model to approve it.",
           "domain": "finance",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "Caseworkers can tell an applicant which missing information, if provided, would change the eligibility model's outcome for that application.",
+          "text": "The facts that the eligibility service shows as the reason for a refusal still lead its model to refuse when every other fact is set to the most common value among eligible claimants.",
           "domain": "public sector",
           "assuranceGoal": "transparency"
         }
@@ -700,7 +518,7 @@
     {
       "slug": "anchor",
       "name": "ANCHOR",
-      "description": "ANCHOR explains one prediction of a black-box classifier with an if-then rule, called an anchor, such as 'age > 30 AND income < £50k'. An anchor names a small set of feature conditions under which the model keeps giving the same prediction, whatever the other features are. To find one, the method fixes the conditions, varies the other features by sampling, asks the model for a prediction each time, and searches for the broadest rule that holds in at least a chosen share of the samples, commonly 95%. Each anchor comes with its estimated precision and its coverage, the share of cases to which it applies. Both figures describe the model's behaviour on the sampled variations, not on real cases, and continuous features are first grouped into ranges.",
+      "description": "ANCHOR explains one prediction of a black-box classifier, a model that sorts cases into classes and is examined only through its inputs and outputs, with an if-then rule called an anchor. The rule names a small set of conditions under which the model almost always gives the same prediction, whatever the other features are: 'age > 30 AND income < £50k' for tabular data, certain words being present for text, or certain regions being kept for images. To find it, the method fixes the conditions, varies everything else by sampling, asks the model for a prediction each time, and searches for the broadest rule that holds in at least a chosen share of the samples, commonly 95%. Each anchor comes with its estimated precision, the share of sampled variations that keep the prediction, and its coverage, the share of cases to which the rule applies. Precision describes the model's behaviour on sampled variations, not on real cases, while for tabular data the common tools estimate coverage from rows of the training data.",
       "assurance_goals": [
         "Explainability",
         "Transparency"
@@ -724,7 +542,9 @@
         "explanatory-scope/local",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "technique-type/algorithmic"
+        "technique-type/algorithmic",
+        "data-type/text",
+        "data-type/image"
       ],
       "example_use_cases": [
         {
@@ -745,7 +565,7 @@
           "description": "The stated precision is measured on perturbed samples from a chosen sampling distribution, not on real cases. If that distribution produces unrealistic inputs, or is skewed by an unbalanced training set, the figure can overstate how far the rule can be relied on."
         },
         {
-          "description": "An anchor covers only the inputs its conditions match, often a small share. In the original experiments average coverage ranged from about 1% to 29% on tabular data, so one anchor says little about the model as a whole. Choosing a set of anchors helps but adds effort."
+          "description": "An anchor covers only the inputs its conditions match, often a small share: in the original experiments average coverage ranged from about 1% to 29% on tabular data. One anchor therefore says little about the whole model, and choosing a set of them helps but adds effort. A rule states what is enough for the prediction, not everything the model uses, and one prediction can have several rules. A feature missing from the rule, such as sex, has not been shown to be unused."
         },
         {
           "description": "Predictions close to the model's decision boundary, or of rare classes, need long, very specific rules with little coverage, which add little insight. Strict precision thresholds make this more likely."
@@ -832,27 +652,27 @@
       ],
       "sample_claims": [
         {
-          "text": "For a sample of declined loan applications, each decision of the credit model is held in place by a short rule over policy-relevant features, with estimated precision of at least 95% under the stated sampling distribution.",
+          "text": "For at least 90% of the applications that the credit model declines, the if-then rule recorded as the reason has no more than four conditions.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Sepsis alerts raised by the risk model are each explained by a rule over clinical measurements, and a clinician reviewed a sample of rules and found none that relies on an administrative field such as ward or admission time.",
+          "text": "For at least 90% of sepsis alerts, conditions on vital signs and blood results alone are enough for the model to raise the alert.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The set of rules chosen to explain the classifier covers at least half of the validation cases, so the main patterns it relies on have been examined.",
+          "text": "One set of ten if-then rules gives the support-ticket classifier's answer for at least half of the tickets in every category.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Each shortlisting decision from the screening model can be given to a reviewer as a rule with its precision and coverage, so that the reviewer can test the rule on other applications.",
+          "text": "When an applicant's details are varied at random, keeping the rule given to the reviewer satisfied cuts the share of shortlisting decisions that change by at least 80%.",
           "domain": "employment",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "Every reason given for an individual model output states its own coverage, so a reviewer knows which other cases the reason applies to and which it does not.",
+          "text": "Every reason that the service gives a customer for a model output is a condition met by between 1% and 50% of the service's past cases.",
           "domain": "general",
           "assuranceGoal": "transparency"
         }
@@ -861,7 +681,7 @@
     {
       "slug": "rulefit",
       "name": "RuleFit",
-      "description": "RuleFit builds a predictive model that a person can read: a short list of if-then rules plus a few ordinary feature weights. It first trains an ensemble of decision trees (many small trees whose outputs are combined) and turns each branch into a candidate rule, such as 'IF age > 50 AND income < £30k'. It then fits a linear model over those rules and the original features using the lasso, a penalty that sets many weights to exactly zero, so only the most useful terms remain. The surviving rules and weights can be read directly, and each term has an importance score, overall and for single predictions. Fitted to real outcomes, the result can replace an opaque model; fitted to an opaque model's predictions, it is a surrogate that approximates that model, and its fit should then be checked.",
+      "description": "RuleFit builds a predictive model from if-then rules and ordinary feature weights, both of which a person can read. It first trains an ensemble of decision trees (many small trees whose outputs are combined) and turns each branch into a candidate rule, such as 'IF age > 50 AND income < £30k'. It then fits a linear model over those rules and the original features using the lasso, a penalty that sets many weights to exactly zero and so drops the least useful terms. How many terms remain depends on the data and the settings, and can run to hundreds; each one has an importance score, overall and for single predictions. Fitted to real outcomes, the result can replace an opaque model; fitted to an opaque model's predictions, it is a surrogate that approximates that model, and its fit should then be checked.",
       "assurance_goals": [
         "Explainability",
         "Transparency"
@@ -869,7 +689,6 @@
       "tags": [
         "applicable-models/architecture/model-agnostic",
         "applicable-models/paradigm/supervised",
-        "applicable-models/requirements/black-box",
         "data-requirements/access-to-training-data",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/explains/decision-boundaries",
@@ -883,13 +702,15 @@
         "assurance-goal-category/transparency/readable-by-design",
         "data-type/tabular",
         "evidence-type/structured-output",
-        "expertise-needed/statistics",
         "explanatory-scope/global",
         "explanatory-scope/local",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/statistics",
+        "expertise-needed/ml-engineering"
       ],
       "example_use_cases": [
         {
@@ -907,10 +728,10 @@
       ],
       "limitations": [
         {
-          "description": "The lasso can leave many rules active, and a model with hundreds of active terms is no longer readable. Rules also approximate smooth linear trends poorly and need many pieces to do so. Count the non-zero terms before calling the model interpretable."
+          "description": "The lasso can leave many terms active (with a weight other than zero): the original paper's two examples kept 351 and 215. A model that size is hard to read as a whole, so limit or count the active terms before calling it interpretable. Keep the linear terms switched on as well. Rules alone approximate straight-line trends poorly and need many pieces to do so, and some software offers a rules-only setting that brings this weakness back."
         },
         {
-          "description": "Rules overlap and are often correlated, so a rule's weight cannot be read on its own. 'Temperature above 15' is also true wherever 'temperature above 10' is. With correlated inputs, rules can also suggest interactions that are not in the real relationship."
+          "description": "Rules overlap and are often correlated, so a rule's weight cannot be read on its own. For example, 'temperature above 10' is true whenever 'temperature above 15' is, so the two weights act together. With correlated inputs, rules can also suggest interactions that are not in the real relationship."
         },
         {
           "description": "Tree size sets how long rules can be and which interactions can appear. Shallow trees give short, readable rules but miss high-order interactions, and deep trees capture them at the cost of long rules. No single depth suits every problem."
@@ -925,14 +746,6 @@
           "url": "https://docs.h2o.ai/h2o/latest-stable/h2o-docs/data-science/rulefit.html",
           "source_type": "documentation",
           "citationKey": "RuleFitH2ODocumentation"
-        },
-        {
-          "title": "rulefit",
-          "url": "https://github.com/christophM/rulefit",
-          "source_type": "software_package",
-          "publication_date": "2015-10-16",
-          "citationKey": "christophmRulefit2015",
-          "abstract": "Python implementation of the rulefit algorithm"
         },
         {
           "title": "imodels",
@@ -985,193 +798,27 @@
       "computational_cost_rating": 3,
       "related_techniques": [
         "anchor",
-        "ridge-regression-surrogates",
-        "generalized-additive-models"
+        "generalized-additive-models",
+        "ridge-regression-surrogates"
       ],
       "sample_claims": [
         {
-          "text": "The credit risk model's decision logic is expressible as a sparse set of interpretable if-then rules combined with linear feature weights",
+          "text": "The credit risk model works out every score from a total of no more than 20 if-then rules and weighted inputs.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The patient risk score can be reconstructed from its intercept, active clinical-input rules and linear terms using the recorded clipping and weights.",
+          "text": "Every patient's risk score can be recalculated exactly from the patient's record and the model's published rules, weights and caps on extreme values.",
           "domain": "healthcare",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The fraud detection model identifies risk through comprehensible rules that stakeholders can validate against domain knowledge",
+          "text": "No rule in the fraud detection model combines more than three conditions.",
           "domain": "finance",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The churn-score approximation exposes its weighted rules and linear terms, with agreement assessed against the original model on the stated dataset.",
-          "domain": "general",
-          "assuranceGoal": "explainability"
-        }
-      ]
-    },
-    {
-      "slug": "generalized-additive-models",
-      "name": "Generalised Additive Models",
-      "description": "A generalised additive model (GAM) builds its prediction by adding a baseline and one smooth curve for each input feature. It extends linear and logistic regression by letting each feature's effect bend, so the model can follow patterns such as risk that climbs steeply after a certain age. Each curve is learned from the data with a smoothing method, such as splines (flexible curves built from joined polynomial pieces). Plotting the curves shows how each feature moves the prediction across its range, so the model can be read directly without a separate explanation method. Because the curves are added together, the model does not capture the joint effect of two features unless a combined term is added by hand.",
-      "assurance_goals": [
-        "Transparency",
-        "Explainability"
-      ],
-      "tags": [
-        "applicable-models/architecture/linear-models/gam",
-        "applicable-models/paradigm/parametric",
-        "applicable-models/paradigm/supervised",
-        "applicable-models/requirements/white-box",
-        "assurance-goal-category/explainability",
-        "assurance-goal-category/explainability/explains/data-patterns",
-        "assurance-goal-category/explainability/explains/feature-importance",
-        "assurance-goal-category/explainability/property/comprehensibility",
-        "assurance-goal-category/explainability/property/fidelity",
-        "assurance-goal-category/explainability/property/sparsity",
-        "assurance-goal-category/explainability/surrogate-models/global-surrogates",
-        "assurance-goal-category/explainability/visualization-methods/feature-relationships",
-        "assurance-goal-category/transparency",
-        "assurance-goal-category/transparency/readable-by-design",
-        "data-requirements/labelled-data",
-        "data-type/tabular",
-        "evidence-type/visualisation",
-        "expertise-needed/statistics",
-        "explanatory-scope/global",
-        "technique-type/algorithmic",
-        "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-selection-and-training"
-      ],
-      "example_use_cases": [
-        {
-          "goal": "Transparency",
-          "description": "A hospital builds its 30-day readmission model as a GAM so that its governance committee can audit it. The committee reviews one curve each for age, blood pressure and medication adherence, and queries any stretch where predicted risk falls as a known risk factor rises, since that can point to a data problem rather than a real effect."
-        },
-        {
-          "goal": "Explainability",
-          "description": "A lender uses a GAM for credit scoring so that it can tell a declined applicant how income, credit history and debt-to-income ratio each moved their score. Each factor has its own curve, so the explanation comes straight from the model and needs no separate explanation tool."
-        },
-        {
-          "goal": "Explainability",
-          "description": "An environmental agency models river nitrate levels with a GAM and plots the curve for rainfall. The curve shows the effect levelling off above a certain rainfall, which analysts report to catchment managers instead of a single regression coefficient."
-        }
-      ],
-      "limitations": [
-        {
-          "description": "Each feature acts separately, so the model cannot represent effects that depend on two features together, such as the impact of a dose varying with age. Product terms can be added by hand, but each must be thought of in advance and adds a surface that is harder to read than a curve."
-        },
-        {
-          "description": "The smoothness of each curve is a modelling choice. Cross-validation or penalised fitting selects it automatically, but too little smoothing gives wiggly curves that look like real effects and too much hides genuine bends, so each curve should be read with its confidence band."
-        },
-        {
-          "description": "When features are strongly related, such as income and age, a nonlinear form of collinearity called concurvity lets one curve absorb part of another's effect. The individual curves can then misstate how much each feature influences the prediction."
-        },
-        {
-          "description": "A model with dozens of smooth terms produces dozens of curves. Reading them all is slow, so reviewers tend to inspect only the largest effects, and the transparency benefit shrinks as the number of terms grows."
-        },
-        {
-          "description": "Terms add on the chosen link scale. In a logistic GAM they are contributions to log-odds, not independent additions to readmission probability or guaranteed causal feature effects."
-        }
-      ],
-      "resources": [
-        {
-          "title": "pyGAM documentation",
-          "url": "https://pygam.readthedocs.io/en/latest/",
-          "source_type": "documentation",
-          "citationKey": "PyGAMDocumentation"
-        },
-        {
-          "title": "pyGAM",
-          "url": "https://github.com/dswah/pyGAM",
-          "source_type": "software_package",
-          "publication_date": "2017-01-19",
-          "citationKey": "dswahPyGAM2017",
-          "abstract": "[CONTRIBUTORS WELCOME] Generalized Additive Models in Python"
-        },
-        {
-          "title": "mgcv: Mixed GAM Computation Vehicle with Automatic Smoothness Estimation",
-          "url": "https://cran.r-project.org/web/packages/mgcv/index.html",
-          "source_type": "software_package",
-          "publication_date": "2024",
-          "citationKey": "woodMgcvMixedGAM2024"
-        },
-        {
-          "title": "Generalized Additive Models",
-          "url": "https://doi.org/10.1214/ss/1177013604",
-          "source_type": "technical_paper",
-          "authors": [
-            "Trevor Hastie",
-            "Robert Tibshirani"
-          ],
-          "publication_date": "1986-01-01",
-          "citationKey": "hastieGeneralizedAdditiveModels1986",
-          "abstract": "Likelihood-based regression models such as the normal linear regression model and the linear logistic model, assume a linear (or some other parametric) form for the covariates X1, X2, …, Xp. We introduce the class of generalized additive models which replaces the linear form Σ βjXj by a sum of smooth functions Σ sj(Xj). The sj(·)'s are unspecified functions that are estimated using a scatterplot smoother, in an iterative procedure we call the local scoring algorithm. The technique is applicable to any likelihood-based regression model: the class of generalized linear models contains many of these. In this class the linear predictor η = Σ βjXj is replaced by the additive predictor Σ sj(Xj); hence, the name generalized additive models. We illustrate the technique with binary response and survival data. In both cases, the method proves to be useful in uncovering nonlinear covariate effects. It has the advantage of being completely automatic, i.e., no \"detective work\" is needed on the part of the statistician. As a theoretical underpinning, the technique is viewed as an empirical method of maximizing the expected log likelihood, or equivalently, of minimizing the Kullback-Leibler distance to the true model."
-        },
-        {
-          "title": "Fast Stable Restricted Maximum Likelihood and Marginal Likelihood Estimation of Semiparametric Generalized Linear Models",
-          "url": "https://doi.org/10.1111/j.1467-9868.2010.00749.x",
-          "source_type": "technical_paper",
-          "authors": [
-            "Simon N. Wood"
-          ],
-          "publication_date": "2010-9-14",
-          "citationKey": "woodFastStableRestricted2010",
-          "abstract": "Recent work by Reiss and Ogden provides a theoretical basis for sometimes preferring restricted maximum likelihood (REML) to generalized cross-validation (GCV) for smoothing parameter selection in semiparametric regression. However, existing REML or marginal likelihood (ML) based methods for semiparametric generalized linear models (GLMs) use iterative REML or ML estimation of the smoothing parameters of working linear approximations to the GLM. Such indirect schemes need not converge and fail to do so in a non-negligible proportion of practical analyses. By contrast, very reliable prediction error criteria smoothing parameter selection methods are available, based on direct optimization of GCV, or related criteria, for the GLM itself. Since such methods directly optimize properly defined functions of the smoothing parameters, they have much more reliable convergence properties. The paper develops the first such method for REML or ML estimation of smoothing parameters. A Laplace approximation is used to obtain an approximate REML or ML for any GLM, which is suitable for efficient direct optimization. This REML or ML criterion requires that Newton–Raphson iteration, rather than Fisher scoring, be used for GLM fitting, and a computationally stable approach to this is proposed. The REML or ML criterion itself is optimized by a Newton method, with the derivatives required obtained by a mixture of implicit differentiation and direct methods. The method will cope with numerical rank deficiency in the fitted model and in fact provides a slight improvement in numerical robustness on the earlier method of Wood for prediction error criteria based smoothness selection. Simulation results suggest that the new REML and ML methods offer some improvement in mean-square error performance relative to GCV or Akaike’s information criterion in most cases, without the small number of severe undersmoothing failures to which Akaike’s information criterion and GCV are prone. This is achieved at the same computational cost as GCV or Akaike’s information criterion. The new approach also eliminates the convergence failures of previous REML- or ML-based approaches for penalized GLMs and usually has lower computational cost than these alternatives. Example applications are presented in adaptive smoothing, scalar on function regression and generalized additive model selection."
-        },
-        {
-          "title": "A Tour of pyGAM — pyGAM documentation",
-          "url": "https://pygam.readthedocs.io/en/latest/notebooks/tour_of_pygam.html",
-          "source_type": "tutorial",
-          "authors": [
-            "Pygam Developers"
-          ],
-          "publication_date": "2018",
-          "citationKey": "pygamdevelopersTourPyGAMPyGAM2018"
-        },
-        {
-          "title": "Intelligible Models for HealthCare",
-          "url": "https://doi.org/10.1145/2783258.2788613",
-          "source_type": "application_paper",
-          "authors": [
-            "Rich Caruana",
-            "Yin Lou",
-            "Johannes Gehrke",
-            "Paul Koch",
-            "Marc Sturm",
-            "Noemie Elhadad"
-          ],
-          "publication_date": "2015-8-10",
-          "citationKey": "caruanaIntelligibleModelsHealthCare2015",
-          "abstract": "In machine learning often a tradeoff must be made between accuracy and intelligibility. More accurate models such as boosted trees, random forests, and neural nets usually are not intelligible, but more intelligible models such as logistic regression, naive-Bayes, and single decision trees often have significantly worse accuracy. This tradeoff sometimes limits the accuracy of models that can be applied in mission-critical applications such as healthcare where being able to understand, validate, edit, and trust a learned model is important. We present two case studies where high-performance generalized additive models with pairwise interactions (GA2Ms) are applied to real healthcare problems yielding intelligible models with state-of-the-art accuracy. In the pneumonia risk prediction case study, the intelligible model uncovers surprising patterns in the data that previously had prevented complex learned models from being fielded in this domain, but because it is intelligible and modular allows these patterns to be recognized and removed. In the 30-day hospital readmission case study, we show that the same methods scale to large datasets containing hundreds of thousands of patients and thousands of attributes while remaining intelligible and providing accuracy comparable to the best (unintelligible) machine learning methods."
-        }
-      ],
-      "complexity_rating": 3,
-      "computational_cost_rating": 2,
-      "acronym": "GAMs",
-      "related_techniques": [
-        "rulefit",
-        "partial-dependence-plots",
-        "coefficient-magnitudes-in-linear-models"
-      ],
-      "sample_claims": [
-        {
-          "text": "Every input to the readmission risk model acts through a single plotted curve, so a clinician can read off how predicted risk changes with each input without running a separate explanation method.",
-          "domain": "healthcare",
-          "assuranceGoal": "transparency"
-        },
-        {
-          "text": "The direction of each applicant attribute's effect in the credit model, as plotted with its confidence band, matches what credit risk specialists expect, and any departure has been explained.",
-          "domain": "finance",
-          "assuranceGoal": "explainability"
-        },
-        {
-          "text": "The resource allocation model's score for any case is a baseline plus one contribution per policy factor, so each factor's share of a decision can be stated and audited.",
-          "domain": "public sector",
-          "assuranceGoal": "transparency"
-        },
-        {
-          "text": "Each nonlinear effect the model reports departs from a straight line by more than the width of its confidence band, so the bend is not an artefact of over-flexible smoothing.",
+          "text": "The rules published to explain the churn model agree with it on at least 90% of the new customers that it puts in each risk band.",
           "domain": "general",
           "assuranceGoal": "explainability"
         }
@@ -1180,7 +827,7 @@
     {
       "slug": "diverse-counterfactual-explanations",
       "name": "Diverse Counterfactual Explanations",
-      "description": "Diverse Counterfactual Explanations (DiCE) explains one decision of a classifier by generating several altered versions of the input, called counterfactuals, each changed just enough that the model would have given the other outcome, and chosen to differ from one another so that a person sees several distinct ways the result could have been different. Where the contrastive explanation method returns, for one input, a minimal set of features that must be present and a minimal set that must stay absent, DiCE returns several complete alternative inputs at once, within limits the user sets on which features may change and over what range. In the original method all the counterfactuals are optimised together by gradient descent on a loss with three parts: a hinge loss that pushes each across the model's decision threshold, a distance term (each continuous feature's change divided by its median absolute deviation in the training data, plus the share of categorical features changed) that keeps each close to the original, and a diversity term, the determinant of a similarity matrix between them, that rewards them for differing. Afterwards, small changes are reset to their original values for as long as the counterfactual still gets the other outcome, to make it sparser, and counterfactuals that break causal rules supplied by the user, such as gaining a degree without growing older, can be filtered out. The method as published needs a differentiable model such as a neural network; the reference library adds random-sampling, genetic-algorithm and nearest-training-example searches that need only the model's predictions.",
+      "description": "Diverse Counterfactual Explanations (DiCE) explains one decision of a classifier by generating several altered versions of the input, called counterfactuals, that the model would have decided differently. Each is a complete alternative input, whereas the contrastive explanation method returns a minimal set of features that must be present and another that must stay absent. Each is meant to stay close to the original, within limits the user sets on which features may change and how far, and to differ from the others. The original method, published for models with two outcomes, needs a differentiable model, such as a neural network: it adjusts all the counterfactuals together, step by step, following the slope of the model's output, to improve one score that rewards crossing the model's decision threshold, staying close to the original and differing from each other, then resets small changes that prove unnecessary. The reference library adds searches that need only the model's predictions (random sampling, a genetic algorithm and nearest training examples) and handles several classes and numerical outputs, but none of these searches scores the set for diversity, and random sampling does not score closeness either, so a user should check both.",
       "assurance_goals": [
         "Explainability",
         "Transparency"
@@ -1199,14 +846,13 @@
         "data-requirements/no-special-requirements",
         "data-type/tabular",
         "evidence-type/structured-output",
-        "expertise-needed/domain-expertise",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/local",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/system-use-and-monitoring"
+        "lifecycle-stage/system-deployment/system-use-and-monitoring",
+        "expertise-needed/domain-expertise"
       ],
       "example_use_cases": [
         {
@@ -1218,7 +864,7 @@
           "goal": "Explainability"
         },
         {
-          "description": "A consumer lender puts up to three counterfactuals in each refusal letter, generated against the model version that made the decision and limited to features the applicant can change (income, balances, loan amount and term), each shown as an application that would have been approved. Before rollout it tests a draft letter with applicants, checking that they can name a change that would have worked and understand that the options are not a promise of approval if they reapply.",
+          "description": "A consumer lender puts up to three counterfactuals in each refusal letter, generated against the model version that made the decision and limited to features the applicant can change (income, balances, loan amount and term), each an application that would have been approved. If none is found, the letter says so. Before rollout it tests a draft with applicants, checking that they can name a change that would have worked and understand that the options do not promise approval if they reapply.",
           "goal": "Transparency"
         }
       ],
@@ -1227,10 +873,10 @@
           "description": "A counterfactual is only valid for the model version that produced it. The method assumes the model does not change, and after retraining a previously suggested change can stop flipping the decision, so a person who acts on it may still be refused. Counterfactuals shown to people should be dated, tied to a model version and re-checked whenever the model is updated."
         },
         {
-          "description": "Feasibility depends on constraints the user supplies. Without them, counterfactuals can change attributes a person cannot change, such as race or sex, or propose impossible combinations: in the original experiments over a third of the counterfactuals that changed education were infeasible, most raising the degree without raising age. Causal rules can only be applied afterwards, as a filter."
+          "description": "Feasibility depends on constraints the user supplies. Without them, counterfactuals can change fixed attributes such as race or sex, or propose impossible combinations: in the original experiments over a third of those that changed education were infeasible, most raising the degree without raising age. Causal rules can only be applied afterwards, as a filter. The search can also return fewer counterfactuals than requested, or none, so some people may be left without an explanation."
         },
         {
-          "description": "The set returned is not unique. It depends on the weights on distance and diversity, per-feature weights, the number requested and random starting points, and with the library's random-sampling method a different seed gives a different set. The authors note that showing people counterfactuals produced with different settings is a problem, so fix and record settings and seeds."
+          "description": "The set returned is not unique. It depends on the search method, its settings, the number requested and random starting points. The diversity weight acts only in the original gradient method: the library's genetic search accepts it but does not use it. Random sampling takes a seed, but the genetic search has no seed setting of its own. The authors see a problem in giving people counterfactuals made with different settings, so fix and record the method, the settings and any seed."
         },
         {
           "description": "Distance is measured feature by feature (scaled change for numbers, changed or not for categories), so it ignores how features move together, treats every category change as equally hard, and can place counterfactuals where there is little real data. In a study of 9,613 patient records, DiCE's counterfactuals were closer and sparser but less plausible than those of a sampling-based alternative."
@@ -1250,7 +896,6 @@
           "title": "DiCE (interpretml/DiCE)",
           "url": "https://github.com/interpretml/DiCE",
           "source_type": "software_package",
-          "publication_date": "2026-10-09T17:49:07Z",
           "citationKey": "DiCEInterpretmlDiCE2026",
           "abstract": "Generate Diverse Counterfactual Explanations for any machine learning model."
         },
@@ -1298,27 +943,27 @@
       ],
       "sample_claims": [
         {
-          "text": "For 500 sampled refused applications, no counterfactual reached approval by changing only the postcode or another field on the agreed list of proxies for protected characteristics.",
+          "text": "The credit model refuses no applicant whom it would approve at a different postcode with all other details the same.",
           "assuranceGoal": "explainability",
           "domain": "finance"
         },
         {
-          "text": "Every refusal letter issued since the model release contains at least two counterfactuals that change only features on the agreed list of applicant-changeable features, each re-scored against the model version in use on the day the letter was sent and confirmed to reach approval.",
+          "text": "At least 95% of the lender's refusal letters set out two or more different changes within the applicant's control that would each have led to approval.",
           "assuranceGoal": "transparency",
           "domain": "finance"
         },
         {
-          "text": "For 100 sampled patients, clinicians found no case in which the cardiovascular-risk classifier's counterfactuals, restricted to modifiable risk factors, reached a lower risk category through a change contrary to clinical guidance.",
+          "text": "Every change that the cardiovascular-risk tool shows patients as a way to a lower risk category is one that clinical guidelines recommend for lowering that risk.",
           "assuranceGoal": "explainability",
           "domain": "healthcare"
         },
         {
-          "text": "Re-running counterfactual generation with the recorded settings and seed reproduces the counterfactual sets given to applicants for all audited cases.",
+          "text": "Each set of suggested changes given to a refused applicant can be reproduced exactly from the record kept of that decision.",
           "assuranceGoal": "transparency",
           "domain": "finance"
         },
         {
-          "text": "In a comprehension test of the draft refusal letter with 50 recent applicants, at least 80% named a change that would have led to approval, and at least 80% correctly said that the options do not guarantee approval if they reapply.",
+          "text": "Each alternative set of changes that a refusal letter has suggested in the past six months would lead the credit model now in use to approve the application.",
           "assuranceGoal": "transparency",
           "domain": "finance"
         }
@@ -1327,7 +972,7 @@
     {
       "slug": "gnnexplainer",
       "name": "GNNExplainer",
-      "description": "GNNExplainer explains one prediction of a graph neural network, a model that passes information along the edges of a graph such as a molecule, a payment network or a mesh of weather grid points, by finding a small subgraph and a small set of input features that most support that prediction. Explanation methods for flat inputs, such as SHAP and LIME, give each input feature its own score and have no built-in notion of a connection between two nodes; this method scores the connections themselves, restricted to the part of the graph the model actually reads for the prediction (its computation graph, the neighbourhood within as many hops as the model has message-passing layers). It learns a mask with a value between 0 and 1 for each edge of that computation graph and for each node-feature dimension by gradient descent: the masked graph is fed to the model, and the masks are adjusted to keep the predicted label as likely as possible while penalties keep the total mask small and push values towards 0 or 1. Edges and features whose mask values fall below a threshold are then dropped, leaving a compact subgraph and feature subset that can be drawn over the input graph; the same procedure explains node labels, predicted links and whole-graph labels, and the original paper also aligns the explanations of many nodes of one class into a summary pattern. It needs gradient access to the model, and each explanation is a separate optimisation.",
+      "description": "GNNExplainer explains one prediction of a graph neural network, a model that works on items (nodes) joined by connections (edges), such as the atoms of a molecule, accounts in a payment network or linked weather stations. It looks for a small subgraph and a small set of input features that together are enough to keep that prediction; unlike SHAP or LIME, which score input features, it also scores the connections. It searches only the part of the graph the model reads for the prediction, its computation graph: the nodes within as many steps as the model has message-passing layers, which each pass information one step along the edges. It learns a mask, a value between 0 and 1 for each edge and each node feature, by gradient descent (repeated small adjustments that need access to the model's gradients), keeping the prediction likely when the masked graph is fed to the model while penalties keep the values small and push them towards 0 or 1. Edges and features below a threshold are dropped, leaving a subgraph and feature list that can be drawn over the input; the same procedure serves predictions about nodes, links and whole graphs.",
       "assurance_goals": [
         "Explainability"
       ],
@@ -1363,7 +1008,7 @@
           "goal": "Explainability"
         },
         {
-          "description": "A weather service's model evaluation team runs the regression mode of the PyTorch Geometric implementation on a small set of high-impact forecasts from a graph-based forecasting model, such as the predicted rainfall total at one location. Forecasters check whether the connections and input variables selected, for example humidity upwind, are physically plausible, and the team deletes the selected connections to confirm the forecast changes, before such forecasts feed a warning service.",
+          "description": "A weather service's evaluation team runs the PyTorch Geometric implementation in regression mode on high-impact rainfall forecasts from a graph neural network that links weather stations through two message-passing layers. Forecasters check whether the connections and inputs selected, for example humidity upwind, are physically plausible. The team measures how far the forecast moves when only those connections are kept, and when they are deleted, before forecasts feed a warning service.",
           "goal": "Explainability"
         }
       ],
@@ -1378,7 +1023,7 @@
           "description": "The size of the explanation is set by the user, not found. The original experiments fixed it at the known size of the planted pattern on synthetic graphs and at 10 edges and 5 features on real ones, and the PyTorch Geometric implementation advises tuning the size penalty to the graph's average degree. A compact explanation can therefore leave out structure the model uses."
         },
         {
-          "description": "Most evidence that it finds the right structure comes from synthetic graphs with planted patterns, and a trained model need not use the planted edges, so agreement with them can mislead. A 2023 benchmark found graph explainers, this one included, less faithful when linked nodes tend to differ and when the deciding structure is large. Check fidelity on your own model, for example by deleting the explanation and measuring the change."
+          "description": "Most evidence that it finds the right structure comes from synthetic graphs with planted patterns, which a trained model need not use, so agreement with them can mislead. A 2023 benchmark found graph explainers, this one included, less faithful when linked nodes tend to differ and when the deciding structure is large. The masks are fitted to keep the prediction, so first check the explanation alone reproduces it. Deletion is a different test: in a 2024 benchmark, predictions often survived it."
         },
         {
           "description": "It assumes the computation graph is small. The computation graph grows with every message-passing layer, so in a mesh-based forecasting model that passes messages many times along long-range edges (GraphCast uses 16 such layers) it probably spans most of the mesh: the mask then covers most edges and compactness comes from the size penalty, not the model. This has not been tested. PyTorch Geometric applies the mask inside its own message-passing layers, so the model must use them or be adapted."
@@ -1441,22 +1086,22 @@
       ],
       "sample_claims": [
         {
-          "text": "For at least 90% of the validation molecules the toxicity model flags as mutagenic, the explanation subgraph contains a recognised structural alert, and deleting the explanation subgraph removes the flag for at least 80% of them.",
+          "text": "For at least 90% of the molecules it flags as mutagenic, the three bonds that most support the toxicity model's flag all lie within a known warning structure on the project's list.",
           "assuranceGoal": "explainability",
           "domain": "healthcare"
         },
         {
-          "text": "Across 300 sampled money-mule flags, branch and account-opening channel are never among the three node features with the highest mask values in the explanation.",
+          "text": "For at least 95% of the accounts it flags, the five account details that most support the money-mule model's flag include neither the branch nor the opening channel.",
           "assuranceGoal": "explainability",
           "domain": "finance"
         },
         {
-          "text": "For each of the 20 high-impact rainfall forecasts reviewed, forecasters judged the selected connections and input variables physically plausible, and removing the selected connections changed the forecast total by more than the agreed tolerance.",
+          "text": "In at least 80% of heavy-rain forecasts, at least six of the ten station links that most support the rainfall model's forecast come from stations upwind of the forecast location.",
           "assuranceGoal": "explainability",
           "domain": "environmental"
         },
         {
-          "text": "Repeating each reviewed explanation from five random starting masks gives ten highest-weighted edge sets whose pairwise Jaccard index is at least 0.8.",
+          "text": "For at least 90% of the graph model's predictions, the explanation shown keeps at least eight of its ten connections when it is generated again from a different random start.",
           "assuranceGoal": "explainability",
           "domain": "general"
         }
@@ -1465,15 +1110,13 @@
     {
       "slug": "sparse-autoencoder-feature-analysis",
       "name": "Sparse Autoencoder Feature Analysis",
-      "description": "Sparse autoencoder feature analysis looks for human-interpretable units inside a neural network, usually a language model, by learning from the activations at one layer a large dictionary of directions, called features, such that each activation vector can be rebuilt from only a few of them. Unlike neuron activation analysis it does not take the network's own neurons as the units, since single neurons often respond to several unrelated things, and unlike concept activation vectors it needs no labelled examples of a concept chosen in advance, because the features are found without supervision. The analyst records activations at the chosen layer over a large body of ordinary text and trains an autoencoder, a network with one hidden layer usually several times wider than the layer studied, to reconstruct them while a sparsity penalty keeps most hidden units at zero; the decoder weights of each hidden unit then give one feature direction. Each feature is labelled from the inputs on which it fires most strongly, by a person or by a language model that writes a description, which is then scored on how well it predicts the feature's activations on other text, and the label is tested by removing or amplifying the feature inside the running model and checking the change in output. The output is a catalogue of labelled features with example activations, interpretability scores and measured effects, plus a reconstruction score saying how much of the layer's behaviour the dictionary accounts for; the features can then serve as units for causal mediation analysis, which traces pathways, while this method finds and checks the units themselves.",
+      "description": "Sparse autoencoder feature analysis looks for units a person can interpret, called features, inside a neural network, usually a language model. Unlike neuron activation analysis, it does not study single neurons, which often respond to several unrelated things. The analyst records the network's activations (the numbers it computes internally for an input) at one layer over many inputs, and trains a second network, an autoencoder, to rebuild each set of activations from a few entries (the features) in a large learned dictionary; a sparsity penalty, or a fixed limit on active entries, keeps them few, and no labelled examples are needed, unlike concept activation vectors. Each feature is labelled from the inputs that activate it most, by a person or a language model; the label is scored on how well it predicts the feature's activations on other inputs, then tested by removing or amplifying the feature and checking the change in the model's output. The result is a catalogue of labelled features with examples, scores and measured effects, plus a reconstruction score showing how much of the layer's behaviour the dictionary captures; causal mediation analysis can then use the features to trace effects through the model.",
       "assurance_goals": [
         "Explainability"
       ],
       "tags": [
         "applicable-models/architecture/neural-networks/transformer",
         "applicable-models/architecture/neural-networks/transformer/llm",
-        "applicable-models/requirements/model-internals",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/representation-analysis/concept-identification",
         "assurance-goal-category/explainability/explains/internal-mechanisms",
@@ -1483,13 +1126,14 @@
         "data-type/text",
         "evidence-type/quantitative-metric",
         "evidence-type/qualitative-report",
-        "expertise-needed/deep-learning",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/global",
         "explanatory-scope/local",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/deep-learning",
+        "expertise-needed/ml-engineering"
       ],
       "example_use_cases": [
         {
@@ -1507,13 +1151,13 @@
       ],
       "limitations": [
         {
-          "description": "The dictionary does not capture everything the layer carries, and what it misses cannot be inspected. In the originating study, replacing one layer of a small language model with its reconstruction raised perplexity from 25 to 40; a concurrent study recovered 79% of a layer's contribution to the loss in its main run. Not finding a feature for a concept does not show that the model lacks it."
+          "description": "The dictionary does not capture everything the layer carries, and what it misses cannot be inspected. In the originating study, replacing one layer of a small language model with its reconstruction raised perplexity (a measure of prediction error, where lower is better) from 25 to 40. In a concurrent study's main run, the reconstruction kept 79% of the layer's contribution to reducing prediction error. Not finding a feature for a concept does not show that the model lacks it."
         },
         {
-          "description": "The features found are not unique. Larger dictionaries split a feature into narrower ones (one base64 feature at 512 features became three at 4,096), and for a 131,000-feature autoencoder on one layer of Llama 3 8B only about 30% of features were shared by two runs differing only in random seed. A conclusion resting on one feature should name the autoencoder used and be checked on a second run."
+          "description": "The features found are not unique. Larger dictionaries split a feature into narrower ones: in one study, one of 512 features became three when there were 4,096. For a 131,000-feature autoencoder on one layer of Llama 3 8B, only about 30% of features were shared by two runs differing only in random seed. It fixed how many features are active; in tests on the smaller GPT-2, those with a sparsity penalty were more stable. Name the autoencoder behind a conclusion and check it on a second run."
         },
         {
-          "description": "Labels are hypotheses drawn from the top-activating examples, and automated scores are modest: the first five features reported in the originating study scored between -0.11 and 0.57, and the advantage over simpler decompositions faded in later layers. Back a label with an intervention that changes the output as the label predicts before citing it as evidence."
+          "description": "Labels are hypotheses drawn from the top-activating examples, and automated scores are modest. A score is the correlation between the activations a label predicts and the real ones: 1 is a perfect match, 0 no relation. The first five features in the originating study scored between -0.11 and 0.57, and the advantage over simpler decompositions faded in later layers. Before citing a label as evidence, back it with an intervention that changes the output as the label predicts."
         },
         {
           "description": "It needs the model's internal activations, plus storage and compute to train an autoencoder for each layer studied (one concurrent study trained on 8 billion activation vectors from a single layer). For large models practitioners often rely on autoencoders released for particular open-weights models, so the method is not available for a model reached only through an API."
@@ -1534,7 +1178,6 @@
           "title": "SAELens (decoderesearch/SAELens)",
           "url": "https://github.com/decoderesearch/SAELens",
           "source_type": "software_package",
-          "publication_date": "2026-10-12T09:38:04Z",
           "citationKey": "SAELensDecoderesearchSAELens2026",
           "abstract": "Training Sparse Autoencoders on Language Models"
         },
@@ -1580,33 +1223,31 @@
       "computational_cost_rating": 4,
       "acronym": "SAE",
       "related_techniques": [
-        "neuron-activation-analysis",
-        "attention-weight-analysis",
-        "concept-activation-vectors"
+        "neuron-activation-analysis"
       ],
       "sample_claims": [
         {
-          "text": "Substituting the sparse autoencoder's reconstruction for the audited layer recovers at least 90% of that layer's contribution to next-token loss on the audit prompts.",
+          "text": "The language model's prediction error rises by no more than 3% when the output of its middle layer is rebuilt from the sparse autoencoder's features alone.",
           "assuranceGoal": "explainability",
           "domain": "general"
         },
         {
-          "text": "Each feature cited in the refusal analysis has a description that predicts its activations on held-out prompts with a correlation of at least 0.5, and suppressing it lowers the refusal rate on the investment-advice test set by at least 20 percentage points.",
+          "text": "Suppressing the language model's internal features for regulated advice lowers its refusals of personal investment advice by at least 20 percentage points more than its refusals of other unsafe requests.",
           "assuranceGoal": "explainability",
           "domain": "finance"
         },
         {
-          "text": "None of the 50 features with the largest effect on the triage model's 'urgent' score on the validation set responds mainly to the referring practice's letter template.",
+          "text": "In at least 95% of letters, changing only the practice's letter template switches on or off no more than two of the 50 internal features that most affect the triage model's 'urgent' score.",
           "assuranceGoal": "explainability",
           "domain": "healthcare"
         },
         {
-          "text": "Features in the protein model labelled as binding-site detectors activate on annotated binding-site residues of held-out proteins with a precision of at least 0.8, and the same features appear in a second autoencoder trained with a different seed.",
+          "text": "When the protein model's internal binding-site features activate, the position is an annotated binding site at least 80% of the time.",
           "assuranceGoal": "explainability",
           "domain": "healthcare"
         }
       ]
     }
   ],
-  "count": 10
+  "count": 8
 }

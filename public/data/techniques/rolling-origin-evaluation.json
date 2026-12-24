@@ -1,25 +1,25 @@
 {
   "slug": "rolling-origin-evaluation",
   "name": "Rolling-Origin Evaluation",
-  "description": "Rolling-origin evaluation, also called time-series cross-validation or backtesting, estimates how accurately a forecasting model will predict the future by repeatedly recreating the position it will be in when used: trained only on data up to a point in time, it forecasts the period that follows. The evaluator chooses a first forecast origin (the last time point the model may see) late enough to leave adequate training data, fits the model on the data up to that origin, forecasts every step of a fixed horizon ahead, for example one to seven days, and records the error at each lead time against the values later observed. The origin then moves forward by one step or a block of steps and the process repeats, with the model either refitted at each origin on all the data so far or on a window of fixed length (recalibration, in Tashman's terms), or kept unchanged and simply given the new observations as inputs (updating), whichever matches how it will be maintained in service. Because every forecast uses only data from before its origin, the method avoids the leakage of future information that randomly shuffled cross-validation can cause on time-ordered data, and because it uses many test periods rather than the single one of a fixed train-test split, its result depends less on which period happened to be held out. The output is the forecast error, under whatever error measure suits the forecast, broken down by lead time and by origin date for each candidate model, which supports claims about expected accuracy on unseen future data over a stated horizon and shows how that accuracy varies across seasons and conditions.",
+  "description": "Rolling-origin evaluation, also called time-series cross-validation or backtesting, estimates how accurately a forecasting model will predict the future by replaying the past: at each of many dates, the model sees only the data available up to that date and forecasts the period that follows. The evaluator picks a first date (the forecast origin) late enough to leave adequate training data, has the model forecast a fixed distance ahead (the horizon), such as one to seven days, and compares each forecast with what happened. The origin then moves forward and the process repeats, with the model either refitted on the data so far (or on a recent window of fixed length) or simply given the new observations, on the schedule planned for service. Because each split follows time order, the split itself does not leak future information as randomly shuffled cross-validation can, and because many periods are tested, the result depends less on which one was held out. The output is each model's forecast error by lead time (how far ahead the forecast is) and by origin date, best read against a simple baseline such as repeating the last observed value.",
   "assurance_goals": [
     "Reliability"
   ],
   "tags": [
     "applicable-models/architecture/model-agnostic",
-    "applicable-models/requirements/black-box",
     "assurance-goal-category/reliability",
     "assurance-goal-category/reliability/performance-assessment",
     "data-requirements/labelled-data",
     "data-requirements/access-to-training-data",
     "data-type/time-series",
     "evidence-type/quantitative-metric",
-    "expertise-needed/statistics",
-    "expertise-needed/ml-engineering",
     "technique-type/testing",
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/model-selection-and-training",
-    "lifecycle-stage/model-development/model-testing-and-validation"
+    "lifecycle-stage/model-development/model-testing-and-validation",
+    "applicable-models/requirements/white-box",
+    "expertise-needed/statistics",
+    "expertise-needed/ml-engineering"
   ],
   "example_use_cases": [
     {
@@ -43,10 +43,10 @@
       "description": "The time-ordered split prevents leakage only through the split itself. Scaling, smoothing, decomposition, feature selection or tuning done on the whole series before splitting, or features summarising a period not yet over at the forecast time, still let future information in. Hewamalage et al. show a model beating the best possible forecast of a random walk only because a decomposition was fitted to the whole series; every such step must be redone within each origin."
     },
     {
-      "description": "Errors from neighbouring origins share most of their training data and, for multi-step horizons, overlapping test periods, so they are correlated: an average over hundreds of origins is less precise than the count suggests, and the spread across origins is not a confidence interval. Deciding whether one model beats another needs a test designed for serially correlated forecast errors, such as the Diebold-Mariano test, not a plain comparison of average errors."
+      "description": "Errors from neighbouring origins share most of their training data and, for multi-step horizons, overlapping test periods, so they are serially correlated (not independent). An average over many origins is less precise than their number suggests, and the spread across origins is not a confidence interval. The Diebold-Mariano test allows for this when checking whether the gap between two sets of forecasts could be chance, but it does not show which model is better beyond the periods tested."
     },
     {
-      "description": "The first origins have little training data, so their errors can overstate those of a model trained on the full history, and a short series leaves few test periods and a noisy average. For purely autoregressive models (past values as the only inputs) on stationary series, whose errors show no remaining autocorrelation, Bergmeir et al. show that standard k-fold cross-validation remains valid, and Hewamalage et al. recommend it for short series as it uses the data more efficiently."
+      "description": "Early origins have little training data, so their errors can overstate those of a fully trained model, and a short series gives few test periods and a noisy average. For short series Hewamalage et al. advise k-fold cross-validation (split the data into k parts, test on each in turn). The evidence, from Bergmeir et al., covers only models whose sole inputs are past values of a stationary series (its average level and spread do not drift) and whose errors show no leftover pattern over time."
     },
     {
       "description": "It measures how the model would have performed over the history available, not how it will perform after a change that history does not contain, such as a new tariff, a replaced sensor or an abrupt structural break; Hewamalage et al. note that no evaluation design can anticipate a break that lies only in the future. Results should be stated for the periods and conditions they cover and repeated as new data arrive."
@@ -86,7 +86,6 @@
       "title": "sktime: a unified framework for machine learning with time series",
       "url": "https://github.com/sktime/sktime",
       "source_type": "software_package",
-      "publication_date": "2026-10-12T10:02:42Z",
       "citationKey": "SktimeUnifiedFramework2026",
       "abstract": "A unified framework for machine learning with time series"
     },
@@ -99,25 +98,29 @@
   ],
   "complexity_rating": 2,
   "computational_cost_rating": 4,
-  "related_techniques": [],
+  "related_techniques": [
+    "cross-validation",
+    "continuous-ranked-probability-score",
+    "external-validation-study"
+  ],
   "sample_claims": [
     {
-      "text": "Across daily forecast origins over the two most recent years, the new day-ahead demand model has a lower mean absolute error than the current model at every lead time from one to 48 half-hours, and the difference is significant under a test designed for serially correlated forecast errors.",
+      "text": "The new day-ahead demand model has a lower mean absolute error than the current model in every one of the next day's 48 half-hours.",
       "assuranceGoal": "reliability",
       "domain": "energy"
     },
     {
-      "text": "With weekly refitting matching the planned retraining schedule, the seven-day-ahead admissions forecast stayed within the agreed error limit in every month of the two-year rolling-origin evaluation, including both winters.",
+      "text": "With weekly refitting, the seven-day-ahead admissions forecast is wrong by no more than 12 admissions a day on average in any month of the year.",
       "assuranceGoal": "reliability",
       "domain": "healthcare"
     },
     {
-      "text": "Every scaling, feature-selection and tuning step behind the reported forecast errors used only data available before each forecast origin.",
+      "text": "Refitting the parcel-volume model monthly instead of weekly raises its mean absolute error by no more than 5%.",
       "assuranceGoal": "reliability",
       "domain": "general"
     },
     {
-      "text": "The temperature correction reduces ten-day-ahead forecast error in each of the three winters covered by the rolling-origin evaluation, not only on average across them.",
+      "text": "The temperature correction reduces ten-day-ahead forecast error in each of the last three winters, not only on average across them.",
       "assuranceGoal": "reliability",
       "domain": "environmental"
     }

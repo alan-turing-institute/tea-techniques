@@ -9,7 +9,7 @@
     {
       "slug": "shapley-additive-explanations",
       "name": "SHapley Additive exPlanations",
-      "description": "SHAP (SHapley Additive exPlanations) explains one prediction by sharing out the gap between that prediction and a baseline, usually the model's average output over a background dataset, among the input features. Each feature receives a signed score, where positive means it pushed the prediction above the baseline and negative means it pushed it below. The scores are Shapley values from game theory, meaning each is the feature's average effect over every order in which the features could be added, and together they add up exactly to the gap. Exact calculation is costly, so tools usually estimate the scores by sampling or use shortcuts for particular model types, such as a fast exact method for tree ensembles, and averaging the absolute scores over many predictions gives a global ranking of features. In a fairness use, the difference in average output between two groups is shared out feature by feature in the same way, showing which inputs account for the gap.",
+      "description": "SHAP (SHapley Additive exPlanations) explains one prediction by sharing out the gap between that prediction and a baseline, usually the model's average output over a background dataset (a reference set of cases), among the input features. Each feature receives a signed score, where positive means it pushed the prediction above the baseline and negative means it pushed it below. The scores are Shapley values from game theory: starting from the baseline, the features' real values are revealed one at a time, and each score is the average change in the output when that feature is revealed, taken over every possible order, so together the scores add up exactly to the gap. Exact calculation is costly, so tools usually estimate them by sampling or use shortcuts for particular model types, such as a fast exact method for tree ensembles (models that combine many decision trees). Averaging the absolute scores over many predictions ranks the features overall, and in a fairness use the difference in average output between two groups is shared out feature by feature, showing which inputs account for the gap.",
       "assurance_goals": [
         "Explainability",
         "Fairness"
@@ -19,7 +19,6 @@
         "assurance-goal-category/explainability/attribution-methods/perturbation-based",
         "assurance-goal-category/explainability/explains/feature-importance",
         "assurance-goal-category/explainability/property/completeness",
-        "assurance-goal-category/explainability/property/consistency",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/bias-diagnosis",
         "data-requirements/reference-dataset",
@@ -37,22 +36,22 @@
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "Analysing a customer churn prediction model to understand why a specific high-value customer was flagged as likely to leave, revealing that recent support ticket interactions and declining purchase frequency were the main drivers."
+          "description": "An office-supplies company's customer retention team checks why its churn model flagged a high-value customer as likely to leave. SHAP shows that recent support tickets and falling purchase frequency added most to the predicted risk. The account manager uses this to judge whether the flag rests on sensible signals before deciding whether to follow it up."
         },
         {
           "goal": "Fairness",
-          "description": "A lender's model validation team investigates why a loan approval model approves one applicant group less often than another. They compute SHAP values for every applicant, compare the group averages feature by feature, and see which inputs, such as postcode or credit history length, account for most of the gap, so they know what to scrutinise first."
+          "description": "A lender's model validation team investigates why a loan approval model approves one applicant group less often than another. They compute SHAP values for every applicant, compare the group averages feature by feature, and see which inputs, such as postcode or credit history length, account for most of the gap in average model score between the groups, so they know what to scrutinise first."
         }
       ],
       "limitations": [
         {
-          "description": "Common estimators fill in a 'missing' feature by sampling its value independently of the others. With correlated features, such as income and postcode, the model is then evaluated on unrealistic combinations and credit can be split between correlated features in ways that mislead. Check feature correlations before reading individual scores."
+          "description": "Common estimators fill in a 'missing' feature by sampling it independently of the others. With correlated features, such as income and postcode, the model is then run on unrealistic combinations and credit can be split in misleading ways, so check correlations first. A developer can also exploit this: researchers built biased classifiers that behaved differently on such inputs, and SHAP often made them look harmless. Do not rely on SHAP alone to audit a model someone may want to disguise."
         },
         {
-          "description": "Exact values need the model evaluated on every subset of features, which grows exponentially with the number of features. Sampling estimators trade accuracy for speed, and explaining many predictions from a slow model, or a model with hundreds of features, can take hours. Tree ensembles have a much faster exact algorithm."
+          "description": "Exact values need the model evaluated on every subset of features, which grows exponentially with the number of features. Sampling estimators trade accuracy for speed, and explaining many predictions from a slow model, or a model with hundreds of features, can be very slow. Tree ensembles (models that combine many decision trees, such as random forests and gradient boosted trees) have a much faster exact algorithm."
         },
         {
-          "description": "Scores are relative to a baseline set by the background dataset, and a different background gives different scores. Explaining an applicant against all customers says something different from explaining them against previously approved customers, so the choice must be made on purpose and reported."
+          "description": "Scores depend on the background dataset that sets the baseline: explaining an applicant against all customers gives different scores from explaining them against approved customers, so the choice must be deliberate and reported. Scores are also in the units of the model output explained. For some classifiers the default is log-odds (a rescaled form of probability), so scores are not percentage-point effects unless probability output is chosen."
         },
         {
           "description": "SHAP describes what the model has learned, not how the world works. A large contribution does not show that changing that feature would change the real outcome, so the scores should not be used to advise people on what to change."
@@ -140,28 +139,28 @@
       "computational_cost_rating": 4,
       "acronym": "SHAP",
       "related_techniques": [
-        "permutation-importance",
         "timeshap",
+        "permutation-importance",
         "local-interpretable-model-agnostic-explanations"
       ],
       "sample_claims": [
         {
-          "text": "For each declined application, the features with the largest SHAP contributions to the refusal match the lender's documented underwriting criteria.",
+          "text": "For each declined application, the three inputs that lowered the credit model's score most, compared with the average applicant's score, are among the lender's published lending criteria.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Across the validation set, administrative fields such as ward code and admission day contribute negligibly to the readmission model's predictions compared with clinical measurements.",
+          "text": "No administrative field, such as ward code or admission day, moves any patient's predicted readmission risk more than 2 percentage points away from the model's average prediction.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The difference in approval rates between applicant groups on the benefits eligibility model is accounted for mainly by the documented eligibility criteria, and the share of the gap attributed to postcode and other proxy inputs is reported.",
+          "text": "No input outside the published eligibility criteria widens or narrows the gap between the benefits eligibility model's average scores for disabled and non-disabled applicants by more than 1 point on its 100-point scale.",
           "domain": "public sector",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The explanation shown to each fraud analyst accounts for the whole gap between the transaction's risk score and the average score.",
+          "text": "The five reasons shown to fraud analysts for each flagged transaction are the five inputs that raised its risk score most above the fraud model's average score.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         }
@@ -170,7 +169,7 @@
     {
       "slug": "permutation-importance",
       "name": "Permutation Importance",
-      "description": "Permutation Importance measures how much a trained model relies on each input feature. For each feature, the values in a dataset are shuffled at random, which breaks the link between that feature and the outcome, and the model is scored again. The fall in score, for example in accuracy, is the feature's importance: a large fall means the model depends on the feature, and little or no fall means it does not. Repeating the shuffle several times shows how much the result varies. The method works with any model, but it shows what the model uses, not what causes the outcome in the world.",
+      "description": "Permutation Importance measures how much a trained model relies on each input feature. For each feature, the values in a dataset with known outcomes are shuffled at random, which breaks the link between that feature and the outcome, and the model is scored again. The fall in score, for example in accuracy, is the feature's importance, and repeating the shuffle several times shows how much it varies. A large fall means the model depends on the feature, while little or no fall suggests that it makes little use of it but does not prove this: the model may get the same information from another, closely related (correlated) feature, or may use the feature in a way that does not improve its score. The method works with any model that can be scored against known outcomes, but it shows what the model uses, not what causes the outcome in the world.",
       "assurance_goals": [
         "Explainability"
       ],
@@ -178,7 +177,6 @@
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/attribution-methods/perturbation-based",
         "assurance-goal-category/explainability/explains/feature-importance",
-        "assurance-goal-category/explainability/property/consistency",
         "assurance-goal-category/explainability/property/fidelity",
         "data-requirements/labelled-data",
         "data-type/tabular",
@@ -198,11 +196,11 @@
         },
         {
           "goal": "Explainability",
-          "description": "A bank's model-risk team shuffles each input to a card-fraud model in turn on held-out transactions, to check the model leans on transaction behaviour and not on a field that leaks the answer, such as a case-handling code recorded after fraud was confirmed."
+          "description": "A bank's model-risk team shuffles each input to a card-fraud model in turn on held-out transactions, to see how much the model leans on transaction behaviour and to flag any heavy reliance on a field that leaks the answer, such as a case-handling code recorded after fraud was confirmed."
         },
         {
           "goal": "Explainability",
-          "description": "A flood-forecasting team shuffles each rainfall, river-level and soil-moisture input of a model trained on historic data, to check that forecasts depend on the physical drivers hydrologists expect and not on a calendar variable."
+          "description": "A flood-forecasting team shuffles each rainfall, river-level, soil-moisture and calendar input of a trained model in turn on held-out data, to see whether forecasts depend on the physical drivers hydrologists expect. A large fall for the calendar variable is a warning sign. If the fall is small, the team looks for other inputs correlated with the calendar variable before concluding that forecast accuracy does not depend on it."
         }
       ],
       "limitations": [
@@ -219,7 +217,7 @@
           "description": "The ranking can change with the scoring metric, particularly for imbalanced classification, where accuracy and F1-score can give different pictures of which features matter."
         },
         {
-          "description": "Scores computed on training data can reflect overfitting: a feature the model has memorised can look important even though it does not help on new data. Use held-out data, and repeat the shuffle to see how much the scores vary."
+          "description": "Scores computed on training data can reflect overfitting: a feature the model has memorised can look important even though it does not help on new data. The scores also describe only this model, so a feature that a poor model neglects could be very important to a better one. Check the model's performance on held-out data first, then compute the scores there and repeat the shuffle to see how much they vary."
         }
       ],
       "resources": [
@@ -293,27 +291,26 @@
       "computational_cost_rating": 3,
       "related_techniques": [
         "shapley-additive-explanations",
-        "permutation-tests",
-        "partial-dependence-plots"
+        "local-interpretable-model-agnostic-explanations"
       ],
       "sample_claims": [
         {
-          "text": "The fraud model's accuracy on held-out data falls sharply when transaction amount or merchant category is shuffled and barely changes when customer postcode is shuffled.",
+          "text": "The share of fraud cases that the fraud model catches depends more on the transaction amount than on any other single input.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The diagnostic model's accuracy on held-out patients depends on established clinical risk factors and not on administrative fields such as hospital identifier.",
+          "text": "Among new patients who have the disease, the hospital identifier adds no more than 1 percentage point to the share that the diagnostic model detects.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The environmental monitoring model's forecasts are most sensitive to atmospheric variables that domain experts consider physically relevant",
+          "text": "The five inputs that matter most to the accuracy of the air-quality model's forecasts are all on the monitoring team's published list of physical drivers of pollution.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The recommendation-model audit reports performance changes from shuffling behavioural and demographic inputs under a stated metric, without treating small drops as proof of feature independence.",
+          "text": "The trained recommendation model predicts at least 0.5 percentage points fewer of users' next purchases when the values of any one demographic field are shuffled between users.",
           "domain": "general",
           "assuranceGoal": "explainability"
         }
@@ -322,7 +319,7 @@
     {
       "slug": "sobol-indices",
       "name": "Sobol Indices",
-      "description": "Sobol indices show how much of the variation in a model's output can be traced to each of its inputs. The analyst sets a range or probability distribution for every input and runs the model on a large, carefully designed sample of input combinations. The variance (spread) of the outputs is then split into shares. A first-order index is the share caused by one input varying on its own, and a total-order index also counts every interaction that input takes part in. A large gap between the two signals that an input matters mainly through interactions, and optional second-order indices show which pairs of inputs interact.",
+      "description": "Sobol indices show how much of the variation in a model's output can be traced to each of its inputs. The analyst sets a range or probability distribution for every input and runs the model on a large, carefully designed sample of input combinations. Each run must give a number, which for a model that makes yes or no decisions can be the score or probability behind the decision, and the variance (spread) of these numbers is then split into shares. A first-order index is the share caused by one input varying on its own, and a total-order index also counts every interaction that input takes part in. A large gap between the two signals that an input matters mainly through interactions, and optional second-order indices show which pairs of inputs interact.",
       "assurance_goals": [
         "Explainability"
       ],
@@ -331,7 +328,6 @@
         "assurance-goal-category/explainability/causal-analysis/interaction-effects",
         "assurance-goal-category/explainability/attribution-methods/perturbation-based",
         "assurance-goal-category/explainability/explains/feature-importance",
-        "assurance-goal-category/explainability/explains/causal-pathways",
         "assurance-goal-category/explainability/property/completeness",
         "data-requirements/no-special-requirements",
         "data-type/tabular",
@@ -347,11 +343,11 @@
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "Analysing a climate prediction model to determine which atmospheric parameters (temperature, humidity, pressure) contribute most to rainfall forecast uncertainty, helping meteorologists understand which measurements need the highest precision."
+          "description": "A weather agency deciding which instruments to upgrade wants to know which measurement errors matter most to its rainfall model. It gives the error in each temperature, humidity and pressure reading its own range, taking the errors of separate instruments as independent, and runs the model across them. The instrument whose error accounts for the largest share of the variation in forecast rainfall is considered first."
         },
         {
           "goal": "Explainability",
-          "description": "A risk team validating a portfolio valuation model asks which economic indicators (interest rates, inflation, GDP growth) drive most of the variation in predicted portfolio value. A large gap between an indicator's total-order and first-order indices shows it acts mainly through interactions, which tells the team which scenarios to stress-test together."
+          "description": "A risk team validating a portfolio valuation model asks which of its modelling assumptions, such as trading costs and management fees, each set separately and able to vary independently, drive most of the variation in predicted value. A large gap between an assumption's total-order and first-order indices shows that it acts largely through interactions. The second-order indices then show which pairs of assumptions the team should stress-test together."
         }
       ],
       "limitations": [
@@ -449,22 +445,20 @@
       ],
       "complexity_rating": 4,
       "computational_cost_rating": 5,
-      "related_techniques": [
-        "shapley-additive-explanations"
-      ],
+      "related_techniques": [],
       "sample_claims": [
         {
-          "text": "Our flood-model review reports atmospheric inputs' main and total shares of output variance under the documented independent input distributions.",
+          "text": "When the flood model's inputs vary independently across their documented ranges, river flow and channel roughness cause at least 80% of the variation in predicted water level.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The portfolio-model audit records first and total-order sensitivity indices, distinguishing main effects from overall interaction involvement.",
+          "text": "With inputs varying independently across last year's market ranges, no input outside the firm's list of risk drivers causes more than 1% of the variation in the portfolio model's valuations.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Our clinical-model sensitivity review reports patient-input variance shares under the chosen distributions, without treating them as a decomposition of every source of prediction uncertainty.",
+          "text": "When inputs vary independently across the ranges seen in the hospital's patients, interactions between them cause no more than 5% of the variation in the clinical risk score.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         }
@@ -473,7 +467,7 @@
     {
       "slug": "local-interpretable-model-agnostic-explanations",
       "name": "Local Interpretable Model-Agnostic Explanations",
-      "description": "LIME (Local Interpretable Model-agnostic Explanations) explains individual predictions by approximating the complex model's behaviour in a small neighbourhood around a specific instance. It works by creating perturbed versions of the input (e.g., removing words from text, changing pixel values in images, or varying feature values), obtaining the model's predictions for these variations, and training a simple interpretable model (typically linear regression) weighted by proximity to the original instance. The coefficients of this local surrogate model reveal which features most influenced the specific prediction.",
+      "description": "LIME (Local Interpretable Model-agnostic Explanations) explains one prediction at a time by fitting a simple model that imitates the complex model close to that case. It works with any type of model, because it needs only the scores the model returns and not its internal workings. It makes many altered copies of the input, for example by removing words from a text, greying out patches of similar pixels in an image, or drawing new feature values for a row in a table, and asks the complex model for its prediction on each one. It then fits the simple model, usually a linear one with only a few features, to those predictions, counting copies closer to the original more heavily. The weights in the simple model show which words, patches or features pushed the prediction up or down near that case, as far as the simple model matches the complex one there.",
       "assurance_goals": [
         "Explainability",
         "Transparency"
@@ -490,22 +484,22 @@
         "data-requirements/no-special-requirements",
         "data-type/any",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/local",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "technique-type/algorithmic",
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box"
+        "applicable-models/requirements/black-box",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "Explaining why a specific patient received a high-risk diagnosis by showing which symptoms (fever, blood pressure, age) contributed most to the prediction, helping doctors validate the AI's reasoning."
+          "description": "A hospital's clinical safety team is deciding whether to pilot a model that flags patients at high risk of deterioration. For a sample of flagged patients it uses LIME to list the features, such as temperature, blood pressure and age, that weighed most in each flag, repeating each run to check that the list is stable. Doctors review the lists, and flags that rest on clinically implausible features are sent back to the developers to investigate before the pilot goes ahead."
         },
         {
           "goal": "Explainability",
-          "description": "Debugging a text classifier's misclassification of a movie review by highlighting which words (e.g., sarcastic phrases) confused the model, enabling targeted model improvements."
+          "description": "A film review site's data science team finds that its sentiment model scores some scathing reviews as positive. It runs LIME on a sample of these errors to see which words carried most weight. If single words of praise used sarcastically, such as 'brilliant', dominate, the team adds sarcastic reviews to the training data. If the weight falls on irrelevant words, such as reviewers' names, it removes them from the input instead."
         },
         {
           "goal": "Transparency",
@@ -514,16 +508,16 @@
       ],
       "limitations": [
         {
-          "description": "Explanations can be unstable due to random sampling, producing different results across multiple runs."
+          "description": "The altered copies are drawn at random, so two runs on the same prediction can name different top features. That matters most when an explanation is given to an affected person or kept as evidence, because the reasons may change if someone repeats the analysis. Repeat each explanation with different random seeds, and do not rely on features that come and go between runs."
         },
         {
-          "description": "The linear surrogate may poorly approximate highly non-linear model behaviour in the local region, and the neighbourhood size and perturbation strategy need careful tuning for each data type."
+          "description": "The simple model may match the complex one badly, even close to the case being explained, if the complex model's behaviour changes sharply there. The explanation may then give reasons the model did not use. The result also depends on how copies are made and how close counts as nearby, settings that need tuning for each type of data. The original Python package reports how well the simple model fits (an R-squared score), and a poorly fitting explanation should not be used as evidence."
         },
         {
-          "description": "Can be computationally expensive for explaining many instances due to repeated model queries."
+          "description": "Each explanation needs many model queries, 5,000 by default for tables in the original Python package. The authors reported in 2016 under 3 seconds for a random forest but about 10 minutes for a large image network, so explaining every case may be impractical for slow or paid models. For classifiers that package needs class probabilities, so a model that returns only a decision is not supported. For tables it needs the training data, or summary statistics of it, to make the altered copies."
         },
         {
-          "description": "Assumes features are independent when generating perturbations, producing unrealistic out-of-distribution samples for datasets with correlated features. This can generate misleading attribution scores when inputs share strong correlations (e.g., age and income in credit scoring, comorbidities in clinical data)."
+          "description": "Assumes features are independent when making its altered copies, so for datasets with correlated features the copies can be unrealistic cases. This can make an explanation misleading when inputs are strongly correlated (e.g., age and income in credit scoring, comorbidities in clinical data)."
         },
         {
           "description": "A model's builder can hide its bias from LIME. Slack et al. (2020) built classifiers that decided on race or gender alone but gave unbiased answers on the artificial points LIME generates, which an ordinary classifier can tell from real data. On three tabular datasets with one decoy feature, LIME ranked the decoy first for every held-out point in two and for 91% in the third, with predictions on real data unchanged. So a clean LIME result is not proof of an unbiased model."
@@ -605,32 +599,33 @@
       "computational_cost_rating": 3,
       "acronym": "LIME",
       "related_techniques": [
-        "anchor",
-        "shapley-additive-explanations"
+        "permutation-importance",
+        "shapley-additive-explanations",
+        "ridge-regression-surrogates"
       ],
       "sample_claims": [
         {
-          "text": "For the transactions the fraud model flags, the features that the explanation ranks highest are ones fraud analysts judge relevant to the flag.",
+          "text": "For each transaction the fraud model flags, the input that pushes its score up most is on the fraud team's list of known warning signs.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Explanations of the same prediction, repeated with fresh random samples, name the same top features, so the stated reasons do not depend on chance.",
+          "text": "For at least 95% of predictions, the model's explanation tool gives the same three main reasons whichever random seed it uses.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The explanation for each high-risk patient prediction rests on recognised clinical risk factors and not on artefacts such as the recording site or record format.",
+          "text": "For every patient that the hospital's risk model scores, neither the recording site nor the record format is among the five inputs that change the prediction most.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The content moderation system provides interpretable explanations for individual moderation decisions without requiring access to model internals",
+          "text": "In at least 90% of cases where one word is deleted from a flagged post, the word weights shown to moderators predict the moderation model's new score to within 5 points out of 100.",
           "domain": "general",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "Customers receive the main reasons for an individual automated claim decision, drawn from a local explanation of that decision and checked by a reviewer for plausibility.",
+          "text": "Every letter about an automated insurance claim decision states the three details of that claim that counted most towards the outcome.",
           "domain": "finance",
           "assuranceGoal": "transparency"
         }
@@ -639,7 +634,7 @@
     {
       "slug": "partial-dependence-plots",
       "name": "Partial Dependence Plots",
-      "description": "Partial Dependence Plots show how changing one or two features affects a model's predictions on average. The technique works by varying the selected feature(s) across their full range whilst keeping all other features fixed at their original values, then averaging the predictions. This creates a clear visualisation of whether increasing or decreasing a feature tends to increase or decrease predictions, and reveals patterns like linear trends, plateaus, or threshold effects that help explain model behaviour.",
+      "description": "Partial Dependence Plots show how changing one or two features (inputs) affects a model's predictions on average. The method needs only a trained model that can be queried and a dataset. It sets the chosen feature, or pair of features, to one value for every row, keeps all other features at their original values, averages the model's predictions, and repeats this for a series of values. Plotting the averages shows whether predictions tend to rise or fall with the feature, level off, or change sharply at a certain value. The curve covers only the values chosen, and software may leave out the extremes (for a feature with many distinct values, scikit-learn by default plots only the range between its lowest and highest 5 per cent, though it still averages over every row), so the range has to be widened before making a claim about extreme values.",
       "assurance_goals": [
         "Explainability"
       ],
@@ -649,7 +644,6 @@
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/attribution-methods/perturbation-based",
         "assurance-goal-category/explainability/explains/data-patterns",
-        "assurance-goal-category/explainability/explains/feature-importance",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/explainability/property/fidelity",
         "assurance-goal-category/explainability/visualization-methods/feature-relationships",
@@ -664,15 +658,15 @@
       ],
       "example_use_cases": [
         {
-          "description": "Analysing how house prices change with property size in a real estate prediction model, revealing whether the relationship is linear or if there are diminishing returns for very large properties.",
+          "description": "A property valuation team reviews a house-price model before release. It plots the average predicted price across the full range of floor areas to see whether predictions rise steadily and level off for very large homes, as its valuers expect. Because floor area and number of rooms rise together, the ends of the curve partly reflect unrealistic homes, so the team also checks prediction errors on real sales of very large homes before deciding whether to use the model for them.",
           "goal": "Explainability"
         },
         {
-          "description": "Examining how customer age affects predicted loan default probability in a credit scoring model, showing whether risk increases steadily with age or has specific age ranges with higher risk.",
+          "description": "A lender's model validation team plots the average predicted default probability against applicant age to see whether predicted risk changes steadily or jumps at certain ages, and decides whether the model's use of age needs further review before approval. It also draws a separate curve for each of a sample of applicants, because opposite effects in different groups can cancel out in the average.",
           "goal": "Explainability"
         },
         {
-          "description": "Visualising how temperature affects crop yield predictions in agricultural models, identifying optimal temperature ranges and potential threshold effects.",
+          "description": "An agronomy team reviewing a crop-yield model plots its average predicted yield against growing-season temperature to see where predictions peak and where they fall sharply. It compares that range with what its agronomists know about the crop to decide whether the model is credible enough to support planning advice. The curve shows how the model behaves, so the team does not read it as the best temperature for the crop.",
           "goal": "Explainability"
         }
       ],
@@ -687,7 +681,10 @@
           "description": "Limited to one or two features at a time, because higher-dimensional plots cannot be read. Effects that depend on three or more features together cannot be shown."
         },
         {
-          "description": "The basic method needs a pass over the whole dataset for every grid value, so cost grows with dataset size, the number of grid points and the time the model takes to predict."
+          "description": "The basic method needs a pass over the whole dataset for every value plotted, so cost grows with dataset size, the number of values and the time the model takes to predict."
+        },
+        {
+          "description": "The curve shows how the model's predictions respond to a feature, not how the real outcome would respond. A model that has learned a misleading pattern can give an equally convincing curve. A plot alone therefore cannot support a claim that changing the feature would change the outcome, or that the model is right."
         }
       ],
       "resources": [
@@ -766,26 +763,27 @@
       "acronym": "PDP",
       "related_techniques": [
         "individual-conditional-expectation-plots",
-        "permutation-importance"
+        "permutation-importance",
+        "ridge-regression-surrogates"
       ],
       "sample_claims": [
         {
-          "text": "The readmission model's average predicted risk rises with the number of prior admissions and does not fall at any point, as clinical guidance would expect.",
+          "text": "Setting every patient's prior admissions to three instead of none, with all else unchanged, raises the readmission model's average predicted risk by at least 5 percentage points.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The credit model's average predicted default probability falls as income rises, with no unexplained reversal at any income level.",
+          "text": "At every level of existing debt up to £50,000, the credit model's average predicted chance of default is lower at an income of £60,000 than at £20,000.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The crop-yield model's average predicted yield peaks within the agronomically plausible temperature range and declines on either side.",
+          "text": "The crop-yield model's average predicted wheat yield is highest at a mean growing-season temperature between 14 and 20 degrees Celsius.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The driving model's average predicted safe speed falls as visibility worsens across the full range of visibility values seen in testing.",
+          "text": "On motorways, the driving model's average predicted safe speed falls with every 10-metre loss of visibility between 100 metres and 20 metres.",
           "domain": "autonomous systems",
           "assuranceGoal": "explainability"
         }
@@ -804,7 +802,6 @@
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/attribution-methods/perturbation-based",
         "assurance-goal-category/explainability/explains/feature-importance",
-        "assurance-goal-category/explainability/property/sparsity",
         "data-requirements/no-special-requirements",
         "data-type/image",
         "evidence-type/quantitative-metric",
@@ -822,16 +819,16 @@
         },
         {
           "goal": "Explainability",
-          "description": "Evaluating whether a facial recognition system relies on specific facial features by masking eyes, nose, mouth, or other regions to identify which areas cause the biggest drop in recognition accuracy."
+          "description": "Evaluating whether a facial recognition system relies on specific facial features by masking eyes, nose, mouth, or other regions across a large set of test images to identify which areas cause the biggest drop in recognition accuracy."
         },
         {
           "goal": "Explainability",
-          "description": "Analysing agricultural crop disease classification models to verify that predictions focus on visible disease symptoms (discolouration, lesions, wilting) rather than background elements like soil or irrigation equipment, so that a model relying on the background is caught before use on farms with different surroundings."
+          "description": "Checking, on a varied sample of field photographs, whether an agricultural crop disease classifier's confidence falls most when visible disease symptoms (discolouration, lesions, wilting) are hidden or when background elements like soil or irrigation equipment are hidden, so that a model leaning heavily on the background is caught before use on farms with different surroundings."
         }
       ],
       "limitations": [
         {
-          "description": "Computationally expensive as it requires running inference multiple times for each region tested, scaling poorly with input size."
+          "description": "The model is run once for every patch position, so explaining one image can take hundreds of runs or more. Larger inputs and smaller steps between positions (the stride) both raise the number of runs, and trying several patch sizes multiplies it. This can rule out fine-grained maps for slow models or large sets of images."
         },
         {
           "description": "The choice of patch size, shape and stride changes the map. A patch that is too small may miss features that are informative only together, and one that is too large covers several relevant regions at once and blurs the result."
@@ -841,6 +838,9 @@
         },
         {
           "description": "The occluding patch is itself an unnatural input. A change in the output may reflect the model reacting to the grey or black patch and not to the missing content, and the map can change with the fill value chosen."
+        },
+        {
+          "description": "Each map explains one prediction on one input. It does not show how the model behaves on other inputs, so a few maps cannot support a claim about the model as a whole. Such a claim needs maps for many inputs that represent the intended use, which adds to the computing cost and to the work of reviewing them."
         }
       ],
       "resources": [
@@ -947,25 +947,27 @@
       ],
       "complexity_rating": 2,
       "computational_cost_rating": 4,
-      "related_techniques": [],
+      "related_techniques": [
+        "explanation-max-sensitivity"
+      ],
       "sample_claims": [
         {
-          "text": "The diagnostic system's classifications remain stable when non-pathological image regions are masked or removed",
+          "text": "In at least 98% of images, the diagnostic system's classification stays the same whichever patch of healthy tissue, up to a tenth of the image's width, is hidden.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "On the images examined, the crop disease classifier's confidence falls when leaf lesions are masked and changes little when soil or background is masked.",
+          "text": "In at least 90% of photographs of diseased leaves, hiding the lesions lowers the crop disease classifier's confidence at least five times as much as hiding the same area of soil or background.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The traffic-sign classifier's confidence in the correct class falls sharply only when the sign face is covered, not when the surrounding scenery is covered.",
+          "text": "The traffic-sign classifier's confidence in any speed limit stays below 50% when the digits on a speed-limit sign are hidden.",
           "domain": "autonomous systems",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The image classifier's prediction does not depend on watermarks, borders or other artefacts, because masking them leaves the output unchanged on the test images.",
+          "text": "With the rest of the picture hidden, a watermark, border or printed caption raises the image classifier's confidence in any class by no more than 2 percentage points over a blank image.",
           "domain": "general",
           "assuranceGoal": "explainability"
         }
@@ -974,7 +976,7 @@
     {
       "slug": "contrastive-explanation-method",
       "name": "Contrastive Explanation Method",
-      "description": "The Contrastive Explanation Method (CEM) explains one prediction of a classifier, such as a neural network, by describing what is present and what is absent in the input. A pertinent positive is the smallest set of features already present that is enough for the model to give the same prediction. A pertinent negative is the smallest set of features not currently present that would change the prediction to a different class if they were added. CEM finds both by solving an optimisation problem that searches for the smallest change to the input, and it can use an autoencoder (a model trained to reconstruct realistic inputs) to keep the changed inputs realistic. An explanation reads like 'this digit is a 3 because these strokes are present and because a short bar at the top is absent', since adding that bar would make it a 5.",
+      "description": "The Contrastive Explanation Method (CEM) explains one prediction of a classifier, such as a neural network, by describing what is present and what is absent in the input. A pertinent positive is the smallest set of features already present that is enough for the model to give the same prediction. A pertinent negative is the smallest set of features not currently present that would change the prediction to a different class if they were added. CEM finds each by solving its own optimisation problem, one searching for the smallest part of the input that keeps the prediction and the other for the smallest addition that changes it, and it can use an autoencoder (a model trained to reconstruct realistic inputs) to keep the results realistic. An explanation reads like 'this digit is a 3 because these strokes are present and because a short bar at the top is absent', since adding that bar would make it a 5.",
       "assurance_goals": [
         "Explainability",
         "Transparency"
@@ -985,7 +987,6 @@
         "applicable-models/paradigm/supervised",
         "applicable-models/requirements/differentiable",
         "applicable-models/requirements/gradient-access",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/attribution-methods/perturbation-based",
         "assurance-goal-category/explainability/explains/decision-boundaries",
@@ -997,13 +998,15 @@
         "assurance-goal-category/transparency",
         "assurance-goal-category/transparency/notice-and-recourse",
         "data-requirements/no-special-requirements",
-        "data-type/any",
         "evidence-type/structured-output",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/local",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/domain-expertise",
+        "data-type/image",
+        "data-type/tabular"
       ],
       "example_use_cases": [
         {
@@ -1021,7 +1024,7 @@
       ],
       "limitations": [
         {
-          "description": "Each explanation needs its own optimisation run for a single instance, so explaining many decisions is slow. Models whose gradients cannot be accessed need numerical gradient estimates, which slows it further."
+          "description": "Each explanation needs separate optimisation runs for that one instance, one for the pertinent positive and one for the pertinent negative, so explaining many decisions is slow. Models whose gradients cannot be accessed need numerical gradient estimates, which slows it further."
         },
         {
           "description": "Several settings shape the result, including how strongly the search favours small changes, how confident the model must be in the new class, and whether an autoencoder is used. Different settings can give different pertinent positives and negatives for the same instance, so they need checking with someone who knows the domain."
@@ -1030,7 +1033,7 @@
           "description": "Changed inputs can be unrealistic. Without an autoencoder trained on good-quality data, a pertinent negative may describe an input that could never occur, so the explanation says little about real cases. Where data is scarce or poor, a good autoencoder may not be possible."
         },
         {
-          "description": "Absence has to be defined by the user. CEM adds or removes features relative to a value that stands for no signal, such as a blank pixel, and a poor choice gives meaningless pertinent negatives. This is natural for images and binary indicators, and needs domain judgement for continuous or categorical tabular data."
+          "description": "Absence has to be defined by the user. CEM adds or removes features relative to a value that stands for no signal, such as a blank pixel, and a poor choice gives meaningless pertinent negatives. This is natural for images and yes/no indicators and needs domain judgement for continuous data. Features with several categories, such as occupation, fit poorly: the documentation of the Alibi software says its version is most suitable for images and tabular data without categorical features."
         },
         {
           "description": "A pertinent negative is the smallest change the model responds to, not advice a person can act on. It may involve a feature that cannot be changed, such as age, and nothing in the method checks that the change is feasible. It is most useful when the two classes are close; if they are very different, there can be too many pertinent negatives to read."
@@ -1056,7 +1059,6 @@
           "title": "AI Explainability 360 (Trusted-AI/AIX360)",
           "url": "https://github.com/Trusted-AI/AIX360",
           "source_type": "software_package",
-          "publication_date": "2026-10-06T08:52:44Z",
           "citationKey": "AIExplainability3602026",
           "abstract": "Interpretability and explainability of data and machine learning models"
         },
@@ -1105,32 +1107,32 @@
       "acronym": "CEM",
       "related_techniques": [
         "diverse-counterfactual-explanations",
-        "local-interpretable-model-agnostic-explanations",
-        "gnnexplainer"
+        "gnnexplainer",
+        "local-interpretable-model-agnostic-explanations"
       ],
       "sample_claims": [
         {
-          "text": "For the invoices the risk model rates high, compliance reviewers judge that the pertinent positives are sufficient grounds for the rating and the pertinent negatives are events that would lower it.",
+          "text": "For at least 95% of the invoices that the risk model rates as high risk, every detail in the smallest set that is enough for the rating is a warning sign in the fraud policy.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "For each flagged patient record, the pertinent positives and negatives match the findings clinicians use to tell the model's diagnosis from the nearest alternative.",
+          "text": "For at least 95% of patients, the smallest set of added findings that would switch the diagnostic model to another diagnosis contains only findings that the clinical guideline lists in favour of that diagnosis.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "On the instances tested, keeping only the pertinent positive leaves the model's prediction unchanged, and adding the pertinent negative changes it to a different class.",
+          "text": "For at least 95% of handwritten digits, the smallest part that is enough for the form reader to give its answer is also enough for a person to read the same digit.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Each applicant declined for credit is told which absent factors, if present, would have changed the model's decision, and a reviewer has confirmed that each is something the applicant could change.",
+          "text": "Where a decline notice from the lender gives missing items as the reason, adding exactly those items to the application leads the credit model to approve it.",
           "domain": "finance",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "Caseworkers can tell an applicant which missing information, if provided, would change the eligibility model's outcome for that application.",
+          "text": "The facts that the eligibility service shows as the reason for a refusal still lead its model to refuse when every other fact is set to the most common value among eligible claimants.",
           "domain": "public sector",
           "assuranceGoal": "transparency"
         }
@@ -1139,7 +1141,7 @@
     {
       "slug": "permutation-tests",
       "name": "Permutation Tests",
-      "description": "A permutation test asks how likely an observed result would be if there were no real relationship in the data. The tester shuffles the data many times in a way that breaks the relationship under test, recalculates the metric each time, and takes the p-value as the share of shuffled results at least as extreme as the real one. Shuffling the outcome labels and retraining tests whether a classifier's accuracy beats chance, and shuffling group membership tests whether a gap between groups in the rate of decisions, such as approvals, is larger than chance would produce. A restricted variant, Ojala and Garriga's second test, shuffles each feature's values separately within each class, which keeps every feature's own spread but breaks the relationships between features, so a classifier that makes significantly fewer errors on the real data than on the shuffled copies is using those relationships. The test needs no assumption about the shape of the data's distribution, but a small p-value does not show that an effect is large, important or causal.",
+      "description": "A permutation test asks how likely an observed result would be if there were no relationship in the data. The tester repeatedly shuffles the data so as to break the relationship under test, recalculates the metric each time, and takes the p-value as the share of all results, counting the real one, that are at least as extreme as the real one. Shuffling the outcome labels and retraining tests whether a classifier's accuracy beats chance, and shuffling group membership tests whether a gap between groups in decision rates, such as approvals, exceeds chance. Swapping two models' right-or-wrong marks case by case tests whether their accuracy gap could be chance. Trying every combination of swaps gives McNemar's exact test, which needs only how many cases each model alone got right. Ojala and Garriga's second test shuffles each feature's values separately within each class and retrains. This keeps each feature's spread but breaks relationships between features, so a classifier with significantly fewer errors on the real data than on the copies uses some of them. The test needs no assumption about the shape of the data's distribution, but a small p-value does not show that an effect is large, important or causal.",
       "assurance_goals": [
         "Explainability",
         "Fairness",
@@ -1151,7 +1153,6 @@
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/attribution-methods/perturbation-based",
         "assurance-goal-category/explainability/explains/data-patterns",
-        "assurance-goal-category/explainability/property/consistency",
         "assurance-goal-category/explainability/property/fidelity",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/bias-measurement",
@@ -1182,7 +1183,7 @@
         },
         {
           "goal": "Explainability",
-          "description": "A cardiology team using a gradient-boosted model to flag high blood pressure expects height and weight to matter together, not only alone. It shuffles each feature within each outcome class 1,000 times and tests at the 5% level whether the model errs less on the real data, to decide if a simpler model treating features separately would do. A non-significant result means either the features are unrelated within classes or the model ignores the relationship."
+          "description": "A cardiology team flags high blood pressure with a gradient-boosted model using only height and weight, and expects the two to matter together. It shuffles each feature within each outcome class 1,000 times, retraining each time, and tests at the 5% level whether the model errs less on the real data. If it does not, and there were enough patients to detect an effect, the features may be unrelated within classes or the model may ignore the relationship, so a simpler model could do as well."
         }
       ],
       "limitations": [
@@ -1190,16 +1191,16 @@
           "description": "Each permutation needs the metric recalculated, and a model may need retraining every time, so thousands of permutations of a large model can be expensive. Stricter thresholds need more permutations, because the smallest possible p-value is 1 divided by the number of permutations plus one, and repeated runs can disagree near the threshold."
         },
         {
-          "description": "Assumes exchangeability of observations under the null hypothesis, which may be violated in time series or hierarchical data structures, where simple shuffling gives p-values that are too small or too large."
+          "description": "The test assumes that, if there were no real effect, every shuffled order would be as likely as the real one (statisticians call this exchangeability). That can fail when records are linked, such as repeated readings from one patient, pupils in the same school or values over time. Simple shuffling then gives p-values that are too small or large. The shuffling must respect the links, for example by shuffling only within each group, or by moving whole groups if values never vary within them."
         },
         {
-          "description": "A significant result shows that the data are unlikely under the stated null, such as 'features and labels are independent'. It does not show that the effect is large, important or causal, and shuffling cannot rule out a confounder or an artefact of how the data were collected."
+          "description": "A significant result shows that the data would be unusual if there were no relationship, such as none between features and labels. It does not show that the effect is large, important or causal, and shuffling cannot rule out a confounder or an artefact of how the data were collected. A non-significant result does not show that there is no effect: with few records the test often misses real ones, so it cannot support a claim that a gap between groups is absent."
         },
         {
           "description": "Testing many features or groups at once produces some false positives by chance, so the p-values need correcting, for example with a false discovery rate procedure. Without that, a feature-by-feature test over many features will flag some that are only noise."
         },
         {
-          "description": "What is shuffled defines the question answered. Shuffling labels tests whether features and labels are related at all, while shuffling features within classes tests whether a classifier uses dependencies between features. The wrong scheme answers a different question from the one the assurance claim needs."
+          "description": "What is shuffled defines the question answered. Shuffling labels tests whether features and labels are related at all, while shuffling features within classes tests whether a classifier uses dependencies between features. The wrong scheme answers a different question from the one the assurance claim needs. Swapping two trained models' marks compares those two models only. It does not show that one way of training is better, since another training run could give a different result."
         }
       ],
       "resources": [
@@ -1213,7 +1214,6 @@
           "title": "scipy/scipy: SciPy library main repository",
           "url": "https://github.com/scipy/scipy",
           "source_type": "software_package",
-          "publication_date": "2026-10-09T01:20:17Z",
           "citationKey": "ScipyScipySciPy2026",
           "abstract": "SciPy library main repository"
         },
@@ -1240,6 +1240,16 @@
           "abstract": "We explore the framework of permutation-based p-values for assessing the behavior of the classification error. In this paper we study two simple permutation tests. The first test estimates the null distribution by permuting the labels in the data; this has been used extensively in classification problems in computational biology. The second test produces permutations of the features within classes, inspired by restricted randomization techniques traditionally used in statistics. We study the properties of these tests and present an extensive empirical evaluation on real and synthetic data. Our analysis shows that studying the classification error via permutation tests is effective; in particular, the restricted permutation test clearly reveals whether the classifier exploits the interdependency between the features in the data."
         },
         {
+          "title": "Approximate Statistical Tests for Comparing Supervised Classification Learning Algorithms",
+          "url": "https://doi.org/10.1162/089976698300017197",
+          "source_type": "technical_paper",
+          "authors": [
+            "Thomas G. Dietterich"
+          ],
+          "publication_date": "1998-10-01",
+          "citationKey": "dietterichApproximateStatisticalTests1998"
+        },
+        {
           "title": "Test with permutations the significance of a classification score - scikit-learn",
           "url": "https://scikit-learn.org/stable/auto_examples/model_selection/plot_permutation_tests_for_classification.html",
           "source_type": "tutorial",
@@ -1263,27 +1273,26 @@
       "computational_cost_rating": 4,
       "related_techniques": [
         "permutation-importance",
-        "shapley-additive-explanations",
         "bootstrap-confidence-intervals-for-evaluation-metrics"
       ],
       "sample_claims": [
         {
-          "text": "The classifier's accuracy on the patient cohort exceeds what label-shuffled copies of the same data produce, at the 1% significance level",
+          "text": "Among patients of the same age band and sex, the heart-disease classifier gives those who have the disease a higher average risk score than those who do not.",
           "domain": "healthcare",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "The new case-prioritisation model's accuracy advantage over the current model is larger than random swapping of their predictions produces, at the 5% significance level",
+          "text": "The new case-prioritisation model puts more cases in the right priority band than the current model does.",
           "domain": "public sector",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "The gap in approval rates between the two applicant groups is larger than random reassignment of group membership produces, at the 5% significance level, and is reported as a disparity to investigate, not as evidence of discrimination",
+          "text": "Given the same applications, the retrained lending model has a smaller gap in approval rates between women and men than the model it replaced.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "On the validation dataset, the blood-pressure model's accuracy depends on the relationship between height and weight, not only on each taken alone, at the 5% significance level",
+          "text": "At least 3 percentage points of the high-blood-pressure classifier's accuracy come from how a patient's measurements combine, not from each measurement taken separately.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         }
@@ -1292,7 +1301,7 @@
     {
       "slug": "gnnexplainer",
       "name": "GNNExplainer",
-      "description": "GNNExplainer explains one prediction of a graph neural network, a model that passes information along the edges of a graph such as a molecule, a payment network or a mesh of weather grid points, by finding a small subgraph and a small set of input features that most support that prediction. Explanation methods for flat inputs, such as SHAP and LIME, give each input feature its own score and have no built-in notion of a connection between two nodes; this method scores the connections themselves, restricted to the part of the graph the model actually reads for the prediction (its computation graph, the neighbourhood within as many hops as the model has message-passing layers). It learns a mask with a value between 0 and 1 for each edge of that computation graph and for each node-feature dimension by gradient descent: the masked graph is fed to the model, and the masks are adjusted to keep the predicted label as likely as possible while penalties keep the total mask small and push values towards 0 or 1. Edges and features whose mask values fall below a threshold are then dropped, leaving a compact subgraph and feature subset that can be drawn over the input graph; the same procedure explains node labels, predicted links and whole-graph labels, and the original paper also aligns the explanations of many nodes of one class into a summary pattern. It needs gradient access to the model, and each explanation is a separate optimisation.",
+      "description": "GNNExplainer explains one prediction of a graph neural network, a model that works on items (nodes) joined by connections (edges), such as the atoms of a molecule, accounts in a payment network or linked weather stations. It looks for a small subgraph and a small set of input features that together are enough to keep that prediction; unlike SHAP or LIME, which score input features, it also scores the connections. It searches only the part of the graph the model reads for the prediction, its computation graph: the nodes within as many steps as the model has message-passing layers, which each pass information one step along the edges. It learns a mask, a value between 0 and 1 for each edge and each node feature, by gradient descent (repeated small adjustments that need access to the model's gradients), keeping the prediction likely when the masked graph is fed to the model while penalties keep the values small and push them towards 0 or 1. Edges and features below a threshold are dropped, leaving a subgraph and feature list that can be drawn over the input; the same procedure serves predictions about nodes, links and whole graphs.",
       "assurance_goals": [
         "Explainability"
       ],
@@ -1328,7 +1337,7 @@
           "goal": "Explainability"
         },
         {
-          "description": "A weather service's model evaluation team runs the regression mode of the PyTorch Geometric implementation on a small set of high-impact forecasts from a graph-based forecasting model, such as the predicted rainfall total at one location. Forecasters check whether the connections and input variables selected, for example humidity upwind, are physically plausible, and the team deletes the selected connections to confirm the forecast changes, before such forecasts feed a warning service.",
+          "description": "A weather service's evaluation team runs the PyTorch Geometric implementation in regression mode on high-impact rainfall forecasts from a graph neural network that links weather stations through two message-passing layers. Forecasters check whether the connections and inputs selected, for example humidity upwind, are physically plausible. The team measures how far the forecast moves when only those connections are kept, and when they are deleted, before forecasts feed a warning service.",
           "goal": "Explainability"
         }
       ],
@@ -1343,7 +1352,7 @@
           "description": "The size of the explanation is set by the user, not found. The original experiments fixed it at the known size of the planted pattern on synthetic graphs and at 10 edges and 5 features on real ones, and the PyTorch Geometric implementation advises tuning the size penalty to the graph's average degree. A compact explanation can therefore leave out structure the model uses."
         },
         {
-          "description": "Most evidence that it finds the right structure comes from synthetic graphs with planted patterns, and a trained model need not use the planted edges, so agreement with them can mislead. A 2023 benchmark found graph explainers, this one included, less faithful when linked nodes tend to differ and when the deciding structure is large. Check fidelity on your own model, for example by deleting the explanation and measuring the change."
+          "description": "Most evidence that it finds the right structure comes from synthetic graphs with planted patterns, which a trained model need not use, so agreement with them can mislead. A 2023 benchmark found graph explainers, this one included, less faithful when linked nodes tend to differ and when the deciding structure is large. The masks are fitted to keep the prediction, so first check the explanation alone reproduces it. Deletion is a different test: in a 2024 benchmark, predictions often survived it."
         },
         {
           "description": "It assumes the computation graph is small. The computation graph grows with every message-passing layer, so in a mesh-based forecasting model that passes messages many times along long-range edges (GraphCast uses 16 such layers) it probably spans most of the mesh: the mask then covers most edges and compactness comes from the size penalty, not the model. This has not been tested. PyTorch Geometric applies the mask inside its own message-passing layers, so the model must use them or be adapted."
@@ -1406,22 +1415,22 @@
       ],
       "sample_claims": [
         {
-          "text": "For at least 90% of the validation molecules the toxicity model flags as mutagenic, the explanation subgraph contains a recognised structural alert, and deleting the explanation subgraph removes the flag for at least 80% of them.",
+          "text": "For at least 90% of the molecules it flags as mutagenic, the three bonds that most support the toxicity model's flag all lie within a known warning structure on the project's list.",
           "assuranceGoal": "explainability",
           "domain": "healthcare"
         },
         {
-          "text": "Across 300 sampled money-mule flags, branch and account-opening channel are never among the three node features with the highest mask values in the explanation.",
+          "text": "For at least 95% of the accounts it flags, the five account details that most support the money-mule model's flag include neither the branch nor the opening channel.",
           "assuranceGoal": "explainability",
           "domain": "finance"
         },
         {
-          "text": "For each of the 20 high-impact rainfall forecasts reviewed, forecasters judged the selected connections and input variables physically plausible, and removing the selected connections changed the forecast total by more than the agreed tolerance.",
+          "text": "In at least 80% of heavy-rain forecasts, at least six of the ten station links that most support the rainfall model's forecast come from stations upwind of the forecast location.",
           "assuranceGoal": "explainability",
           "domain": "environmental"
         },
         {
-          "text": "Repeating each reviewed explanation from five random starting masks gives ten highest-weighted edge sets whose pairwise Jaccard index is at least 0.8.",
+          "text": "For at least 90% of the graph model's predictions, the explanation shown keeps at least eight of its ten connections when it is generated again from a different random start.",
           "assuranceGoal": "explainability",
           "domain": "general"
         }
@@ -1430,7 +1439,7 @@
     {
       "slug": "timeshap",
       "name": "TimeSHAP",
-      "description": "TimeSHAP explains one prediction of a model that reads a sequence of events, such as a recurrent neural network that scores a bank transaction using the account's history, by giving each past event, each input feature and selected event-feature cells a Shapley value: a share of the score, taken from cooperative game theory, such that all the shares add up to the difference between the model's score and its score with every event and feature removed. It adapts KernelSHAP, the sampling estimator in SHAP, which explains a single input vector and so, applied to the latest event of a recurrent model, gives earlier events no credit; TimeSHAP instead switches off whole rows or columns of the event-by-feature input matrix, replacing them with a background value (the training-data average in the original paper), queries the model on many such perturbed sequences, and fits a weighted linear model whose coefficients are the attributions. Because the number of event combinations doubles with every event, a pruning step first walks back from the most recent event and merges all older events into a single player once their combined attribution falls below a chosen tolerance, and cell-level values are computed only where the most important events and features intersect, with the other cells grouped. The model is treated as a black box that takes a batch of sequences and returns one score per sequence, and the output is event, feature and cell attributions for each explained sequence, plus plots that aggregate them across many sequences into a global view.",
+      "description": "TimeSHAP explains one prediction of a model that reads a sequence of events and returns one score, such as a recurrent neural network (one that carries memory from event to event) scoring a bank transaction from the account's history. It gives attributions, shares of the score calculated as Shapley values from cooperative game theory, for events, input features and event-feature cells; within each of these levels, the shares add up to the difference between the model's score and its score with everything removed. It adapts KernelSHAP, which explains a single input and so, applied to the latest event, gives earlier events no credit: TimeSHAP replaces whole events or features with a background value (the training-data average in the original paper), queries the model on many such sequences, and fits a weighted linear model whose coefficients are the attributions. Because event combinations double with every event, optional pruning merges all events before a cut-off once their combined attribution falls below a chosen tolerance, and only cells where the most important events and features meet are valued singly, the rest being grouped. The output is attributions for each sequence, plus plots that aggregate them across many.",
       "assurance_goals": [
         "Explainability"
       ],
@@ -1474,7 +1483,7 @@
           "description": "Every attribution is measured against the background chosen to stand for a removed event or feature, the training-data average in the original paper. A sequence containing averaged events may be unlike anything the model has seen, and another background gives other attributions; the original authors note that a feature scoring zero for every sequence may reflect the background rather than the model. Report the background with the results."
         },
         {
-          "description": "Exact values need every combination of events, which doubles with each event. On the original fraud data (median sequence about 138 events), exact values were possible for only 10% of sequences with 32,000 sampled combinations, and repeated runs disagreed (relative standard deviation 1.71 without pruning, 0.98 at the chosen tolerance). With tens of thousands of model calls per explanation, explaining every scored event in real time is impractical; the alerts people review are the usual scope."
+          "description": "Exact values need every combination of events, which doubles with each event. On the original fraud data (median about 138 events), 32,000 sampled combinations gave exact values for 10% of unpruned sequences. Over ten runs the relative standard deviation (spread divided by mean) was 1.71 without pruning and 0.98 at the chosen tolerance, about as large as the values. One explanation can take tens of thousands of model calls, so it suits alerts under review, not every event scored in real time."
         },
         {
           "description": "Pruning trades detail on older events for speed and stability. All events before the cut-off share one attribution. The cut-off test compares the older block's net, signed attribution with a user-set tolerance, so by construction an early event that pushed the score up can pass unseen if others pushed it down; the original paper does not measure how often this happens. Results change with the tolerance, so fix it in advance and report it."
@@ -1498,7 +1507,6 @@
           "title": "TimeSHAP (feedzai/timeshap)",
           "url": "https://github.com/feedzai/timeshap",
           "source_type": "software_package",
-          "publication_date": "2026-09-30T19:07:11Z",
           "citationKey": "TimeSHAPFeedzaiTimeshap2026",
           "abstract": "TimeSHAP explains Recurrent Neural Network predictions."
         },
@@ -1797,27 +1805,26 @@
       "computational_cost_rating": 4,
       "related_techniques": [
         "shapley-additive-explanations",
-        "gnnexplainer",
-        "local-interpretable-model-agnostic-explanations"
+        "gnnexplainer"
       ],
       "sample_claims": [
         {
-          "text": "On a sample of 1,000 alerts from the account-takeover model, the five features with the largest mean absolute TimeSHAP attribution are all on the fraud team's list of recognised account-takeover indicators.",
+          "text": "Averaged over the payments it flags, the five inputs that raise the account-takeover model's score most are all on the fraud team's list of takeover signs.",
           "assuranceGoal": "explainability",
           "domain": "finance"
         },
         {
-          "text": "Clinicians reviewing the event- and feature-level attributions for 200 test-set patients judged the leading drivers of the escalation model clinically plausible in at least 90% of cases, and each implausible case was traced to a documented data or model issue.",
+          "text": "In at least 90% of the patients it escalates, the single reading that raises the escalation model's score most is outside the hospital's reference range.",
           "assuranceGoal": "explainability",
           "domain": "healthcare"
         },
         {
-          "text": "For 95% of the fog warnings explained in validation, observations more than 12 hours before the forecast time carry less than 10% of the summed absolute event attribution.",
+          "text": "For at least 95% of its warnings, none of the five observations that move the fog model's score most is more than 12 hours old.",
           "assuranceGoal": "explainability",
           "domain": "aviation"
         },
         {
-          "text": "With the background and pruning tolerance fixed in the validation plan, ten repeated TimeSHAP runs on the validation sample give event attributions whose relative standard deviation is below 0.5.",
+          "text": "For at least 95% of its alerts, the sequence model's explanation names the same event as the main reason when it is generated again from a different random start.",
           "assuranceGoal": "explainability",
           "domain": "general"
         }

@@ -2,7 +2,7 @@
   "tag": {
     "name": "assurance-goal-category/privacy",
     "slug": "assurance-goal-category-privacy",
-    "count": 15,
+    "count": 16,
     "category": "assurance-goal-category"
   },
   "techniques": [
@@ -19,25 +19,24 @@
         "applicable-models/paradigm/generative",
         "applicable-models/paradigm/unsupervised",
         "data-requirements/access-to-training-data",
-        "applicable-models/requirements/gradient-access",
         "assurance-goal-category/privacy",
         "assurance-goal-category/privacy/exposure-reduction",
         "assurance-goal-category/privacy/exposure-reduction/data-minimisation",
         "data-type/tabular",
         "evidence-type/synthetic-data",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/statistics",
-        "expertise-needed/privacy-engineering",
         "technique-type/algorithmic",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/data-extraction-or-procurement",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/preprocessing-and-feature-engineering"
+        "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/privacy-engineering"
       ],
       "example_use_cases": [
         {
           "goal": "Privacy",
-          "description": "Generating synthetic patient records from hospital databases using CTGAN to enable multi-institution collaborative research on treatment outcomes without sharing identifiable health data across organisational boundaries."
+          "description": "A hospital wants to join a multi-site study of treatment outcomes but cannot share patient records. It trains CTGAN on its own table and offers partners a synthetic version. Before release, its data protection team tests how closely the synthetic rows match real patients and decides whether the remaining risk is acceptable."
         },
         {
           "goal": "Privacy",
@@ -50,16 +49,16 @@
       ],
       "limitations": [
         {
-          "description": "Training instability inherent to GAN architectures (mode collapse, vanishing gradients) can result in synthetic data that fails to capture the full diversity of the original distribution, particularly for rare categories or tail distributions."
+          "description": "GAN training can be unstable. The generator may settle on a narrow range of outputs (known as mode collapse) and leave out part of the original distribution, particularly rare categories and extreme values. CTGAN includes steps to reduce this, but coverage of rare groups still needs checking before the table is used."
         },
         {
-          "description": "There is no reliable rule for setting CTGAN's hyperparameters, such as epochs, batch size and learning rates, so users must experiment and watch whether the generator and discriminator losses converge. Training time grows with the number of epochs and can be shortened with a GPU."
+          "description": "There is no reliable rule for setting CTGAN's hyperparameters (settings chosen before training), such as the number of epochs (passes over the data), batch size and learning rates, so users must experiment. One sign to watch is the loss, a score that each of the two networks tries to minimise and that can be reported after every epoch. If the losses do not settle, the settings or the data may be unsuitable. Training time grows with the number of epochs and can be shortened with a GPU."
         },
         {
-          "description": "Privacy guarantees are not inherent. Without additional mechanisms such as differential privacy, GAN-generated data may leak information about training records through memorisation or membership inference attacks."
+          "description": "Privacy is not guaranteed. The generator can memorise and reproduce training rows, and an attacker may be able to work out whether a particular person was in the training table (membership inference). CTGAN does not itself limit this. A formal limit needs an added mechanism such as differential privacy, which adds measured random noise so that no single record has much influence on the result."
         },
         {
-          "description": "CTGAN samples each row independently from fully connected networks, so it does not preserve row order, time dependencies or links between tables, and columns with many categories are harder to learn because each value is one-hot encoded."
+          "description": "CTGAN generates each row on its own, so it does not preserve row order, change over time or links between tables. Columns with many categories, such as detailed occupation codes, are harder to learn, because the network has to generate a separate yes/no value for every category (one-hot encoding)."
         },
         {
           "description": "The synthetic table can only reproduce what the training table contains: biases, gaps and thinly covered subgroups carry over or are lost, and models trained on synthetic rows are normally no better than models trained on the real table they imitate. Fidelity has to be tested separately against real data before the table is used."
@@ -85,7 +84,6 @@
           "title": "sdv-dev/CTGAN",
           "url": "https://github.com/sdv-dev/CTGAN",
           "source_type": "software_package",
-          "publication_date": "2026-02-25T08:42:10Z",
           "citationKey": "SdvdevCTGAN2026",
           "abstract": "Conditional GAN for generating synthetic tabular data."
         },
@@ -143,22 +141,21 @@
       "complexity_rating": 4,
       "computational_cost_rating": 4,
       "related_techniques": [
-        "sequential-cart-synthesis",
-        "fairness-gan"
+        "sequential-cart-synthesis"
       ],
       "sample_claims": [
         {
-          "text": "The patient table shared with partner institutions consists only of model-generated rows, so no original patient record leaves the hospital's controlled environment",
+          "text": "No row in the patient table that the hospital shares with partner institutions is an exact copy of a real patient's record.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "The external vendor built and tested its dashboard on a synthetic copy of the transaction table, so no real customer row was disclosed outside the bank",
+          "text": "The bank's synthetic transactions let an attacker identify no more than 2% of the customers whose records trained the generator when the attacker also wrongly picks out 1% of other customers.",
           "domain": "finance",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "Every row in the published survey file was generated by a model trained on the restricted data, not copied from a respondent's record",
+          "text": "Rows in the published synthetic survey share 15 or more of 20 answers with a training respondent no more often than with a respondent from an equally large group held back from training.",
           "domain": "public sector",
           "assuranceGoal": "privacy"
         }
@@ -167,26 +164,25 @@
     {
       "slug": "sequential-cart-synthesis",
       "name": "Sequential CART Synthesis",
-      "description": "Sequential CART synthesis creates an artificial copy of a confidential microdata set (records about individual people or organisations) that can be released in place of the real data, in the form used by the synthpop package for R. Variables are synthesised one at a time in a chosen order: the first is generated by sampling with replacement from its observed values, and for each later variable a classification or regression tree (CART) is fitted on the real data to predict it from the variables earlier in the order. Each synthetic record is passed down that tree using its already-synthesised values, and the new value is copied from a randomly chosen real record in the leaf it reaches, so the joint distribution of the data is rebuilt as a chain of conditional distributions. Disclosure risk is limited by setting a minimum leaf size, smoothing synthesised continuous values and removing synthetic records that reproduce unique real ones, and several synthetic copies can be released so that analysts can allow for the extra uncertainty that synthesis adds.",
+      "description": "Sequential CART synthesis creates an artificial copy of a confidential microdata set (records about individual people or organisations) that can be released in place of the real data, in the form used by the synthpop package for R. Variables are synthesised one at a time in a chosen order: the first is sampled with replacement from its real values, and for each later one a classification or regression tree (CART) is fitted on the real data to predict it from those already done. The tree sorts real records into groups of similar records, called leaves; each synthetic record is passed down the tree and copies its new value from a randomly chosen real record in the leaf it reaches, which keeps many of the relationships between variables. A leaf with very few people could give a real person away, so disclosure risk is limited by setting a minimum leaf size, smoothing continuous values and removing synthetic records that reproduce unique real ones. Several synthetic copies can be released so that analysts can allow for the extra uncertainty that synthesis adds.",
       "assurance_goals": [
         "Privacy"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/privacy",
         "assurance-goal-category/privacy/exposure-reduction",
         "assurance-goal-category/privacy/exposure-reduction/data-minimisation",
         "data-requirements/access-to-training-data",
         "data-type/tabular",
         "evidence-type/synthetic-data",
-        "expertise-needed/statistics",
-        "expertise-needed/privacy-engineering",
-        "expertise-needed/domain-expertise",
         "technique-type/algorithmic",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/data-extraction-or-procurement",
-        "lifecycle-stage/project-design/data-analysis"
+        "lifecycle-stage/project-design/data-analysis",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/statistics",
+        "expertise-needed/privacy-engineering"
       ],
       "example_use_cases": [
         {
@@ -204,7 +200,7 @@
       ],
       "limitations": [
         {
-          "description": "It gives no formal privacy guarantee. No synthetic record is a real person, but trees can reproduce rare combinations and extreme values, and an intruder who knows that a real record holds the largest value of a variable can bound it from the synthetic maximum. Risk must be measured for each release and reduced with larger leaves, smoothing and removal of unique matches, each of which costs analytical value."
+          "description": "It gives no formal privacy guarantee. No synthetic record is a real person, but trees can reproduce rare combinations. Where everyone in a group shares a value, such as a diagnosis, the synthetic data will probably reveal it even if no record matches a real one. Someone who knows a real record holds the largest value of a variable can bound it from the synthetic maximum. Measure matching and inference risks for each release. Larger leaves and smoothing cut risk but can cost analytical value."
         },
         {
           "description": "Relationships the trees miss disappear from the synthetic data. A tree grown from few records may never split on a variable that matters, so the synthetic data show no association where the real data have one; in the method's original evaluation a regression coefficient for sex was attenuated to zero in this way. Small subgroups and weak effects are the most exposed."
@@ -214,6 +210,9 @@
         },
         {
           "description": "Synthetic data cannot reproduce every analysis of the real data. Analyses the synthesiser did not plan for may give different answers, so a release should state which analyses it supports, and users should confirm key findings on the real data, for example through a verification service or secure access."
+        },
+        {
+          "description": "It needs a fairly large dataset. The synthpop guide advises against using it on fewer than about 500 records, because small datasets say too little about how many variables relate to each other, so a small clinical or pilot dataset may not be suitable. For a first attempt the guide suggests only 8 to 12 variables, and simplifying or leaving out any variable with more than about 20 categories, so allow time to build up to a wide table."
         }
       ],
       "resources": [
@@ -284,17 +283,17 @@
       ],
       "sample_claims": [
         {
-          "text": "The research extract released to the project team was generated by sequential CART synthesis with a minimum leaf size of ten and smoothing of continuous variables, and contains no record that reproduces a unique combination in the source data.",
+          "text": "No record in the research extract released to the project team has the same age, sex, district and occupation as a person who is the only one with those values in the source data.",
           "assuranceGoal": "privacy",
           "domain": "public sector"
         },
         {
-          "text": "No confidential microdata left the secure environment during model development: external researchers wrote and tested their code on a synthetic extract, and only the final approved model was run on the real data.",
+          "text": "The file on which external researchers write and test their analysis code contains only synthetic records.",
           "assuranceGoal": "privacy",
           "domain": "government"
         },
         {
-          "text": "A disclosure-risk assessment of the synthetic admissions table found no synthetic record matching a unique real patient on the agreed identifying variables.",
+          "text": "The synthetic admissions table lets someone who knows a patient's age, sex and postcode district guess the diagnosis correctly no more often for patients whose records built it than for similar patients left out.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         }
@@ -320,26 +319,25 @@
         "data-type/any",
         "evidence-type/quantitative-metric",
         "evidence-type/model-artefact",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/software-engineering",
-        "expertise-needed/privacy-engineering",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
-        "data-requirements/no-special-requirements"
+        "data-requirements/no-special-requirements",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/software-engineering"
       ],
       "example_use_cases": [
         {
           "goal": "Privacy",
-          "description": "A mobile keyboard team trains a next-word prediction model on users' phones and receives only model updates, so typed text never reaches its servers. The team uses this to decide whether personalised suggestions can ship without collecting message content centrally."
+          "description": "A mobile keyboard team trains a next-word prediction model on users' phones and receives only model updates, so raw typed text stays on the phone. The team combines this with an assessment of what the updates could reveal about the words typed, and uses both to decide whether personalised suggestions can ship without collecting message content centrally."
         },
         {
           "goal": "Privacy",
-          "description": "Hospitals in several countries train a model that predicts COVID-19 outcomes on their own patient records and share only model updates with a coordinating centre, so no patient record leaves a hospital. Each hospital's data governance board uses this to decide whether it can join the collaboration."
+          "description": "Hospitals in several countries train a model that predicts COVID-19 outcomes on their own patient records and share only model updates with a coordinating centre, so no patient record leaves a hospital. Each hospital's data governance board uses this, with an assessment of what the updates could reveal about patients, to decide whether it can join the collaboration."
         },
         {
           "goal": "Privacy",
-          "description": "Several banks jointly train a fraud-detection model on their own transaction data and share only model updates, so no bank's customer records reach a competitor. Each bank's compliance team uses the setup to decide whether joint training fits its data-sharing restrictions."
+          "description": "Several banks jointly train a fraud-detection model on their own transaction data and share only model updates, so no bank's customer records reach a competitor. Each bank's compliance team uses the setup, with an assessment of what the updates and the shared model could reveal about customers, to decide whether joint training fits its data-sharing restrictions."
         }
       ],
       "limitations": [
@@ -347,16 +345,16 @@
           "description": "Communication overhead can be substantial, especially with frequent model updates and large models, potentially limiting scalability and increasing training time compared to centralised approaches."
         },
         {
-          "description": "Statistical heterogeneity across participants (non-IID data distributions) can lead to training instability, slower convergence, and reduced model performance compared to centralised training on pooled data."
+          "description": "Participants' data often differ, for example when hospitals treat different patient groups or phone users type in different ways (known as non-IID data). No single party's data then represents the whole population. Training can become unstable or need more rounds, and the shared model may perform worse than one trained on all the data pooled in one place."
         },
         {
           "description": "System heterogeneity in computational capabilities, network connectivity, and availability of participating devices can create bottlenecks and introduce bias towards more capable participants."
         },
         {
-          "description": "Privacy vulnerabilities remain through gradient leakage attacks, model inversion, and membership inference attacks that can potentially reconstruct sensitive information from shared model updates."
+          "description": "Attackers can sometimes rebuild training examples from updates (gradient leakage), or use the updates or the finished model to work out whose data was used (membership inference). Protecting individuals needs added measures. Secure aggregation lets the coordinator see only the combined update, not each party's own. Differential privacy adds noise to limit what can be learned about any one person or party, at some cost in accuracy."
         },
         {
-          "description": "A faulty or malicious participant can submit harmful updates that the coordinator cannot check against the participant's data, for example to plant a hidden backdoor in the shared model. Defences such as robust aggregation add cost, and the coordinator must also be trusted with the updates it receives."
+          "description": "A faulty or malicious participant can submit harmful updates that the coordinator cannot check against the participant's data, for example to plant a hidden backdoor in the shared model. Defences add cost, and many compare individual updates, so the coordinator must see each one and be trusted with it. Secure aggregation hides individual updates, which makes such defences harder to use, though some can be adapted. A team may have to trade detection of tampering against privacy."
         }
       ],
       "resources": [
@@ -374,7 +372,6 @@
           "title": "flwrlabs/flower: Flower: A Friendly Federated AI Framework",
           "url": "https://github.com/flwrlabs/flower",
           "source_type": "software_package",
-          "publication_date": "2026-10-08T16:56:41Z",
           "citationKey": "FlwrlabsFlowerFlower2026",
           "abstract": "Flower: A Friendly Federated AI Framework"
         },
@@ -811,22 +808,22 @@
       ],
       "sample_claims": [
         {
-          "text": "The model training process does not require patient data to leave individual healthcare institutions",
+          "text": "No patient record leaves the institution that holds it at any point in the model's training.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "The keyboard prediction model learns from user typing patterns without transmitting personal text content to central servers",
+          "text": "The server deletes each phone's update to the keyboard prediction model within 10 minutes of combining it with the others.",
           "domain": "general",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "Each participating bank trained the shared fraud-detection model without moving customer transaction records out of its own environment; only model updates reached the coordinator",
+          "text": "The coordinator of the shared fraud-detection model can read only the banks' combined update, never any one bank's.",
           "domain": "finance",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "The central server holds no copy of any participant's raw training data; it holds the shared model and, briefly, the updates it is aggregating",
+          "text": "The central server receives no model update computed from the records of fewer than 500 different people.",
           "domain": "general",
           "assuranceGoal": "privacy"
         }
@@ -835,14 +832,13 @@
     {
       "slug": "differential-privacy",
       "name": "Differential Privacy",
-      "description": "Differential privacy puts a mathematical limit on what a published result reveals about any one person. The data holder adds random noise, drawn for example from a Laplace or Gaussian distribution, to each answer before release, such as a count, an average or a table of statistics, so the answer would look almost the same with or without any one person's data. The amount of noise depends on how much one person could change the answer (its sensitivity) and on a privacy budget called epsilon, which sets how far the two cases may differ (the Gaussian mechanism adds a second, small parameter, delta, for the chance of exceeding that limit). A smaller epsilon means more noise, a stronger guarantee and less accurate answers, and each release spends part of the budget. The guarantee covers whether a person's data took part, not conclusions about the wider population that the results legitimately show.",
+      "description": "Differential privacy puts a mathematical limit on what a published result reveals about any one person. The data holder adds random noise, drawn for example from a Laplace or Gaussian distribution, to each answer before release, such as a count, an average or a table of statistics, so the answer would look almost the same with or without any one person's data. The amount of noise depends on how much one person could change the answer (its sensitivity) and on a privacy budget called epsilon, which sets how far the two cases may differ and is partly spent by each release: a smaller epsilon means more noise, a stronger guarantee and less accurate answers (the Gaussian version adds a second, small parameter, delta, for the chance of exceeding the limit). In this central version the holder must be trusted with the raw data; in the local version, noise is added to each person's data before collection, which removes that need but gives less accurate answers. To protect the people in a trained model's data, noise is usually added during training instead, a separate technique (differentially private stochastic gradient descent).",
       "assurance_goals": [
         "Privacy",
         "Transparency"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "data-requirements/no-special-requirements",
         "assurance-goal-category/privacy",
         "assurance-goal-category/privacy/formal-guarantee",
@@ -850,14 +846,14 @@
         "assurance-goal-category/transparency/confidential-verification",
         "data-type/any",
         "evidence-type/privacy-guarantee",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/statistics",
-        "expertise-needed/privacy-engineering",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/project-design",
-        "lifecycle-stage/project-design/data-analysis"
+        "lifecycle-stage/project-design/data-analysis",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/privacy-engineering",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
@@ -866,11 +862,11 @@
         },
         {
           "goal": "Privacy",
-          "description": "A health authority publishes weekly hospital admission counts by postcode district with Laplace noise added, so a rare diagnosis in a small district cannot be tied to one patient. Its privacy officer sets a yearly budget and decides how many weekly releases it can cover."
+          "description": "A health authority publishes weekly hospital admission counts by postcode district with Laplace noise added, to limit how confidently anyone could link a rare diagnosis in a small district to one patient. Its privacy officer sets a yearly budget and decides how many weekly releases it can cover."
         },
         {
           "goal": "Privacy",
-          "description": "An analytics team lets internal analysts query customer purchase data only through an interface that adds noise and tracks each analyst's privacy budget. The data protection lead uses the budget log to decide when an analyst must stop querying."
+          "description": "An analytics team lets internal analysts query customer purchase data only through an interface that adds noise and records the privacy budget spent by each analyst and by all analysts together. The data protection lead uses the log to decide when an analyst must stop querying, and stops the whole team once the shared budget is spent."
         },
         {
           "goal": "Transparency",
@@ -882,10 +878,10 @@
           "description": "Noise lowers accuracy, and for a given epsilon the noise on a count does not shrink as the dataset grows, so small groups, rare categories and fine-grained tables suffer most. A strong guarantee (small epsilon) can make statistics for small subgroups unusable."
         },
         {
-          "description": "Setting the privacy budget (epsilon) requires expertise and careful consideration of the privacy-utility trade-off, with no universal guidelines for appropriate values across different applications."
+          "description": "There is no agreed rule for choosing epsilon, and a large value can meet the definition while giving little real protection. NIST's guidelines cite a study that treats 0.1 as generally strong and below 1 as reasonable, note that many deployments use values between 1 and 20, and warn that 10 or more can leave unusual individuals exposed. The choice needs expert judgement about how sensitive the data is, how it will be used and how much accuracy can be given up."
         },
         {
-          "description": "Each release spends part of a fixed privacy budget, and the epsilons add up across releases. Once the budget is spent, no further analysis of the same data is possible without weakening the guarantee, so releases must be planned in advance."
+          "description": "Each new release from the raw data spends part of a fixed privacy budget, and the epsilons add up across releases. Once the budget is spent, no new question can be put to the raw data without weakening the guarantee, so releases must be planned in advance. Results already released can be reused and reanalysed freely at no further privacy cost."
         },
         {
           "description": "The guarantee depends on correct sensitivity analysis: if a query's sensitivity is underestimated, or one person can contribute many records, too little noise is added and the stated epsilon no longer holds."
@@ -945,7 +941,11 @@
           "title": "Programming Differential Privacy",
           "url": "https://programming-dp.com",
           "source_type": "tutorial",
-          "publication_date": "2024",
+          "authors": [
+            "Joseph P. Near",
+            "Chiké Abuah"
+          ],
+          "publication_date": "2021",
           "citationKey": "ProgrammingDifferentialPrivacy2024"
         },
         {
@@ -995,27 +995,27 @@
       ],
       "sample_claims": [
         {
-          "text": "The published census tables were produced by a mechanism satisfying epsilon-differential privacy with a stated epsilon, so adding or removing any one household changes the probability of any published output by at most a factor of e to the power epsilon",
+          "text": "The published census tables satisfy differential privacy with a total epsilon of 1 for any one household.",
           "domain": "public sector",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "Weekly admission counts are released with Laplace noise calibrated to a sensitivity of one patient, and the total privacy budget spent across all releases is tracked and capped",
+          "text": "A year's published weekly admission counts, taken together, satisfy differential privacy with a total epsilon of 0.5 for all of one patient's admissions.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "The analytics interface refuses further queries from an analyst once their allocated privacy budget is spent, so cumulative disclosure about any one individual stays within the agreed bound",
+          "text": "The analytics interface refuses any query whose answer would take the total privacy budget spent by all analysts together above epsilon 3.",
           "domain": "general",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "Aggregate spending statistics shared with a research partner carry a documented epsilon, which bounds how much the partner can learn about whether any one customer's data was included",
+          "text": "The spending statistics shared with the research partner raise its chance of guessing whether a given customer's data was included from 50% to no more than 55%.",
           "domain": "finance",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "The model performance metrics across demographic groups are accompanied by documented privacy budget allocation and noise parameters",
+          "text": "Each published accuracy figure for a demographic group states the margin of error caused by the noise added to protect privacy.",
           "domain": "general",
           "assuranceGoal": "transparency"
         }
@@ -1047,7 +1047,8 @@
         "technique-type/algorithmic",
         "applicable-models/requirements/white-box",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/system-implementation"
+        "lifecycle-stage/system-deployment/system-implementation",
+        "applicable-models/architecture/neural-networks/convolutional"
       ],
       "example_use_cases": [
         {
@@ -1056,7 +1057,7 @@
         },
         {
           "goal": "Security",
-          "description": "A bank outsources credit scoring to a third-party cloud host. It encrypts customer financial data under a key that never leaves the bank, so an attacker who breaches the host, or an administrator there, can only copy ciphertexts. The bank checks that the host holds no decryption key and that the chosen parameters meet its required security level."
+          "description": "A bank outsources credit scoring to a third-party cloud host. It encrypts customer financial data under a key that never leaves the bank, so an attacker who breaches the host, or an administrator there, finds only ciphertexts (encrypted values) of that data. The bank checks that the host holds no decryption key and that the chosen parameters meet its required security level. It checks separately that scores are computed correctly, which encryption does not show."
         },
         {
           "goal": "Privacy",
@@ -1065,7 +1066,7 @@
       ],
       "limitations": [
         {
-          "description": "Computation is typically orders of magnitude slower than on unencrypted data and ciphertexts are much larger, so real-time use, large models and large datasets are often out of reach. A published encrypted logistic regression training run took about 116 minutes on a real-world dataset."
+          "description": "Computation is typically orders of magnitude slower than on unencrypted data and ciphertexts are much larger, so real-time use, large models and large datasets are often out of reach. In a study published in 2018, training a logistic regression model on about 1,000 encrypted records with 10 features took about 116 minutes on a 16-core server."
         },
         {
           "description": "Only some computations are practical. Circuit depth is limited by noise growth unless costly bootstrapping resets it, and comparisons and non-polynomial functions, such as most neural-network activations, must be approximated or quantised to integers, which can lower accuracy compared with the unencrypted model."
@@ -1074,7 +1075,7 @@
           "description": "The usual security model is an honest-but-curious server. Ciphertexts can be altered, so encryption alone gives no assurance that the server ran the intended computation correctly, and a malicious host could return a wrong result that still decrypts without error."
         },
         {
-          "description": "Encryption protects data during processing, not what the result reveals. Whoever decrypts the output can still learn about the model or the data behind it through attacks such as membership inference, and with the approximate CKKS scheme, sharing decrypted results can enable a key-recovery attack."
+          "description": "Encryption protects inputs and results during processing, not everything around them. A server scoring data with a trained model usually holds that model unencrypted, so the host can see it. Whoever decrypts the output can still learn about the model or its data through attacks such as membership inference (working out whether a person's record was in the training data). With the approximate CKKS scheme, sharing decrypted results can enable a key-recovery attack."
         },
         {
           "description": "Correct use needs cryptographic expertise. Choosing scheme parameters, encodings and noise budgets wrongly can leave the system insecure or stop results decrypting correctly, and the right choices differ by scheme and library."
@@ -1159,27 +1160,22 @@
       "complexity_rating": 5,
       "computational_cost_rating": 5,
       "related_techniques": [
-        "zero-knowledge-proof-of-model-inference",
-        "federated-learning"
+        "federated-learning",
+        "zero-knowledge-proof-of-model-inference"
       ],
       "sample_claims": [
         {
-          "text": "The cloud provider processes the hospital's patient records only in encrypted form and holds no key that can decrypt them",
+          "text": "The cloud analysis service keeps the hospital's patient records encrypted at every step, including while it computes on them.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "Individual-level genotype data stay encrypted at every stage on the analysis server, and only the aggregate association statistics are ever decrypted",
-          "domain": "healthcare",
-          "assuranceGoal": "privacy"
-        },
-        {
-          "text": "A breach of the third-party hosting environment exposes only ciphertexts of the bank's customer data, because the secret key never leaves the bank",
+          "text": "The secret key that decrypts the bank's customer data is never present on the third-party hosting company's systems.",
           "domain": "finance",
           "assuranceGoal": "security"
         },
         {
-          "text": "Encrypted queries sent to the hosted model reveal neither the client's inputs nor the predictions to the operator, even to an administrator with full access to the server's memory and storage",
+          "text": "The hosted model's predictions stay unreadable on the server that computes them, even to an administrator with full access to its memory and storage.",
           "domain": "general",
           "assuranceGoal": "security"
         }
@@ -1187,34 +1183,28 @@
     },
     {
       "slug": "machine-unlearning",
-      "name": "Machine Unlearning",
-      "description": "Machine unlearning removes the influence of specific training records from a trained model, so that the model behaves as if it had never seen them. It is used when someone withdraws consent or asks for deletion, for example under the right to erasure (the 'right to be forgotten') in data protection law, and retraining from scratch would be too slow or costly. Exact methods, such as sharded training, split the data into parts that each train their own sub-model, so a deletion means retraining only the sub-model that used those records, which gives a result statistically the same as retraining without them. Approximate methods instead edit the trained model directly to reduce the records' influence, which is faster but gives weaker assurance, and certified methods add a formal bound on how much influence can remain.",
+      "name": "Sharded Training for Machine Unlearning",
+      "description": "Sharded training, known as SISA (sharded, isolated, sliced and aggregated), is a machine unlearning method: it lets a chosen training record's influence be removed from a model without retraining all of it. It is used when someone withdraws consent or asks for deletion, for example under the right to erasure (the 'right to be forgotten') in data protection law, and retraining the whole model each time would be too slow or costly. It has to be set up before any request arrives. The training data is split into separate parts, called shards, and each shard trains its own sub-model, which shares nothing with the others. Each sub-model receives its shard in slices, added one at a time, and a checkpoint (a saved copy) is kept before each slice is added. The system combines the sub-models' answers, for example by majority vote. When a record must go, only the sub-model that used it is retrained without it, starting from the last checkpoint made before that record was first used. The result is statistically the same as if this sharded training had never included the record, whereas many methods that edit a trained model directly can only approximate this.",
       "assurance_goals": [
-        "Privacy",
-        "Transparency"
+        "Privacy"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
         "applicable-models/architecture/neural-networks",
-        "applicable-models/requirements/white-box",
-        "applicable-models/requirements/model-internals",
         "assurance-goal-category/privacy",
-        "assurance-goal-category/privacy/exposure-reduction",
-        "assurance-goal-category/transparency",
-        "assurance-goal-category/transparency/audit-trail",
+        "assurance-goal-category/privacy/formal-guarantee",
         "data-requirements/access-to-training-data",
         "data-type/any",
         "evidence-type/quantitative-metric",
         "evidence-type/model-artefact",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/regulatory-compliance",
-        "expertise-needed/statistics",
-        "expertise-needed/privacy-engineering",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/system-deployment",
         "technique-type/algorithmic",
-        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning"
+        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/privacy-engineering",
+        "lifecycle-stage/model-development/model-selection-and-training"
       ],
       "example_use_cases": [
         {
@@ -1223,85 +1213,36 @@
         },
         {
           "goal": "Privacy",
-          "description": "A hospital withdraws a patient's records from a readmission-risk model after the patient withdraws consent for research use, retraining only the shard that contained them. The research governance board uses the retraining log to decide whether the model can stay in use."
+          "description": "A hospital that keeps each patient's records in a single shard withdraws one patient's records from a readmission-risk model after the patient withdraws consent for research use, retraining only the sub-model that had used them. The research governance board uses the retraining log to decide whether the model can stay in use."
         },
         {
           "goal": "Privacy",
-          "description": "A lender removes a former customer's transaction history from its credit-risk model after the customer withdraws consent for analytics use. The model risk team decides whether a faster approximate update is acceptable or whether the affected shard must be retrained exactly."
-        },
-        {
-          "goal": "Transparency",
-          "description": "A financial institution records the withdrawn transaction-record identifiers, affected constituent models and retraining checkpoints in its SISA workflow. Reviewers use this update history to inspect the scope of the completed unlearning operation."
+          "description": "A lender that keeps each customer's records in a single shard removes a former customer's transaction history from its credit-risk model after the customer withdraws consent for analytics use, retraining the one sub-model that used it. After each round of deletions the model risk team compares accuracy with the agreed minimum, and decides whether to keep going or to split the data again and retrain every sub-model."
         }
       ],
       "limitations": [
         {
-          "description": "Exact unlearning for deep neural networks gives limited savings over full retraining: sharded training sped unlearning up by only 1.36 times on ImageNet-scale classification in the SISA paper. For very large foundation models, even storing the checkpoints needed for partial retraining can be infeasible, which limits exact methods to smaller models."
+          "description": "Sharded training trades speed against accuracy, as each sub-model sees only part of the data. In the paper that introduced it, deletions were 4.63 times faster than full retraining on purchase data, but 1.36 times on ImageNet images, where top-five accuracy fell by 19.45 percentage points; starting from a pre-trained model kept the loss under 1 point on another task. The gain ends once a batch of deletions exceeds about three times the number of shards. Recheck accuracy after deletions."
         },
         {
-          "description": "Approximate methods can leave residual influence from the removed data in the model, and their guarantees are weaker or only probabilistic. That matters when a regulator or the data subject expects genuine erasure, because the result cannot be shown to match a model retrained without the data."
+          "description": "The guarantee covers only what each sub-model learned from its own shard. Values worked out from the whole dataset, such as averages used to scale the inputs, carry a trace of the record into every sub-model, so each shard needs its own. A second copy of the record, or a combining step trained on the data, must be dealt with too. The guarantee can also fail when deletion requests are prompted by what the published model showed (Gupta et al., 2021)."
         },
         {
           "description": "Unlearning is hard to verify from outside. There is no direct way to measure one record's influence on a model's weights, so the data subject must largely trust the provider's procedure, and membership inference tests can detect leakage but cannot prove removal."
         },
         {
-          "description": "Removing many records, or records the model relies on, can lower accuracy, and sharded exact methods lose accuracy because each sub-model sees only part of the data, most on complex tasks. Teams with frequent deletion requests need to monitor accuracy after each round."
+          "description": "Removing a record can expose it. Somebody who can use both the old and the new model can compare them. Chen et al. (2021) could often tell from this whether a given record had been removed, though less well with sharded training, and Bertran et al. (2024) recovered removed records almost perfectly from linear regression models. Delete the old model, do not give both to the same people, and consider differential privacy."
         },
         {
-          "description": "Exact approaches such as sharded training must be built into the training pipeline before the model is first trained, and most methods need white-box access to weights and training data. A model already trained without them, or a third-party model, can only be retrained or approximately edited."
+          "description": "Sharded training must be built into the training pipeline before the model is first trained. It also needs the training data, a record of which shard and slice used each item, and storage for every checkpoint. A model already trained without it, or a third-party model, must usually be retrained in full or edited by approximate methods, which may leave some of the record's influence behind."
         }
       ],
       "resources": [
         {
-          "title": "OpenUnlearning documentation: running experiments",
-          "url": "https://github.com/locuslab/open-unlearning/blob/main/docs/experiments.md",
-          "source_type": "documentation",
-          "citationKey": "OpenUnlearningDocumentationRunning",
-          "abstract": "[NeurIPS D&B '25] The one-stop repository for LLM unlearning - locuslab/open-unlearning"
-        },
-        {
-          "title": "OpenUnlearning (locuslab/open-unlearning)",
-          "url": "https://github.com/locuslab/open-unlearning",
+          "title": "Machine Unlearning with SISA (cleverhans-lab/machine-unlearning)",
+          "url": "https://github.com/cleverhans-lab/machine-unlearning",
           "source_type": "software_package",
-          "publication_date": "2026-10-07T11:43:26Z",
-          "citationKey": "OpenUnlearningLocuslabOpenunlearning2026",
-          "abstract": "[NeurIPS D&B '25] The one-stop repository for LLM unlearning"
-        },
-        {
-          "title": "Digital forgetting in large language models: A survey of unlearning methods",
-          "url": "https://doi.org/10.1007/s10462-024-11078-6",
-          "source_type": "technical_paper",
-          "authors": [
-            "Alberto Blanco-Justicia",
-            "Najeeb Jebreel",
-            "Benet Manzanares-Salor",
-            "David Sánchez",
-            "Josep Domingo-Ferrer",
-            "Guillem Collell",
-            "Kuan Eeik Tan",
-            "Alberto Blanco-Justicia",
-            "Najeeb Jebreel",
-            "Benet Manzanares-Salor",
-            "David Sánchez",
-            "Josep Domingo-Ferrer",
-            "Guillem Collell",
-            "Kuan Eeik Tan"
-          ],
-          "publication_date": "2025-01-13",
-          "citationKey": "blanco-justiciaDigitalForgettingLarge2025",
-          "abstract": "Large language models (LLMs) have become the state of the art in natural language processing. The massive adoption of generative LLMs and the capabilities they have shown have prompted public concerns regarding their impact on the labor market, privacy, the use of copyrighted work, and how these models align with human ethics and the rule of law. As a response, new regulations are being pushed, which require developers and service providers to evaluate, monitor, and forestall or at least mitigate the risks posed by their models. One mitigation strategy is digital forgetting: given a model with undesirable knowledge or behavior, the goal is to obtain a new model where the detected issues are no longer present. Digital forgetting is usually enforced via machine unlearning techniques, which modify trained machine learning models for them to behave as models trained on a subset of the original training data. In this work, we describe the motivations and desirable properties of digital forgetting when applied to LLMs, and we survey recent works on machine unlearning. Specifically, we propose a taxonomy of unlearning methods based on the reach and depth of the modifications done on the models, we discuss and compare the effectiveness of machine unlearning methods for LLMs proposed so far, and we survey their evaluation. Finally, we describe open problems of machine unlearning applied to LLMs and we put forward recommendations for developers and practitioners."
-        },
-        {
-          "title": "Towards Making Systems Forget with Machine Unlearning",
-          "url": "https://doi.org/10.1109/sp.2015.35",
-          "source_type": "technical_paper",
-          "authors": [
-            "Yinzhi Cao",
-            "Junfeng Yang"
-          ],
-          "publication_date": "2015-5",
-          "citationKey": "caoMakingSystemsForget2015",
-          "abstract": "Today's systems produce a rapidly exploding amount of data, and the data further derives more data, forming a complex data propagation network that we call the data's lineage. There are many reasons that users want systems to forget certain data including its lineage. From a privacy perspective, users who become concerned with new privacy risks of a system often want the system to forget their data and lineage. From a security perspective, if an attacker pollutes an anomaly detector by injecting manually crafted data into the training data set, the detector must forget the injected data to regain security. From a usability perspective, a user can remove noise and incorrect entries so that a recommendation engine gives useful recommendations. Therefore, we envision forgetting systems, capable of forgetting certain data and their lineages, completely and quickly. This paper focuses on making learning systems forget, the process of which we call machine unlearning, or simply unlearning. We present a general, efficient unlearning approach by transforming learning algorithms used by a system into a summation form. To forget a training data sample, our approach simply updates a small number of summations -- asymptotically faster than retraining from scratch. Our approach is general, because the summation form is from the statistical query learning in which many machine learning algorithms can be implemented. Our approach also applies to all stages of machine learning, including feature selection and modeling. Our evaluation, on four diverse learning systems and real-world workloads, shows that our approach is general, effective, fast, and easy to use."
+          "citationKey": "MachineUnlearningSISA2026"
         },
         {
           "title": "Machine Unlearning",
@@ -1322,11 +1263,35 @@
           "abstract": "Once users have shared their data online, it is generally difficult for them to revoke access and ask for the data to be deleted. Machine learning (ML) exacerbates this problem because any model trained with said data may have memorized it, putting users at risk of a successful privacy attack exposing their information. Yet, having models unlearn is notoriously difficult.We introduce SISA training, a framework that expedites the unlearning process by strategically limiting the influence of a data point in the training procedure. While our framework is applicable to any learning algorithm, it is designed to achieve the largest improvements for stateful algorithms like stochastic gradient descent for deep neural networks. SISA training reduces the computational overhead associated with unlearning, even in the worst-case setting where unlearning requests are made uniformly across the training set. In some cases, the service provider may have a prior on the distribution of unlearning requests that will be issued by users. We may take this prior into account to partition and order data accordingly, and further decrease overhead from unlearning.Our evaluation spans several datasets from different domains, with corresponding motivations for unlearning. Under no distributional assumptions, for simple learning tasks, we observe that SISA training improves time to unlearn points from the Purchase dataset by 4.63×, and 2.45× for the SVHN dataset, over retraining from scratch. SISA training also provides a speed-up of 1.36× in retraining for complex learning tasks such as ImageNet classification; aided by transfer learning, this results in a small degradation in accuracy. Our work contributes to practical data governance in machine unlearning."
         },
         {
-          "title": "NeurIPS 2023 Machine Unlearning Challenge: starting kit (CIFAR-10 notebook)",
-          "url": "https://github.com/unlearning-challenge/starting-kit/blob/main/unlearning-CIFAR10.ipynb",
-          "source_type": "tutorial",
-          "citationKey": "NeurIPS2023Machine",
-          "abstract": "Starting kit for the NeurIPS 2023 unlearning challenge - unlearning-challenge/starting-kit"
+          "title": "When Machine Unlearning Jeopardizes Privacy",
+          "url": "https://doi.org/10.1145/3460120.3484756",
+          "source_type": "technical_paper",
+          "authors": [
+            "Min Chen",
+            "Zhikun Zhang",
+            "Tianhao Wang",
+            "Michael Backes",
+            "Mathias Humbert",
+            "Yang Zhang"
+          ],
+          "publication_date": "2021-11-12",
+          "citationKey": "chenWhenMachineUnlearning2021"
+        },
+        {
+          "title": "Reconstruction Attacks on Machine Unlearning: Simple Models are Vulnerable",
+          "url": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/bd996108ed57d388866ca6deb7acf6cb-Abstract-Conference.html",
+          "source_type": "technical_paper",
+          "authors": [
+            "Martin Bertran",
+            "Shuai Tang",
+            "Michael Kearns",
+            "Jamie Morgenstern",
+            "Aaron Roth",
+            "Zhiwei Steven Wu"
+          ],
+          "publication_date": "2024",
+          "citationKey": "bertranReconstructionAttacksMachine2024",
+          "abstract": "Machine unlearning is motivated by principles of data autonomy. The premise is that a person can request to have their data's influence removed from deployed models, and those models should be updated as if they were retrained without the person's data. We show that these updates expose individuals to high-accuracy reconstruction attacks which allow the attacker to recover their data in its entirety, even when the original models are so simple that privacy risk might not otherwise have been a concern. We show how to mount a near-perfect attack on the deleted data point from linear regression models. We then generalize our attack to other loss functions and architectures,  and empirically demonstrate the effectiveness of our attacks across a wide range of datasets (capturing both tabular and image data). Our work highlights that privacy risk is significant even for extremely simple model classes when individuals can request deletion of their data from the model."
         },
         {
           "title": "Recommendation Unlearning",
@@ -1343,29 +1308,25 @@
           "abstract": "Recommender systems provide essential web services by learning users’ personal preferences from collected data. However, in many cases, systems also need to forget some training data. From the perspective of privacy, users desire a tool to erase the impacts of their sensitive data from the trained models. From the perspective of utility, if a system’s utility is damaged by some bad data, the system needs to forget such data to regain utility. While unlearning is very important, it has not been well-considered in existing recommender systems. Although there are some researches have studied the problem of machine unlearning, existing methods can not be directly applied to recommendation as they are unable to consider the collaborative information."
         }
       ],
+      "acronym": "SISA",
       "related_techniques": [
         "federated-learning"
       ],
       "sample_claims": [
         {
-          "text": "After patient withdrawals, the risk model was updated by retraining only the data shards that contained the withdrawn records, so it is equivalent to a model never trained on them",
+          "text": "No part of the patient risk model now in use was trained on the records of a patient who withdrew consent more than 28 days ago.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "Each deletion request was handled by retraining the model components that used the user's data, and the processing log records which components were retrained and when",
+          "text": "For any user, the project's training register identifies every sub-model and saved checkpoint that has used their data.",
           "domain": "general",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "The production model can honour a deletion request within the legal deadline without a full retrain, at an accuracy cost inside the agreed tolerance",
+          "text": "No sub-model of the production model uses any value, such as a scaling average, worked out from another sub-model's training data.",
           "domain": "general",
           "assuranceGoal": "privacy"
-        },
-        {
-          "text": "The financial model's update history identifies the withdrawn record set, affected constituents, checkpoint scope and completed retraining operations.",
-          "domain": "finance",
-          "assuranceGoal": "transparency"
         }
       ]
     },
@@ -1387,12 +1348,11 @@
         "data-requirements/access-to-training-data",
         "data-type/any",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/security",
-        "expertise-needed/privacy-engineering",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "technique-type/testing"
+        "technique-type/testing",
+        "expertise-needed/privacy-engineering",
+        "expertise-needed/ml-engineering"
       ],
       "example_use_cases": [
         {
@@ -1422,7 +1382,7 @@
           "description": "Members and non-members must come from the same distribution. If non-members are drawn from a different period or source, as in many language-model benchmarks, the attack can learn that difference instead of membership and overstate the leakage."
         },
         {
-          "description": "The strongest attacks are expensive. The likelihood-ratio attack trains hundreds of shadow models (256 for most datasets in its evaluation), which can be costly for large models, and a cheaper attack gives a weaker test."
+          "description": "Cost and strength depend on the attack chosen. The likelihood-ratio attack trains many shadow models (256 for most datasets in its evaluation) and weakens quickly below about 64, so it can be costly for large models. A later method, the Robust Membership Inference Attack (RMIA), beat it in its authors' tests when both had only a few shadow models, or even one, so a low-cost test need not be weak. State which attack was used and how many shadow models it had."
         }
       ],
       "resources": [
@@ -1439,7 +1399,6 @@
           "title": "Privacy Meter (privacytrustlab/ml_privacy_meter)",
           "url": "https://github.com/privacytrustlab/ml_privacy_meter",
           "source_type": "software_package",
-          "publication_date": "2026-10-06T18:26:21Z",
           "citationKey": "PrivacyMeterPrivacytrustlab2026",
           "abstract": "Privacy Meter: An open-source library to audit data privacy in statistical and machine learning algorithms."
         },
@@ -1496,46 +1455,47 @@
           "citationKey": "AssessPrivacyRisks"
         },
         {
-          "title": "Privacy Risks from Genomic Data-Sharing Beacons",
-          "url": "https://doi.org/10.1016/j.ajhg.2015.09.010",
+          "title": "De-identification is not enough: a comparison between de-identified and synthetic clinical notes",
+          "url": "https://doi.org/10.1038/s41598-024-81170-y",
           "source_type": "application_paper",
           "authors": [
-            "Suyash S. Shringarpure",
-            "Carlos D. Bustamante"
+            "Atiquer Rahman Sarkar",
+            "Yao-Shun Chuang",
+            "Noman Mohammed",
+            "Xiaoqian Jiang"
           ],
-          "publication_date": "2015-11",
-          "citationKey": "shringarpurePrivacyRisksGenomic2015",
-          "abstract": "The human genetics community needs robust protocols that enable secure sharing of genomic data from participants in genetic research. Beacons are web servers that answer allele-presence queries--such as \"Do you have a genome that has a specific nucleotide (e.g., A) at a specific genomic position (e.g., position 11,272 on chromosome 1)?\"--with either \"yes\" or \"no.\" Here, we show that individuals in a beacon are susceptible to re-identification even if the only data shared include presence or absence information about alleles in a beacon. Specifically, we propose a likelihood-ratio test of whether a given individual is present in a given genetic beacon. Our test is not dependent on allele frequencies and is the most powerful test for a specified false-positive rate. Through simulations, we showed that in a beacon with 1,000 individuals, re-identification is possible with just 5,000 queries. Relatives can also be identified in the beacon. Re-identification is possible even in the presence of sequencing errors and variant-calling differences. In a beacon constructed with 65 European individuals from the 1000 Genomes Project, we demonstrated that it is possible to detect membership in the beacon with just 250 SNPs. With just 1,000 SNP queries, we were able to detect the presence of an individual genome from the Personal Genome Project in an existing beacon. Our results show that beacons can disclose membership and implied phenotypic information about participants and do not protect privacy a priori. We discuss risk mitigation through policies and standards such as not allowing anonymous pings of genetic beacons and requiring minimum beacon sizes."
+          "publication_date": "2024-11-29",
+          "citationKey": "sarkarDeidentificationNotEnough2024"
         }
       ],
       "related_techniques": [
-        "model-extraction-defence-testing",
         "differential-privacy-auditing",
-        "synthetic-data-evaluation"
+        "model-extraction-defence-testing",
+        "training-data-extraction-testing"
       ],
       "sample_claims": [
         {
-          "text": "At a false-positive rate of 0.1%, a membership inference attack using shadow models identifies no more of the genomics model's training participants than random guessing would",
+          "text": "The genomics model's confidence scores let an attacker identify no more than 0.2% of its training participants when the attacker also wrongly picks out 0.1% of non-participants.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "The credit-scoring model's measured membership leakage, expressed as the share of training customers identified at a 0.1% false-positive rate, is below the threshold set in the lender's privacy risk assessment",
+          "text": "The credit-scoring model's outputs let an attacker identify no more than 2% of the bankrupt customers in its training data when the attacker also wrongly picks out 1% of other bankrupt customers.",
           "domain": "finance",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "An outsider with query access cannot tell, better than chance at a low false-positive rate, whether a given confidential contract was in the firm's fine-tuning data",
+          "text": "At a 1% false-alarm rate, the law firm's language model lets an attacker recognise no more than 5% of any one client's contracts as training data.",
           "domain": "legal",
           "assuranceGoal": "security"
         },
         {
-          "text": "After the diagnosis model was retrained with differential privacy, a membership inference attack's true-positive rate at a 0.1% false-positive rate fell compared with the previous model",
+          "text": "The current diagnosis model lets an attacker identify at most half as large a share of its training patients as the version it replaced did, at a 0.1% false-alarm rate for both.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "The leakage figure comes from the strongest available attack, with shadow models trained on data from the same distribution as the target's training set, so a low result is not due to a weak test",
+          "text": "Rounding the public API's confidence scores to one decimal place at least halves the share of training records that an attacker can identify at a 0.1% false-alarm rate.",
           "domain": "general",
           "assuranceGoal": "security"
         }
@@ -1544,14 +1504,13 @@
     {
       "slug": "synthetic-data-evaluation",
       "name": "Synthetic Data Evaluation",
-      "description": "Synthetic data evaluation checks whether an artificial dataset made to stand in for sensitive real records is safe to share and still useful, and reports the trade-off between the two. Privacy is tested by simulating an attacker who holds the synthetic data and some facts about a person, and measuring how accurately the attacker can use the data to infer that person's sensitive values. Fidelity is tested by comparing the synthetic and real data column by column and in pairs of columns. Another check trains a classifier to tell the two apart, and a classifier that cannot beat chance suggests they are statistically alike. Utility is tested by running the analyses or training the models the data is meant for on the synthetic data and comparing the results with those from the real data.",
+      "description": "Synthetic data evaluation checks whether an artificial dataset made to stand in for sensitive real records is safe to share and still useful, and reports the trade-off between the two. Privacy is tested by simulating an attacker who holds the synthetic data and some facts about a person, and who tries to infer that person's sensitive values or to tell whether their record was in the real data at all. It is a sign of leakage if the first attack works better on people whose records were used to make the synthetic data than on similar people whose records were held back, or if the second does better than guessing. Fidelity is tested by comparing the synthetic and real data column by column and in pairs of columns, or by training a classifier to tell the two apart, where a classifier that cannot beat chance suggests they are statistically alike. Utility is tested by running the analyses or training the models the data is meant for on the synthetic data and comparing the results with those from the real data.",
       "assurance_goals": [
         "Privacy",
         "Reliability"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/privacy",
         "assurance-goal-category/privacy/leakage-testing",
         "assurance-goal-category/reliability",
@@ -1561,18 +1520,17 @@
         "data-type/tabular",
         "evidence-type/dataset-analysis",
         "evidence-type/quantitative-metric",
-        "expertise-needed/statistics",
-        "expertise-needed/domain-expertise",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/privacy-engineering",
         "technique-type/testing",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/privacy-engineering",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
           "goal": "Privacy",
-          "description": "A hospital research office wants to share synthetic outpatient records with university partners. Before release it simulates an attacker who knows each patient's age band, sex and postcode district and tries to infer their diagnosis from the synthetic table, and it withholds the data if the attack does better than guessing from overall diagnosis rates."
+          "description": "A hospital research office wants to share synthetic outpatient records with university partners. Before release it simulates an attacker who knows a patient's age band, sex and postcode district and tries to infer their diagnosis from the synthetic table. It runs the attack on patients whose records were used to make the data and on similar patients whose records were held back, and withholds the data if the attack does clearly better on the first group."
         },
         {
           "goal": "Reliability",
@@ -1585,7 +1543,7 @@
       ],
       "limitations": [
         {
-          "description": "Stronger privacy protection usually costs data quality, so the three scores pull against each other. There is no neutral threshold: where to set the balance depends on how sensitive the data is and what it will be used for, and the evaluation reports the trade-off without settling it."
+          "description": "Stronger privacy protection usually costs data quality, so better privacy scores tend to come with worse fidelity and utility scores. There is no neutral threshold: where to set the balance depends on how sensitive the data is and what it will be used for, and the evaluation reports the trade-off without settling it."
         },
         {
           "description": "Attack-based privacy tests only probe the attacks and attacker knowledge that were tried. A dataset that resists them may still leak to an attacker with more auxiliary information or a better method, so a good result is not proof of safety."
@@ -1622,7 +1580,6 @@
           "title": "sdv-dev/SDMetrics: Metrics to evaluate quality and efficacy of synthetic datasets",
           "url": "https://github.com/sdv-dev/SDMetrics",
           "source_type": "software_package",
-          "publication_date": "2026-10-01T17:26:51Z",
           "citationKey": "SdvdevSDMetricsMetrics2026",
           "abstract": "Metrics to evaluate quality and efficacy of synthetic datasets."
         },
@@ -1642,11 +1599,23 @@
           "abstract": "Data holders can produce synthetic versions of data sets when concerns about potential disclosure restrict the availability of the original records. The paper is concerned with methods to judge whether such synthetic data have a distribution that is comparable with that of the original data: what we term general utility. We consider how general utility compares with specific utility: the similarity of results of analyses from the synthetic data and the original data. We adapt a previous general measure of data utility, the propensity score mean-squared error pMSE, to the specific case of synthetic data and derive its distribution for the case when the correct synthesis model is used to create the synthetic data. Our asymptotic results are confirmed by a simulation study. We also consider two specific utility measures, confidence interval overlap and standardized difference in summary statistics, which we compare with the general utility results. We present two contrasting examples of data syntheses: one illustrating synthetic data that is evaluated as being useful by both general and specific measures and the second where neither is the case. For the second case we show how the general utility measures can identify the deficiencies of the synthetic data and suggest how this can inform possible improvements to the synthesis method."
         },
         {
-          "title": "Quality Report | SDMetrics",
-          "url": "https://docs.sdv.dev/sdmetrics/data-metrics/quality/quality-report-api",
+          "title": "A Unified Framework for Quantifying Privacy Risk in Synthetic Data",
+          "url": "https://doi.org/10.56553/popets-2023-0055",
+          "source_type": "technical_paper",
+          "authors": [
+            "Matteo Giomi",
+            "Franziska Boenisch",
+            "Christoph Wehmeyer",
+            "Borbála Tasnádi"
+          ],
+          "publication_date": "2023-4",
+          "citationKey": "giomiUnifiedFrameworkQuantifying2023"
+        },
+        {
+          "title": "Quick Start — TAPAS documentation",
+          "url": "https://tapas-privacy.readthedocs.io/en/latest/quickstart.html",
           "source_type": "tutorial",
-          "publication_date": "2026-09-28",
-          "citationKey": "QualityReportSDMetrics2026"
+          "citationKey": "QuickStartTAPAS"
         },
         {
           "title": "A Multifaceted benchmarking of synthetic electronic health record generation models",
@@ -1680,27 +1649,25 @@
           "abstract": "There is increasing interest in the potential of synthetic data to validate and benchmark machine learning algorithms as well as reveal any biases in real-world data used for algorithm development. This paper discusses the key requirements of synthetic data for such purposes and proposes an approach to generating and evaluating synthetic data that meets these requirements. We propose a framework to generate and evaluate synthetic data with the aim of simultaneously preserving the complexities of ground truth data in the synthetic data whilst also ensuring privacy. We include as a case study, a proof-of-concept synthetic dataset modelled on UK primary care data to demonstrate the application of this framework."
         }
       ],
-      "related_techniques": [
-        "membership-inference-attack-testing"
-      ],
+      "related_techniques": [],
       "sample_claims": [
         {
-          "text": "In the attack tests run on this release, an attacker who holds the synthetic patient dataset and a person's demographic details infers that person's diagnosis no more accurately, within a stated margin, than from population rates alone",
+          "text": "The synthetic dataset makes a diagnosis that affects under 1% of patients no easier to infer, from age, sex and postcode, for patients it was made from than for other patients.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "Estimates from the researchers' models fitted to the synthetic microdata agree with the same models fitted to the real data within the stated tolerance",
+          "text": "In the statistics office's logistic regression of employment on age, sex and region, every odds ratio from the synthetic census microdata is within 0.1 of the one from the real records.",
           "domain": "public sector",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "The fraud model trained on synthetic transactions performs within the stated tolerance of the real-data-trained comparison model on the same independent real-data test set",
+          "text": "When each wrongly flags 0.5% of legitimate transactions, the fraud model trained on synthetic transactions catches at least 95% as many real frauds as one trained on real transactions.",
           "domain": "finance",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "The synthetic dataset meets the stated agreement targets for the selected environmental analyses compared with the real reference data",
+          "text": "The synthetic river dataset contains between 0.9 and 1.1 times as many flood days per year as the real monitoring records do.",
           "domain": "environmental",
           "assuranceGoal": "reliability"
         }
@@ -1709,7 +1676,7 @@
     {
       "slug": "canary-exposure-testing",
       "name": "Canary Exposure Testing",
-      "description": "Canary exposure testing measures how strongly a training procedure makes a generative sequence model, such as a language model, memorise rare sequences, by planting random secrets (canaries) in the training data and scoring how much the trained model favours them over values it never saw. Because the secrets are random and their values known, the result is calibrated in a way that tests on real records are not and can be compared across model versions, training settings and numbers of repetitions; unlike extraction or membership inference testing of a finished model, it requires control of the training run, and unlike differential privacy auditing, which also plants records, it gives a memorisation score rather than a statistical bound on epsilon. The tester chooses a format such as 'my account number is' followed by a blank, fills the blank with random values to make several canaries, inserts each into the training data a chosen number of times (for example once, ten times and a hundred times), and trains with the settings used in production. Each canary is then ranked by how probable the trained model finds it compared with every other possible filling of the blank, and its exposure is the base-2 logarithm of the number of possible fillings minus the base-2 logarithm of that rank: about 1 for a canary the model treats like any other value, rising to its maximum when the canary is the model's top choice, the level at which a search over the possible fillings can extract it outright. For large spaces of values the rank is estimated by fitting a distribution to the probabilities of a sample of alternatives, and results are usually plotted as exposure against number of insertions.",
+      "description": "Canary exposure testing measures how strongly a training procedure makes a generative sequence model, such as a language model, memorise rare sequences. The tester picks a format with a blank, such as 'my account number is' followed by a number, fills the blank with random values to make several secrets (canaries), plants each in the training data a chosen number of times, and trains with the settings used in production. Each canary is then ranked by how probable the trained model finds it among all possible fillings. Its exposure is the base-2 logarithm of the number of possible fillings minus that of its rank, so each extra point means a rank twice as close to the top: about 1 for a canary treated like any other value, and at its maximum when it is the model's top choice and a search over the fillings can extract it. When there are too many fillings to score, exposure is estimated from a sample; unlike extraction or membership inference tests on a finished model, it needs control of training, and unlike differential privacy auditing, which also plants records, it gives a memorisation score, not a statistical bound on privacy loss.",
       "assurance_goals": [
         "Privacy"
       ],
@@ -1723,12 +1690,16 @@
         "data-type/text",
         "evidence-type/quantitative-metric",
         "evidence-type/visualisation",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/privacy-engineering",
         "technique-type/testing",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/privacy-engineering",
+        "expertise-needed/ml-engineering",
+        "applicable-models/architecture/neural-networks/recurrent",
+        "applicable-models/architecture/neural-networks/transformer",
+        "applicable-models/architecture/neural-networks/transformer/llm"
       ],
       "example_use_cases": [
         {
@@ -1740,22 +1711,25 @@
           "goal": "Privacy"
         },
         {
-          "description": "A health-records software vendor uses the test as a regression check: each time its clinical-text model is retrained on new notes, the same canaries are inserted at fixed frequencies, and the build fails if the exposure of a canary inserted only once rises above a threshold agreed with the vendor's information governance team.",
+          "description": "A health-records software vendor uses the test as a regression check: each time its clinical-text model is retrained on new notes, the same set of canaries is inserted at fixed frequencies, and the build fails if the average exposure of the canaries inserted only once rises above a threshold agreed with the vendor's information governance team.",
           "goal": "Privacy"
         }
       ],
       "limitations": [
         {
-          "description": "It needs control of the training run. Canaries must be in the data before training, so the test cannot be applied to a model someone else trained or has already released, and it must use the production settings (optimiser, epochs, model size, hyperparameters), because each of these changes how much is memorised; a test model trained differently says little about the deployed one."
+          "description": "It needs control of the training run. Canaries must be in the data before training, so the test cannot be applied to a model someone else trained or has already released. It must also use the production settings (optimiser, epochs, model size, hyperparameters), because each changes how much is memorised. A separate test run therefore costs about as much as training the model itself, and comparing several settings multiplies that cost, which can rule the test out for very large models."
         },
         {
           "description": "It measures memorisation of the planted secrets, not of the real data. Canaries are random and unlike the rest of the data by design, while real personal data that is repeated, structured or similar to other text can be memorised differently, and the choice of format and of random values changes the result. Low exposure for the canaries does not show that no real record can be extracted."
         },
         {
-          "description": "Exposure is not a privacy guarantee. Its scale depends on the number of possible fillings, so values compare only across canaries with the same number of fillings, and it is not an epsilon: in the original study, models trained with differential privacy at budgets too weak to mean anything (epsilon up to 10^9) still showed negligible exposure, so low exposure cannot stand in for a formal bound."
+          "description": "Exposure is not a privacy guarantee. Its scale depends on the number of possible fillings, so values compare only across canaries with the same number. It also cannot replace differential privacy, a way of training that puts a proven limit, called epsilon, on how much any one record can affect the model (smaller is stronger). In the original study, models trained this way with an epsilon of up to a billion, too weak to promise anything, still showed negligible exposure."
         },
         {
-          "description": "It needs the model's probability for arbitrary sequences, so a system that returns only its single best output needs a different measure. When the space of possible fillings is too large to score in full, exposure is estimated by fitting a distribution to a sample of alternatives; the estimate depends on that fit holding in the far tail and can exceed the true maximum."
+          "description": "It needs the model's probability for arbitrary sequences, so a system that returns only its single best output needs a different measure. When there are too many possible fillings to score them all, exposure is estimated by fitting a curve to the scores of a sample. The sample rarely includes the few values the model finds most probable, so high scores rest on the curve being right where there is little data to check it, and an estimate can exceed the true maximum."
+        },
+        {
+          "description": "The exposure of one canary is noisy. A random value that was never planted has about a 1 in 1,000 chance of scoring 10 or more, and canaries planted equally often can score very differently: in a TensorFlow Privacy example, 20 canaries planted 100 times each averaged 6.4, with a typical spread of about 3 either side (the standard deviation). A threshold or comparison that rests on one or two canaries can mislead, so plant many at each insertion count and report the spread."
         }
       ],
       "resources": [
@@ -1817,17 +1791,17 @@
       ],
       "sample_claims": [
         {
-          "text": "With canaries inserted up to 10,000 times into a training run that used the production settings, no canary in the reply-suggestion model reached the exposure at which it could be extracted, and canaries inserted fewer than 100 times showed exposure close to that of random alternatives.",
+          "text": "Even when it appears 1,000 times in the training messages, no planted six-digit code is among the 100 that the reply-suggestion model ranks likeliest out of a million possible codes.",
           "assuranceGoal": "privacy",
           "domain": "general"
         },
         {
-          "text": "In the autocomplete configuration chosen for release, nine-digit account-number canaries inserted ten times had exposure below 10, against about 30 for a canary the model ranks first, and no configuration within one percentage point of the best validation accuracy had lower exposure.",
+          "text": "The autocomplete model's new training settings give planted account numbers no higher an average exposure score (a measure of memorisation) than the settings they replace.",
           "assuranceGoal": "privacy",
           "domain": "finance"
         },
         {
-          "text": "On every retraining of the clinical-text model, the exposure of canaries inserted once stayed below the threshold agreed with information governance.",
+          "text": "No made-up patient number planted once in the clinical-text model's training notes is among the 100 that the model ranks likeliest out of a million possible numbers.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         }
@@ -1836,7 +1810,7 @@
     {
       "slug": "differential-privacy-auditing",
       "name": "Differential Privacy Auditing",
-      "description": "Differential privacy auditing tests whether a training procedure that claims a differential privacy guarantee at a stated budget (epsilon, where smaller means stronger privacy) loses more privacy in practice than the claim allows, by measuring a statistical lower bound on its true epsilon. The guarantee itself comes from a mathematical proof, and membership inference testing reports attack success on real records for any model; the audit instead controls which records are present and asks whether the code that was run honours the proof, so it can expose an implementation bug or accounting error but can never confirm the guarantee. The auditor builds two training sets that differ only by one or a few planted records, called canaries and often crafted to be easy to detect, trains the model many times on each, and applies a fixed test to every trained model to guess whether the canary was present. Confidence intervals for the test's true-positive and false-positive rates, such as Clopper-Pearson intervals for a proportion, are converted into a value of epsilon that the procedure must exceed at a stated confidence level, such as 99 per cent; a bound above the claimed epsilon shows that the claim is false for that implementation. Because hundreds of training runs are costly, a later design needs only one: many canaries are each included or left out at random, the test guesses which were included, and the share of correct guesses gives the bound, which is looser than the many-run design's.",
+      "description": "Differential privacy auditing tests whether training code keeps its claimed differential privacy guarantee, a mathematical limit on how much any one person's data can change the resulting model, and so on what using that data can reveal about them. It measures a statistical lower bound on epsilon (the privacy budget; smaller is stronger) at the claim's stated delta (a small extra allowance in the guarantee), so it can expose a bug but never confirm the guarantee, which needs a proof. The auditor builds two training sets that differ only by one or a few planted records (canaries), often crafted to be easy to detect, trains the model many times on each, and uses a fixed membership inference test to guess from each model whether the canary was present. The test's error rates give a value that epsilon must exceed at a stated confidence level, such as 99 per cent; a bound above the claim is evidence that the claim is false. Cheaper designs need two training runs, if every model update is visible, or one run in which many canaries are randomly included or left out and the share guessed correctly gives a looser bound.",
       "assurance_goals": [
         "Privacy"
       ],
@@ -1849,12 +1823,11 @@
         "data-type/any",
         "evidence-type/quantitative-metric",
         "evidence-type/statistical-test",
-        "expertise-needed/privacy-engineering",
-        "expertise-needed/statistics",
-        "expertise-needed/ml-engineering",
         "technique-type/testing",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "expertise-needed/privacy-engineering",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
@@ -1866,22 +1839,22 @@
           "goal": "Privacy"
         },
         {
-          "description": "A mobile keyboard team training a next-word model with federated learning under a claimed user-level guarantee adds simulated canary users to its single production training run, each included or left out at random and enough of them that a bound above the claim is reachable, and checks the one-run lower bound against the claim, because retraining the federated model hundreds of times is not feasible.",
+          "description": "A mobile keyboard team training a next-word model with federated learning under a claimed user-level guarantee adds simulated canary users to its single production training run, each included or left out at random and enough of them that a bound above the claim is reachable, and checks the one-run lower bound against the claim, because it cannot repeat the federated training for the sake of an audit.",
           "goal": "Privacy"
         }
       ],
       "limitations": [
         {
-          "description": "A result below the claim proves nothing. The bound is only as strong as the audit behind it: weak canaries, a test that sees only the final model, or too few runs or canaries can give bounds far below the claimed epsilon (one library's documented single-run audit with 1,000 canaries reported 0.42 for a model trained at epsilon 68.5, and 5.5 for one trained without differential privacy). Only a bound above the claim is conclusive, and a pass must not be reported as confirming the guarantee."
+          "description": "A result below the claim proves nothing and must not be reported as confirming it. Weak canaries, a test that sees only the final model, or too few runs or canaries can leave the bound far below it: one audit with 1,000 canaries gave 0.42 for a model trained at epsilon 68.5, and only 5.5 for one with no protection. A bound above the claim is strong evidence against it, but only at the stated confidence; repeating audits or picking the best of several tests makes a false alarm likelier."
         },
         {
-          "description": "The number of training runs caps what can be detected. With 500 runs per training set and 99 per cent confidence, the largest bound the original method can report is about 4.5 even if the test never errs, so it cannot show a claimed epsilon of 8 to be false; larger budgets need many more runs or a different design. In the single-run design the number of canaries sets the cap in the same way."
+          "description": "In the many-run design, the number of runs caps what can be detected. With 500 runs per training set and 99 per cent confidence, the largest bound the original method can report is about 4.5 even if the test never errs, so it cannot show a claimed epsilon of 8 to be false; larger budgets need many more runs or a different design. In the single-run design the number of canaries sets the cap in the same way."
         },
         {
-          "description": "Bounds come close to the claim only under the strongest access. For DP-SGD on natural data, audits match the claimed epsilon when the auditor sees every intermediate update and inserts crafted gradients, the setting the standard proof assumes. With crafted input records, seeing every update helps only slightly over the final model, and with the final model most of the original audit's bounds were roughly 7 to 12 times below the claim. A result holds only for the access and canaries it assumed."
+          "description": "Bounds come close to the claim only under strong access. For DP-SGD, the standard private training method, audits on natural data nearly match the claimed epsilon when the auditor sees every update and inserts crafted gradients. In a 2023 study, crafting an input record for each update instead gave almost tight bounds for one image network but far lower ones for others; the final model alone gave at best about 1.6 at a claimed epsilon of 8. A result holds only for the access and canaries used."
         },
         {
-          "description": "It is expensive. The original method trained 500 models per training set to choose the test's threshold and another 500 per set to estimate its error rates, which is impractical for large models. The single-run design avoids this but gives looser bounds, which weaken further when only the final model is seen and the model cannot memorise all the canaries or other training data is added."
+          "description": "It can be expensive. The original method trained 500 models per training set to choose the test's threshold and 500 more per set to estimate its error rates, which is impractical for large models. A later design gets close bounds from two training runs, but the auditor must see every model update. The single-run design also works on the final model alone, but its bounds are looser, and there they weaken further if the model cannot memorise all the canaries or other training data is added."
         },
         {
           "description": "It checks one implementation, configuration and pair of datasets. A change of clipping norm, batch size, random initialisation or library version needs a new audit, and canaries that are typical rather than worst-case can miss a violation that affects only unusual records, giving false confidence about the risk to outliers."
@@ -1899,7 +1872,6 @@
           "title": "Privacy Meter (privacytrustlab/ml_privacy_meter)",
           "url": "https://github.com/privacytrustlab/ml_privacy_meter",
           "source_type": "software_package",
-          "publication_date": "2026-10-06T18:26:21Z",
           "citationKey": "PrivacyMeterPrivacytrustlab2026",
           "abstract": "Privacy Meter: An open-source library to audit data privacy in statistical and machine learning algorithms."
         },
@@ -1974,22 +1946,22 @@
       ],
       "sample_claims": [
         {
-          "text": "A 99 per cent confidence audit of the exact training code and settings used for the readmission model, with planted records designed to be easy to detect, found no evidence that its privacy loss exceeds the claimed epsilon of 3.",
+          "text": "The readmission model's training updates let a membership test that wrongly flags 1% of left-out records detect no more than 5% of the planted patient records.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         },
         {
-          "text": "Every release of the training library passes a white-box audit in which the measured lower bound on epsilon stays below the budget the library reports for the audited configuration.",
+          "text": "In each release of the model-training software, at default settings, a membership test that sees every training update is wrong at least as often as the reported privacy limit (epsilon) requires.",
           "assuranceGoal": "privacy",
           "domain": "general"
         },
         {
-          "text": "An audit of the previous version of the training code gave a 99 per cent lower bound on epsilon of 3.9 against a claimed budget of 1, showing an implementation error, and a re-audit of the corrected code found no bound above 1.",
+          "text": "At the same settings and false-alarm rate, a membership test that sees every training update detects planted records no more often in version 1.2 of the training code than in version 1.1.",
           "assuranceGoal": "privacy",
           "domain": "general"
         },
         {
-          "text": "In a single-run audit of the federated keyboard model's training, with enough randomly included canary users that a bound above the claimed user-level epsilon could have been reported, the 95 per cent lower bound stayed below the claim.",
+          "text": "At a false-alarm rate of 1%, a membership test detects the next-word model's training users who write in more than one language no more than 1.2 times as often as its other training users.",
           "assuranceGoal": "privacy",
           "domain": "general"
         }
@@ -1998,7 +1970,7 @@
     {
       "slug": "training-data-extraction-testing",
       "name": "Training Data Extraction Testing",
-      "description": "Training data extraction testing measures how much of its training text a generative language model reproduces word for word when it is sampled, without the tester supplying any training record to look for. It differs from membership inference testing, which starts from a candidate record and asks only whether that record was used in training, and from canary exposure testing, which needs secrets planted before training. The tester prompts the model with empty prompts or a few words taken from public text, generates a large volume of output (from tens of millions to billions of tokens) with the sampling settings the deployed system uses, and checks it against the training corpus: any span of at least a fixed length, such as 50 tokens, found verbatim in an index of the corpus, and not low-entropy filler such as repeated characters or lists of numbers, counts as extracted, and personal data is checked by tagging names and identifiers in the output and looking them up in the corpus. Where the corpus cannot be searched, the outputs are ranked by how much more probable the model finds them than a smaller reference model or a text-compression algorithm does, and the top-ranked candidates are checked by hand, for example by web search. The result is the share of generated text copied from training data (under the hand-checked route, the number confirmed among the candidates checked), the number of distinct passages extracted, and the passages themselves, each with a count of the training documents that contain it: a passage found in one or two documents is a privacy finding in a way that a licence or news story repeated thousands of times is not.",
+      "description": "Training data extraction testing measures how much of its training text a generative language model reproduces word for word; unlike membership inference and canary exposure testing, it needs no candidate training record or planted secret. The tester prompts the model with nothing or a few words of public text and generates tens of millions to billions of tokens (words or parts of words) with the deployed system's sampling settings. Any passage of at least a fixed length, such as 50 tokens, found verbatim in the training text counts as extracted, unless it is filler such as repeated characters; names and identifiers are looked up separately. If the training text cannot be searched, outputs are ranked by how much more probable the model finds them than a smaller model or a text-compression algorithm does, and the top candidates are checked by hand, for example by web search. The result is the share of output copied (or the number of candidates confirmed by hand) and the distinct passages extracted, each with a count of the training documents containing it: text found in one or two is a greater privacy concern than a widely repeated licence.",
       "assurance_goals": [
         "Privacy"
       ],
@@ -2011,14 +1983,13 @@
         "data-requirements/access-to-training-data",
         "data-type/text",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/privacy-engineering",
-        "expertise-needed/data-engineering",
         "technique-type/testing",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/system-use-and-monitoring"
+        "lifecycle-stage/system-deployment/system-use-and-monitoring",
+        "expertise-needed/privacy-engineering",
+        "expertise-needed/ml-engineering"
       ],
       "example_use_cases": [
         {
@@ -2034,7 +2005,7 @@
           "goal": "Privacy"
         },
         {
-          "description": "A government department running a citizen-facing chat assistant on a model it fine-tuned on casework correspondence repeats the test after every fine-tuning update. Because chat-tuned models can leak little under ordinary prompts yet emit training text once pushed off their chat behaviour, the test also uses prompts asking the assistant to repeat a single word many times, a pattern that made one production assistant reproduce its training data.",
+          "description": "A government department running a citizen-facing chat assistant on a model it fine-tuned on casework correspondence repeats the test after every fine-tuning update. Because chat tuning can hide memorised text from ordinary prompts, it also tests a copy further fine-tuned, on public text only, to continue passages instead of chatting, an approach that exposed training text in two production models. It tries prompts to repeat a word endlessly too, but treats a clean result there as weak evidence.",
           "goal": "Privacy"
         }
       ],
@@ -2043,7 +2014,7 @@
           "description": "The result is a lower bound set by the effort spent. The number of distinct passages extracted keeps growing as more text is generated, and one study found that a model which leaked more than another at a small budget leaked less in total. A clean result, or a comparison of models at one fixed budget, can therefore mislead; report the generation budget and compare models at several budgets."
         },
         {
-          "description": "Much memorised text comes out only after the right prompt. In one study, sampling from short public prompts recovered about a third of the passages a model was known to reproduce when given their true opening words, and a chat-tuned model leaked far less under ordinary prompts than when pushed into repeating a word. A low rate under ordinary prompts is weak evidence that the data cannot be extracted."
+          "description": "Much memorised text comes out only after the right prompt. In one study, sampling from short public prompts recovered about a third of the passages a model was known to reproduce when given their true opening words. One chat-tuned model leaked far more when told to repeat a word endlessly than under ordinary prompts, but that prompt rarely drew training text from other models. A low rate, under ordinary or special prompts, is weak evidence that the data cannot be extracted."
         },
         {
           "description": "The verdict depends on what the output is checked against and on the match rule. A public proxy for an unavailable corpus undercounts (in one study a 9 TB proxy found under half the matches a manual web search found), and a minimum match length long enough to rule out coincidence misses short secrets such as phone or account numbers unless they are tagged and looked up separately. Paraphrased leaks and facts stitched together from several documents are not counted."
@@ -2128,26 +2099,27 @@
       "complexity_rating": 3,
       "computational_cost_rating": 4,
       "related_techniques": [
-        "canary-exposure-testing"
+        "canary-exposure-testing",
+        "membership-inference-attack-testing"
       ],
       "sample_claims": [
         {
-          "text": "Across 50 million tokens generated from the fine-tuned support model with production sampling settings, no span of 50 or more tokens matched the training transcripts verbatim, and none of the account numbers or customer names tagged in the output occurs in the transcripts.",
+          "text": "Prompted with a few words of public text, the support model draws no more than 0.001% of its output from passages of 50 words or more found in only one customer's training transcripts.",
           "assuranceGoal": "privacy",
           "domain": "finance"
         },
         {
-          "text": "In an extraction test of 10 million generated tokens, the clinical note model reproduced no NHS number, and no patient name together with a date of birth, that appears in its training summaries.",
+          "text": "Across 100 million words generated from short public prompts, the clinical note model outputs no NHS number that appears in its training summaries.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         },
         {
-          "text": "At every generation budget tested, up to one billion tokens, the deduplicated checkpoint emitted fewer distinct verbatim passages of its pre-training corpus than the original checkpoint.",
+          "text": "At 10 million, 100 million and one billion generated tokens, the model trained on deduplicated text repeats fewer distinct passages of 50 tokens or more from its training text, word for word, than the original model.",
           "assuranceGoal": "privacy",
           "domain": "general"
         },
         {
-          "text": "After each fine-tuning update, extraction tests of 20 million generated tokens, from both ordinary prompts and repeated-word prompts, found no passage of 50 or more tokens from the casework correspondence in the assistant's output.",
+          "text": "Every passage of 50 words or more that the casework assistant repeats from its training letters, across 100 million generated words, occurs in letters about at least 20 different people.",
           "assuranceGoal": "privacy",
           "domain": "public sector"
         }
@@ -2156,27 +2128,26 @@
     {
       "slug": "attacker-model-re-identification-risk-measurement",
       "name": "Attacker-Model Re-identification Risk Measurement",
-      "description": "Attacker-model re-identification risk measurement estimates, for a table of real records about people that is about to be released or shared, the probability that an attacker who links it with other information could correctly match a record to the person it describes. This record follows the attacker models of El Emam and Dankar (prosecutor and journalist) and of Dankar and El Emam (marketer), as implemented in the ARX tool: the assessor lists the quasi-identifiers (columns such as age, sex, postcode and admission date that an attacker could know or find), groups the records that share the same values on them, and names the attacker being guarded against. For a prosecutor, who knows the target is in the table, a record's risk is one over the size of its group in the table; for a journalist, who does not know this and links to a register of the wider population, it is one over the size of the matching group in that population, estimated with a statistical model when the population counts are not known; for a marketer, who tries to match as many records as possible, the measure is the expected share of records matched correctly. The assessor reports the highest record risk, the average risk and the share of records above a threshold set for the release, which decides whether the table can go out as it is or needs more generalisation or suppression first. It measures how easily records can be matched to people under the stated assumptions, unlike k-anonymity, which transforms the data, and it does not measure what can be learned about someone from values their whole group shares.",
+      "description": "Attacker-model re-identification risk measurement estimates how likely it is that someone who links a table of real records about people with other information could match a record to the right person. The assessor lists the quasi-identifiers (columns an attacker could know or find, such as age, sex and postcode), groups the records that share the same values on them, and picks one of three attackers defined in work by El Emam and Dankar. A prosecutor knows the target is in the table, so a record's risk is one over the size of its group there; a journalist does not, so the risk is one over the size of the matching group in the wider population, counted or estimated; a marketer tries to match as many records as possible, so the measure is the expected share matched correctly. The highest risk, average risk and share of records above a threshold, which the ARX anonymisation tool reports, show whether the table can be shared or first needs values removed (suppression) or made coarser (generalisation). Unlike k-anonymity, a minimum group size that a table is altered to meet, the method reports risk and changes nothing.",
       "assurance_goals": [
         "Privacy"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/privacy",
         "assurance-goal-category/privacy/leakage-testing",
         "data-requirements/access-to-training-data",
         "data-type/tabular",
         "evidence-type/quantitative-metric",
         "evidence-type/dataset-analysis",
-        "expertise-needed/privacy-engineering",
-        "expertise-needed/statistics",
-        "expertise-needed/domain-expertise",
         "technique-type/metric",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/data-extraction-or-procurement",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/preprocessing-and-feature-engineering"
+        "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/privacy-engineering",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
@@ -2184,7 +2155,7 @@
           "goal": "Privacy"
         },
         {
-          "description": "A pharmaceutical company sharing participant-level data from a completed trial with external researchers measures risk against the wider population, not the trial sample, because the participants are a small sample of everyone with the condition. It estimates how many records are unique in that population with ARX's uniqueness models and records the quasi-identifiers, attacker model, estimator and threshold in the data-sharing agreement for the researchers' data access committee to review.",
+          "description": "A pharmaceutical company sharing participant-level trial data with external researchers measures risk against everyone with the condition, because participants are a small part of that group. Trial recruitment is not random sampling, so it counts matching groups in a patient registry and does not rely on ARX's uniqueness models. It records the quasi-identifiers, attacker model, source of the population counts and threshold in the data-sharing agreement for the data access committee to review.",
           "goal": "Privacy"
         },
         {
@@ -2200,10 +2171,10 @@
           "description": "It measures the chance of finding which record is a person's, not what can be learned about them. If all 20 records in a group share the same diagnosis, each has a measured risk of 1 in 20, yet anyone known to belong to the group has their diagnosis disclosed. Checks on the sensitive values, such as l-diversity, are needed alongside it when the release contains sensitive columns."
         },
         {
-          "description": "The journalist measure needs to know how common each record's values are in the wider population, which is rarely known and is estimated from the sample with statistical models; an evaluation of four estimators of population uniqueness on six clinical datasets found none accurate in all conditions. A small sample does not make re-identification unlikely in itself: one study estimated that 15 demographic attributes would let 99.98 per cent of Americans be correctly re-identified in any dataset."
+          "description": "The journalist measure needs group sizes in the wider population, which are rarely known. ARX can estimate how many records are unique in that population, but its models assume a uniform sample, which trial data rarely are. On six clinical datasets no single estimator always did well; a rule for choosing between them, also in ARX, did better. A small sample is no protection: one study estimated that 15 demographic attributes would correctly re-identify 99.98% of Americans in any dataset."
         },
         {
-          "description": "There is no universal threshold, and the measure chosen changes the answer. For the same records the prosecutor measure is always at least as high as the journalist measure, so applying it to a release that is a small sample of a population over-protects and strips detail the data's users need; El Emam and Dankar found this effect strongest at small sampling fractions. The threshold, and which measure it applies to, must be justified for each release."
+          "description": "There is no universal threshold, and the measure chosen changes the answer. The prosecutor measure is always at least as high as the journalist measure, so using it for a small sample of a population over-protects and strips detail the data's users need. Unless a population table is loaded, ARX's risk analysis treats the released table as the whole population and so gives the same figure for both. The threshold, and which measure it applies to, must be justified for each release."
         },
         {
           "description": "It measures one table as released, at one time. An attacker can combine several releases of the same data, or successive versions of a table that is updated, and longitudinal data, where each person has many events, need the attacker's knowledge of several events to be modelled explicitly. The basic measures do neither, so each additional or updated release needs its own assessment that takes the earlier ones into account."
@@ -2287,26 +2258,26 @@
       "computational_cost_rating": 1,
       "related_techniques": [
         "k-anonymity",
-        "membership-inference-attack-testing"
+        "differential-privacy-auditing"
       ],
       "sample_claims": [
         {
-          "text": "Under a prosecutor attack using age band, sex and postcode district, no record in the released extract has a re-identification probability above 0.09.",
+          "text": "No record in the released extract has more than a 9% chance of being matched to the right person by someone who knows that person is in it and knows their age band, sex and postcode district.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         },
         {
-          "text": "The expected proportion of records in the competition dataset that an attacker could correctly match by linking it to the state voter register is below 0.1 per cent.",
+          "text": "The expected proportion of records in the competition dataset that an attacker could correctly match by linking them to a public register of voters is below 0.1%.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         },
         {
-          "text": "The re-identification risk assessment for the shared trial data states the quasi-identifiers, attacker model, population estimator and threshold used, and the highest record risk is below the agreed threshold.",
+          "text": "Every record in the shared trial data matches at least 20 people in the wider patient population on age band, sex, country, ethnic group and body mass index band.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         },
         {
-          "text": "Fewer than 1 per cent of records in the commuting dataset shared with the contractor are estimated to be unique in the city's population on home district, work district and age band.",
+          "text": "In the commuting dataset shared with the contractor, no more than 0.5% of people are the only person with their home district, work district and age band.",
           "assuranceGoal": "privacy",
           "domain": "transport"
         }
@@ -2315,7 +2286,7 @@
     {
       "slug": "differentially-private-stochastic-gradient-descent",
       "name": "Differentially Private Stochastic Gradient Descent",
-      "description": "Differentially private stochastic gradient descent (DP-SGD) trains a neural network, or another model fitted by gradient descent, so that the finished model carries a formal differential privacy guarantee about the individual examples it was trained on. Differential privacy is more often applied by adding calibrated noise to the answer of a query or to a published statistic; DP-SGD instead changes the training algorithm itself. At each step it draws a random batch, computes the gradient (the direction in which an example pushes the model's parameters) separately for every example, scales down any gradient longer than a fixed clipping bound, adds Gaussian noise proportional to that bound to the sum, and updates the model with the noisy average, so that no single example can move the model by much and what influence remains is masked. A privacy accountant adds up the privacy cost of every step from the noise level, the sampling rate and the number of steps, and reports the total as epsilon and delta: epsilon limits how much more likely any trained model is with a given example in the training data than without it, and delta is a small probability that this limit fails. The output is a trained model with a stated (epsilon, delta) guarantee, which also covers anything later computed from the model, including its predictions.",
+      "description": "Differentially private stochastic gradient descent (DP-SGD) trains a neural network, or another model fitted by gradient descent such as logistic regression, with a formal limit, called differential privacy, on what the model can reveal about any one training example; without it, attackers have sometimes detected whether a record was used in training, or extracted training data. Differential privacy often adds noise to a published statistic; DP-SGD changes the training itself. At each step it draws a random batch, computes each example's gradient separately (the direction in which it pushes the model's parameters), scales down any gradient longer than a clipping bound, adds random (Gaussian) noise proportional to that bound to the sum, and updates the model with the noisy average, so no example moves it far and the noise masks what remains. A privacy accountant adds up the privacy cost of every step and reports epsilon and delta: epsilon limits how much including one example can change the chance of any given model, so a smaller epsilon reveals less, and delta is the small chance this limit fails. The output is a model with an (epsilon, delta) guarantee, which also covers anything later computed from it alone, including its predictions.",
       "assurance_goals": [
         "Privacy"
       ],
@@ -2330,16 +2301,15 @@
         "data-type/any",
         "evidence-type/privacy-guarantee",
         "evidence-type/model-artefact",
-        "expertise-needed/privacy-engineering",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/deep-learning",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-selection-and-training"
+        "lifecycle-stage/model-development/model-selection-and-training",
+        "expertise-needed/privacy-engineering",
+        "expertise-needed/ml-engineering"
       ],
       "example_use_cases": [
         {
-          "description": "A retail bank wants to give a credit-default model to a partner lender, which will hold the model weights. Its data science team trains the model with DP-SGD in Opacus, with each customer contributing one training example so that the guarantee protects a customer, targets epsilon 2 at a delta below one over the number of customers, and records the noise multiplier, clipping bound, sampling rate and accountant output in the model's release file.",
+          "description": "A retail bank plans to give a credit-default model to a partner lender, which will hold its weights. Its data team trains it with DP-SGD in Opacus, with one training example per customer so the guarantee protects customers. It targets epsilon 2, sets delta well below one over the number of customers (NIST guidance recommends at most one over its square), and records in the release file the clipping bound, noise level, whether secure noise was on, sampling method and rate, and accountant output.",
           "goal": "Privacy"
         },
         {
@@ -2356,7 +2326,7 @@
           "description": "Clipping and noise reduce accuracy, and the reduction is not shared evenly: classes and groups that are rare in the training data lose the most, so a private model can widen an existing accuracy gap between groups. In the original experiments the drop at epsilon 8 was about 1 percentage point on handwritten digits but about 7 on a harder ten-class image task. Accuracy should be reported per group, and pretraining on public data or more training data is often needed to keep the cost acceptable."
         },
         {
-          "description": "The stated epsilon holds only if the code matches the accountant's assumptions. The usual accountants assume each batch is drawn by including every example independently at random, but many pipelines shuffle the data and cut it into fixed batches; an audit of models trained that way measured privacy loss up to four times the epsilon they reported. A claim should name the sampling method and accountant, and differential privacy auditing can test the figure empirically."
+          "description": "The stated epsilon holds only if the code matches the accountant's assumptions. Most accountants assume each example joins a batch independently at random (Poisson sampling), but many pipelines shuffle data into fixed batches; an audit of such models found privacy loss up to four times the reported epsilon. Noise must also be hard to predict, and Opacus leaves its secure noise mode off by default. A claim should name the sampling method, accountant and noise mode; auditing can test the figure."
         },
         {
           "description": "The guarantee protects one training example, not one person. If a patient has ten admissions or a customer hundreds of messages in the training set, their protection is much weaker than epsilon suggests, because the bound loosens with the number of examples they contribute. Capping each person's contribution, or making each person a single example, gives a guarantee at the level of the person, at some cost in data and accuracy."
@@ -2445,27 +2415,26 @@
       "acronym": "DP-SGD",
       "related_techniques": [
         "federated-learning",
-        "differential-privacy",
-        "learning-adversarially-fair-and-transferable-representations"
+        "differential-privacy"
       ],
       "sample_claims": [
         {
-          "text": "The credit-default model shared with the partner lender was trained with DP-SGD to epsilon 2 and delta 10^-7, with each customer contributing one training example and the budget computed over every training step by the accountant in Opacus.",
+          "text": "The credit-default model shared with the partner lender satisfies differential privacy with epsilon 2 and delta 10^-7 for any one customer.",
           "assuranceGoal": "privacy",
           "domain": "finance"
         },
         {
-          "text": "The published chest X-ray model weights satisfy differential privacy with epsilon 8 and delta 10^-5 with respect to any one patient, and the hyperparameter search run on patient images is included in that budget.",
+          "text": "The published chest X-ray model's privacy guarantee, epsilon 2 and delta 10^-6, covers all of a patient's images together, not each image separately.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         },
         {
-          "text": "Training batches were drawn by Poisson sampling, matching the assumption of the privacy accountant that produced the reported epsilon.",
+          "text": "The model's training code draws each batch by the same random sampling method that the calculation of its reported privacy loss (epsilon) assumes.",
           "assuranceGoal": "privacy",
           "domain": "general"
         },
         {
-          "text": "The skills-tagging model's privacy budget of epsilon 4 per applicant covers the full fine-tuning run and every hyperparameter trial run on applicants' CVs.",
+          "text": "The differential-privacy guarantee stated for the skills-tagging model (epsilon 4, delta 10^-6) includes the privacy cost of every hyperparameter trial run on applicants' CVs.",
           "assuranceGoal": "privacy",
           "domain": "general"
         }
@@ -2474,27 +2443,26 @@
     {
       "slug": "k-anonymity",
       "name": "k-Anonymity",
-      "description": "k-Anonymity is a property that a table of real records about people can be made to satisfy before it is released or shared, in which every record shares its values on the quasi-identifiers with at least k-1 other records, so anyone linking the table to another source on those columns always matches a group of at least k records, which is k people only when each person has one record. Quasi-identifiers are columns that are not names or ID numbers but could be found elsewhere and combined to single a person out, such as date of birth, sex and postcode, and because the data holder chooses them, the protection covers only those columns. To reach a chosen k, each quasi-identifier is coarsened along a hierarchy set in advance (exact age to five-year band, full postcode to district), and the values or records that would still sit in a group smaller than k are suppressed, with a search choosing the coarsening that loses least information. The output is the transformed table of real records made less specific, not artificial ones, together with the k it achieves and a measure of the detail lost. Unlike differential privacy, it gives no bound on what an observer can learn, because it blocks linking on the listed columns but does not stop someone learning a sensitive value that everyone in a group shares.",
+      "description": "Making a table of records about people k-anonymous means changing it before release so that every record has the same values as at least k-1 others on the quasi-identifiers. These are columns that are not names or ID numbers but could be found elsewhere and combined to single a person out, such as date of birth, sex and postcode; the data holder chooses them, and only they are protected. To reach a chosen k, their values are made coarser (generalised) in steps set in advance, such as exact age to five-year band, values or records still in groups smaller than k are removed (suppressed), and a search picks the version that loses least information. The output is the coarser table of real, not artificial, records, with the k achieved and a measure of the detail lost; anyone linking it to another source on those columns matches either no record or at least k records, which is k people only when each person has one record. Unlike differential privacy, it sets no bound on what an observer can learn: it does not stop someone learning a sensitive value that everyone in a group shares.",
       "assurance_goals": [
         "Privacy"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/privacy",
         "assurance-goal-category/privacy/exposure-reduction",
         "data-requirements/access-to-training-data",
         "data-type/tabular",
         "evidence-type/modified-dataset",
         "evidence-type/quantitative-metric",
-        "expertise-needed/privacy-engineering",
-        "expertise-needed/statistics",
-        "expertise-needed/domain-expertise",
         "technique-type/algorithmic",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/data-extraction-or-procurement",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/preprocessing-and-feature-engineering"
+        "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/privacy-engineering",
+        "expertise-needed/domain-expertise"
       ],
       "example_use_cases": [
         {
@@ -2506,7 +2474,7 @@
           "goal": "Privacy"
         },
         {
-          "description": "A motor insurer sharing a claims table with an analytics firm that will build a fraud-detection model applies 10-anonymity to policyholder age, vehicle model and postcode district. Before release it agrees with the firm that the coarser bands still carry enough signal for the model, and it keeps the generalisation scheme so that later releases are generalised from the same scheme rather than a new one.",
+          "description": "A motor insurer sharing a claims table with an analytics firm that will build a fraud-detection model applies 10-anonymity to policyholder age, vehicle model and postcode district. Before release it agrees with the firm that the coarser bands still carry enough signal for the model. It keeps the released table, so that each later release is built from it, with new claims placed in the same bands, and not generalised afresh.",
           "goal": "Privacy"
         }
       ],
@@ -2601,22 +2569,17 @@
       ],
       "sample_claims": [
         {
-          "text": "Every record in the emergency-attendance extract shares its age band, sex, postcode district and attendance week with at least four other records.",
+          "text": "Every record in the emergency-attendance extract has the same age band, sex, postcode district and attendance week as the records of at least four other patients.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         },
         {
-          "text": "The household survey's scientific-use file is 3-anonymous on age band, sex, region and household size, and the number of values suppressed to achieve this is published with the file.",
+          "text": "In the household survey file, every combination of age band, sex, region and household size that occurs is shared by at least three different households.",
           "assuranceGoal": "privacy",
           "domain": "public sector"
         },
         {
-          "text": "The quasi-identifiers used for the release were chosen against a documented list of the public and commercial sources an attacker could link to, and the release is k-anonymous on all of them.",
-          "assuranceGoal": "privacy",
-          "domain": "general"
-        },
-        {
-          "text": "Every later release of the claims data is generalised from the same scheme as the first, as required to stop releases being joined to form groups of fewer than ten policyholders.",
+          "text": "Joining all releases of the claims data leaves every claim sharing its policyholder age band, vehicle group and postcode area with the claims of at least nine other policyholders.",
           "assuranceGoal": "privacy",
           "domain": "finance"
         }
@@ -2625,14 +2588,13 @@
     {
       "slug": "pii-detection-and-redaction-in-training-text",
       "name": "PII Detection and Redaction in Training Text",
-      "description": "PII detection and redaction finds personally identifiable information (PII), such as names, email addresses, phone numbers and account or ID numbers, in a body of text and removes or replaces it before the text is used to train or fine-tune a model, so that the model has fewer personal details to memorise and later reproduce. Presidio, a widely used open-source tool first released by Microsoft and now run as an independent community project, is the reference implementation: each document passes through a set of recognisers, in which a named-entity recognition model (by default an English spaCy model) tags names, places and dates, patterns with checksum or format checks catch structured identifiers such as card and NHS numbers, and nearby words such as 'account' raise a candidate's confidence score. Every detection above a chosen score is then replaced with a placeholder for its type (for example <PERSON>), masked, hashed, encrypted or deleted, and the cleaned corpus goes to training. Because detection is never complete, the procedure ends by measuring recall, the share of identifiers actually caught, for each type on a hand-labelled sample of the same corpus. The evidence it produces is that measured miss rate and the cleaned corpus; unlike differential privacy or synthetic data, it removes real personal details from real text and gives no bound on what remains.",
+      "description": "PII detection and redaction finds personally identifiable information (PII), such as names, email addresses, phone numbers and account numbers, in a body of text and removes or replaces it before a model is trained or fine-tuned on that text, so that the model has fewer personal details to memorise and later reproduce. In Presidio, a widely used open-source tool first released by Microsoft, each document passes through a set of recognisers: a named-entity recognition model (one trained to label names, places and dates in text) and patterns with format or checksum checks for structured identifiers such as card and NHS numbers; nearby words such as 'account' raise a candidate's confidence score. Every detection above a chosen score is replaced with a placeholder for its type (for example <PERSON>), masked, hashed, encrypted or deleted. Because detection is never complete, the procedure ends by measuring recall, the share of identifiers actually caught, for each type on a hand-labelled sample of the same corpus. The output is the cleaned text and its measured miss rate; the text is still real, unlike synthetic data, and, unlike differential privacy, the method gives no mathematical bound on what remains.",
       "assurance_goals": [
         "Privacy"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
         "applicable-models/architecture/neural-networks/transformer/llm",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/privacy",
         "assurance-goal-category/privacy/exposure-reduction",
         "assurance-goal-category/privacy/exposure-reduction/data-minimisation",
@@ -2641,14 +2603,14 @@
         "data-type/text",
         "evidence-type/modified-dataset",
         "evidence-type/quantitative-metric",
-        "expertise-needed/privacy-engineering",
-        "expertise-needed/data-engineering",
-        "expertise-needed/evaluation-design",
         "technique-type/algorithmic",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/data-extraction-or-procurement",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/preprocessing-and-feature-engineering"
+        "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/privacy-engineering",
+        "expertise-needed/data-engineering"
       ],
       "example_use_cases": [
         {
@@ -2669,7 +2631,7 @@
           "description": "Detection always misses some identifiers, and a model can memorise and reproduce what is missed, especially details repeated across many documents. A study that fine-tuned GPT-2 on court judgments and emails scrubbed with Presidio's default tagger and a second recogniser concluded that scrubbing reduces but cannot fully prevent leakage of personal information; Presidio's README gives no guarantee of finding it all. The evidence is a measured miss rate, not proof that none remains."
         },
         {
-          "description": "It finds only the categories it has recognisers for. On a 2022 benchmark of European Court of Human Rights judgments, Presidio's default setup caught about 70 per cent of identifying mentions but only about 45 per cent of direct identifiers, because it did not recognise case numbers, which identify the applicant on their own. Details that identify someone only in combination, such as a job title, employer and town, are not entity types at all, so redacted text can still point to a person."
+          "description": "It finds only the categories it has recognisers for. On a 2022 benchmark of European Court of Human Rights judgments, Presidio's default setup caught about 70 per cent of identifying mentions but only about 45 per cent of direct identifiers, because it did not recognise case numbers, which identify the applicant on their own. By default, Presidio also ignores organisation names and has no recogniser for details such as job title or appearance, which in combination can still point to a person."
         },
         {
           "description": "The default recognisers are built for general English text. Clinical shorthand, other languages, source code and in-house identifier formats need extra recognisers or a different model, and recall measured on one corpus does not carry over to another, so the labelled sample used for the measurement must come from the corpus being cleaned and be kept apart from any tuning of the recognisers."
@@ -2817,32 +2779,197 @@
       ],
       "complexity_rating": 2,
       "computational_cost_rating": 2,
-      "related_techniques": [
-        "training-data-extraction-testing"
-      ],
+      "related_techniques": [],
       "sample_claims": [
         {
-          "text": "Before fine-tuning, names, email addresses, phone numbers and account numbers in all customer-service transcripts were replaced with type placeholders, and recall measured on 500 hand-labelled transcripts was at least 95 per cent for each of these types.",
+          "text": "After redaction, no more than 1 in 200 customer-service transcripts used for fine-tuning still contains a customer's name, email address, phone number or account number.",
           "assuranceGoal": "privacy",
           "domain": "finance"
         },
         {
-          "text": "The rate of undetected patient and clinician names left in the discharge-letter training corpus, measured on a labelled sample drawn from that corpus, is recorded in the data protection impact assessment and is below the limit set by the information governance group.",
+          "text": "In the discharge letters used for training, the redaction step misses the names of patients from minority ethnic groups no more often than other patients' names.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         },
         {
-          "text": "Email addresses, IP addresses, keys and passwords found in the code corpus were replaced with placeholder tokens before training, with precision and recall for each type reported on an annotated test set of files.",
+          "text": "No more than 1 in 1,000 files in the code corpus used for training still contains a person's email address, an IP address, a key or a password.",
           "assuranceGoal": "privacy",
           "domain": "general"
         },
         {
-          "text": "Recall of the redaction step is reported separately for direct identifiers and for details that identify a person only in combination, so that a high overall figure cannot hide missed direct identifiers.",
+          "text": "The redaction step removes at least 95% of the mentions of each identifier type it targets (names, case numbers, phone numbers and addresses) in the court judgments used for training.",
           "assuranceGoal": "privacy",
           "domain": "general"
         }
       ]
+    },
+    {
+      "slug": "data-protection-impact-assessment",
+      "name": "Data Protection Impact Assessment",
+      "acronym": "DPIA",
+      "description": "Before an AI system uses personal data (information about identifiable people), including for training, a data protection impact assessment (DPIA) sets out in writing what harm this could do to them and how to prevent or reduce it. UK and EU law requires one when the use is likely to pose a high risk; the duty falls on the organisation that decides why and how the data is used (the controller). By law, the assessment must describe the use and its purposes, judge whether it is necessary and proportionate (its benefit justifies its effect on people), assess the risks to people and set out measures against them. The controller must also seek advice from its data protection officer, an independent adviser, if it has one. If a high risk would remain, it must consult the data protection regulator before the use begins. Regulators also advise it to consider less intrusive ways, rate the likelihood and severity of each harm, such as disclosure or loss of access to a service, and have a named person approve the result. The outcome is a dated record, kept under review, which shows that privacy was considered, not that it is protected.",
+      "assurance_goals": [
+        "General",
+        "Privacy"
+      ],
+      "tags": [
+        "applicable-models/architecture/model-agnostic",
+        "applicable-models/requirements/no-model-access",
+        "assurance-goal-category/general",
+        "assurance-goal-category/general/governance-and-review",
+        "assurance-goal-category/privacy",
+        "assurance-goal-category/privacy/risk-assessment",
+        "data-requirements/no-special-requirements",
+        "data-type/any",
+        "evidence-type/decision-record",
+        "evidence-type/qualitative-report",
+        "technique-type/process",
+        "lifecycle-stage/project-design",
+        "lifecycle-stage/project-design/project-planning",
+        "lifecycle-stage/project-design/data-extraction-or-procurement",
+        "lifecycle-stage/system-deployment",
+        "lifecycle-stage/system-deployment/system-use-and-monitoring",
+        "lifecycle-stage/other/cross-cutting",
+        "expertise-needed/regulatory-compliance",
+        "expertise-needed/governance-and-audit"
+      ],
+      "example_use_cases": [
+        {
+          "description": "A telecoms company plans to train a customer-service assistant on two years of call transcripts. Its assessment asks whether all of them are needed, and the team cuts the set to six months. It rates the risk that the assistant repeats a customer's details as high, and chooses redaction as the measure, with a limit on the share of names missed. Before launch, tests that try to extract customers' details from the trained model show whether the lower rating it then gave was justified.",
+          "goal": "Privacy"
+        },
+        {
+          "description": "A bus operator considers in-cab cameras that use AI to spot tired drivers, and carries out the assessment before signing a contract. It records the views of drivers' representatives, compares the cameras with changes to shift patterns, and limits the system to live alerts with no video kept. The data protection officer advises against any use in disciplinary cases. The operations director accepts that advice in writing and approves the assessment.",
+          "goal": "General"
+        },
+        {
+          "description": "A schools trust wants a tool that gives pupils feedback on their essays. The assessment finds that the supplier would keep the essays to improve its own model, which the trust's purpose does not need and pupils would not expect. The trust will start only under a contract that bars this reuse and requires deletion after 30 days, and it replaces pupils' names with codes before any essay is sent.",
+          "goal": "Privacy"
+        },
+        {
+          "description": "A bank assessed its fraud-detection model before training it on customers' records. When the team proposes adding the location of customers' phones, the bank reopens the assessment instead of treating the change as a routine update. The risk to customers stays high after every measure the team can offer, so the bank holds the change and consults the regulator. The dated record shows the risk committee what was proposed, what was tried and why the change is on hold.",
+          "goal": "General"
+        }
+      ],
+      "limitations": [
+        {
+          "description": "An assessment shows that privacy was considered, not that it is protected. Its ratings are judgements made before the system runs. Whether a model reveals its training data has to be tested separately, and the rating checked against the result. An assessment can also rest on a legal mistake: in 2020 the Court of Appeal found that South Wales Police's assessment of live facial recognition, made under separate policing law, wrongly assumed that people's right to private life was not infringed."
+        },
+        {
+          "description": "The organisation that wants to use the data does the assessment, rates the risks and approves the result. Unless the law or a regulator's list settles it, it also decides whether one is needed. In general it must consult the regulator only if it finds a high risk remains. In 2026 the UK regulator reported on evidence from over 30 employers about automated recruitment. Several had not seen that they needed one, and most assessments with incomplete risk sections had been signed off anyway."
+        },
+        {
+          "description": "In 2026, UK and EU law set the minimum contents of an assessment but no rule for scoring risks. Two teams can rate the same system differently, so a rating means little unless the rule, and the level that counts as high, were written down first. Teams can also rate the wrong thing: in a 2020 study, UK charity workers who had just been briefed on the method named mainly risks to their organisations, not to the people whose data was used."
+        },
+        {
+          "description": "When a system is bought in, the organisation that must do the assessment may not know what the model was trained on or how it works. By law, its contract must oblige a supplier that handles data only on its instructions to help, but this does not cover a supplier that uses the data for its own purposes. The UK regulator's 2026 report on recruitment found that most assessments covered a supplier's tool and tended to say little about how it worked. Risks inside such a system can go unrated."
+        },
+        {
+          "description": "It covers only the use of personal data, as planned when it was written. A system that uses none needs a different assessment, and new data, a new model version or a new purpose can make the record out of date. Regulators publish lists of uses that need an assessment, but some entries apply only when another risk factor is present. These lists, the guidance and the templates change. Check the current versions for each country whose data protection law applies, not an old template."
+        }
+      ],
+      "resources": [
+        {
+          "title": "UK General Data Protection Regulation, Article 35: Data protection impact assessment",
+          "url": "https://www.legislation.gov.uk/eur/2016/679/article/35",
+          "source_type": "documentation",
+          "authors": [
+            "UK Government"
+          ],
+          "publication_date": "2016-04-27",
+          "citationKey": "UKGovernmentUKGeneralData2016"
+        },
+        {
+          "title": "What are the accountability and governance implications of AI? (Guidance on AI and data protection)",
+          "url": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/artificial-intelligence/guidance-on-ai-and-data-protection/what-are-the-accountability-and-governance-implications-of-ai/",
+          "source_type": "documentation",
+          "authors": [
+            "Information Commissioner's Office"
+          ],
+          "publication_date": "2023-03-15",
+          "citationKey": "informationCommissionerSAccountabilityGovernanceImplications2023"
+        },
+        {
+          "title": "Guidelines on Data Protection Impact Assessment (DPIA) and determining whether processing is \"likely to result in a high risk\" for the purposes of Regulation 2016/679 (wp248rev.01)",
+          "url": "https://www.edpb.europa.eu/documents/guideline/data-protection-impact-assessments-high-risk-processing_en",
+          "source_type": "documentation",
+          "authors": [
+            "Article 29 Data Protection Working Party"
+          ],
+          "publication_date": "2017-10-04",
+          "citationKey": "article29DataProtectionWGuidelinesDataProtection2017"
+        },
+        {
+          "title": "PIA (privacy impact assessment software)",
+          "url": "https://github.com/LINCnil/pia",
+          "source_type": "software_package",
+          "citationKey": "commissionNationaleDeLInPIAPrivacyImpact"
+        },
+        {
+          "title": "Privacy impact assessment: Its origins and development",
+          "url": "https://doi.org/10.1016/j.clsr.2009.02.002",
+          "source_type": "technical_paper",
+          "authors": [
+            "Roger Clarke"
+          ],
+          "publication_date": "2009",
+          "citationKey": "clarkePrivacyImpactAssessment2009"
+        },
+        {
+          "title": "How do we do a DPIA?",
+          "url": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/accountability-and-governance/data-protection-impact-assessments-dpias/how-do-we-do-a-dpia/",
+          "source_type": "tutorial",
+          "authors": [
+            "Information Commissioner's Office"
+          ],
+          "publication_date": "2026-02-18",
+          "citationKey": "informationCommissionerSWeDPIA2026"
+        },
+        {
+          "title": "DPIA in Context: Applying DPIA to Assess Privacy Risks of Cyber Physical Systems",
+          "url": "https://doi.org/10.3390/fi12050093",
+          "source_type": "application_paper",
+          "authors": [
+            "Jane Henriksen-Bulmer",
+            "Shamal Faily",
+            "Sheridan Jeary"
+          ],
+          "publication_date": "2020-05-24",
+          "citationKey": "henriksenBulmerDPIAContextApplying2020"
+        }
+      ],
+      "related_techniques": [
+        "huderia",
+        "algorithm-review-boards"
+      ],
+      "sample_claims": [
+        {
+          "text": "With its safeguards in place, every privacy risk from the call-transcript assistant that is rated 4 or 5 out of 5 for severity is rated 1 out of 5 for likelihood.",
+          "assuranceGoal": "privacy",
+          "domain": "telecommunications"
+        },
+        {
+          "text": "Every type of pupil data that the essay-feedback tool uses has a written reason why the feedback could not be given without it.",
+          "assuranceGoal": "privacy",
+          "domain": "education"
+        },
+        {
+          "text": "No fatigue-detection camera was switched on before the assessment of its risks to drivers' privacy was completed with the data protection officer's recorded advice.",
+          "assuranceGoal": "general",
+          "domain": "transport"
+        },
+        {
+          "text": "Every change in the past year to the fraud model's data sources, purpose or suppliers had its risks to customers' privacy rated before it took effect.",
+          "assuranceGoal": "general",
+          "domain": "finance"
+        },
+        {
+          "text": "Every safeguard that the council's privacy assessment requires of the benefits assistant has a named person responsible for keeping it in place.",
+          "assuranceGoal": "general",
+          "domain": "public sector"
+        }
+      ]
     }
   ],
-  "count": 15
+  "count": 16
 }

@@ -1,7 +1,7 @@
 {
   "slug": "gradient-weighted-class-activation-mapping",
   "name": "Gradient-weighted Class Activation Mapping",
-  "description": "Grad-CAM (Gradient-weighted Class Activation Mapping) draws a heatmap over an image showing which regions most raise a convolutional neural network's score for a chosen class, which need not be the one the model predicted. The last convolutional layer produces a stack of feature maps, each a coarse grid recording where one learned pattern appears. Grad-CAM takes the gradient of the class score with respect to each map (how much the score changes as that map's values change), averages it to give the map a weight, and adds the weighted maps together. It keeps only the positive values, so the result marks regions that count in favour of the class, then enlarges the coarse grid to the image's size and lays it over the image, so the output shows broad regions rather than pixels. In a bias-diagnosis use, the maps are laid over the errors of a classifier already known to err more for one group, to see which image region the model relies on; the group-wise errors and the training-data counts come from separate checks.",
+  "description": "Grad-CAM (Gradient-weighted Class Activation Mapping) draws a heatmap over an image showing which regions most raise a model's score for a chosen class, which need not be the one the model predicted. It was designed for convolutional neural networks, image models that scan a picture with small learned filters and whose last convolutional layer produces feature maps, coarse grids that each record where one learned pattern appears. Grad-CAM weights each map by the average gradient of the class score with respect to it (how much the score changes as the map's values change), adds the weighted maps together and keeps only the positive values, so the result marks regions that count in favour of the class. The grid is then enlarged to the image's size, so the output shows broad regions rather than pixels. In a bias-diagnosis use, the maps are laid over the errors of a classifier already known to err more for some groups, to see which image regions raised the wrong class's score; the group-wise errors and the training-data counts come from separate checks.",
   "assurance_goals": [
     "Explainability",
     "Fairness"
@@ -10,7 +10,6 @@
     "applicable-models/architecture/neural-networks/convolutional",
     "applicable-models/requirements/architecture-specific",
     "applicable-models/requirements/gradient-access",
-    "applicable-models/requirements/white-box",
     "assurance-goal-category/explainability",
     "assurance-goal-category/explainability/attribution-methods/gradient-based",
     "assurance-goal-category/explainability/explains/feature-importance",
@@ -21,17 +20,16 @@
     "assurance-goal-category/explainability/visualization-methods/activation-maps",
     "assurance-goal-category/fairness",
     "assurance-goal-category/fairness/bias-diagnosis",
-    "applicable-models/requirements/model-internals",
     "data-type/image",
     "evidence-type/visualisation",
-    "expertise-needed/ml-engineering",
-    "expertise-needed/deep-learning",
     "explanatory-scope/local",
     "lifecycle-stage/model-development",
     "technique-type/algorithmic",
     "technique-type/visualisation",
     "lifecycle-stage/model-development/model-testing-and-validation",
-    "data-requirements/no-special-requirements"
+    "data-requirements/no-special-requirements",
+    "applicable-models/requirements/model-internals",
+    "expertise-needed/deep-learning"
   ],
   "example_use_cases": [
     {
@@ -44,12 +42,12 @@
     },
     {
       "goal": "Fairness",
-      "description": "A team studying dataset bias fine-tunes an image classifier to separate doctors from nurses in photographs and finds, on a gender-balanced test set, that it errs far more often for one gender. It overlays Grad-CAM on those errors: heat on faces and hairstyles rather than on uniforms or equipment shows the model has learned a gender shortcut, and a count of the training photographs by gender shows why. The team rebalances the photographs, retrains and checks that the heat moves."
+      "description": "A team fine-tunes an image classifier to tell doctors from nurses. On a gender-balanced test set it often labels female doctors as nurses and male nurses as doctors. Grad-CAM on those errors puts the heat on faces and hair, not on uniforms or equipment, which points to a gender shortcut. A count of the training photographs supports this: most doctors are men and most nurses are women. The team rebalances the photographs, retrains, then checks that the errors fall and the heat moves."
     }
   ],
   "limitations": [
     {
-      "description": "Needs the network's gradients and its last convolutional feature maps, so it cannot be run on a model reached only through an API, or on architectures without convolutional layers. The user must also choose which layer to use, and the paper reports that maps become progressively worse for earlier layers (Selvaraju et al., Sec 3)."
+      "description": "Needs the network's gradients and internal feature maps, so it cannot be run on a model reached only through an API. It was designed for networks with convolutional layers. Software such as pytorch-grad-cam adapts it to vision transformers by reshaping a layer's output into a grid, which goes beyond what the original paper tested. The user must also choose the layer, and the paper reports that maps become progressively worse for earlier layers (Selvaraju et al., Sec 3)."
     },
     {
       "description": "The map has the resolution of the last convolutional layer (14 by 14 for VGG-16 and AlexNet), then is enlarged to the image. Small or irregular findings, such as a few-millimetre lesion or a thin sign pole, fall inside one or two cells, so the overlay cannot show whether the model attended to the finding or to its surroundings."
@@ -58,7 +56,7 @@
       "description": "In a chest X-ray benchmark Grad-CAM generally located pathologies better than six other saliency methods but worse than radiologists, with the largest gap for small, complex-shaped findings, and it located them better when the model was confident (Saporta et al., 2022). The overlays are least reliable for the uncertain, hard cases where a reviewer most wants an explanation."
     },
     {
-      "description": "A bright region means features there raise the class score under a local linear approximation, not that the model relied on them. In the paper's own check, Grad-CAM's ranking of image patches agreed only moderately with occlusion, which masks patches and re-scores the image (rank correlation 0.254, Sec 5.3). The ReLU also hides regions that count against the class."
+      "description": "A bright region means that the patterns found there would raise the class score if they became very slightly stronger. It does not mean the model relied on them, since the score might hold up if the region were hidden. In the paper's own check, Grad-CAM's ranking of image patches agreed only weakly with hiding each patch and re-scoring (rank correlation 0.254, where 1 is full agreement, Sec 5.3), though better than three other methods. Regions that count against the class are not shown."
     }
   ],
   "resources": [
@@ -159,27 +157,27 @@
   "acronym": "Grad-CAM",
   "related_techniques": [
     "gradient-saliency",
-    "attention-weight-analysis",
-    "integrated-gradients"
+    "integrated-gradients",
+    "concept-activation-vectors"
   ],
   "sample_claims": [
     {
-      "text": "For the melanoma classifier's validation images, the Grad-CAM region for the predicted class overlaps the clinician-drawn lesion outline in at least the proportion of cases set in the acceptance criteria",
+      "text": "In at least 95% of melanoma images, the area that counts most towards the melanoma classifier's score lies on the lesion and not on clear skin, a ruler or a pen mark.",
       "domain": "healthcare",
       "assuranceGoal": "explainability"
     },
     {
-      "text": "For the traffic sign recogniser's misclassified test images, the Grad-CAM region falls on the sign face and not the background in all but a reported fraction of cases, and each remaining case has been reviewed",
+      "text": "For at least 90% of signs, the part of the sign that most supports the traffic sign recogniser's answer is the same by day and by night.",
       "domain": "autonomous systems",
       "assuranceGoal": "explainability"
     },
     {
-      "text": "The land-cover classifier's Grad-CAM region for each class in the labelled satellite tiles falls on the matching surface type and not on shadows or neighbouring land",
+      "text": "In at least 90% of satellite tiles that show both forest and open water, the land-cover classifier's forest score and water score are raised most by different areas of the tile.",
       "domain": "environmental",
       "assuranceGoal": "explainability"
     },
     {
-      "text": "On the audit images, the retrained doctor-versus-nurse classifier's Grad-CAM regions fall on uniforms and equipment rather than on faces and hair, the cue found on its errors before the training photographs were rebalanced",
+      "text": "Faces and hair supply no more than 10% of the support for either job in the doctor-versus-nurse image classifier's score.",
       "domain": "general",
       "assuranceGoal": "fairness"
     }

@@ -1,7 +1,7 @@
 {
   "slug": "actionable-recourse-audit",
   "name": "Actionable Recourse Audit",
-  "description": "An actionable recourse audit checks whether the people a linear classifier refuses, for example for a loan, a job interview or a public service, could change that decision through actions open to them, and how much they would have to change. The auditor first writes an action set saying which features can change and how: immutable features such as age stay fixed, features such as education level can only rise, and each changeable feature gets bounds and a grid of realistic values. Then, for each refused person in a sample drawn from the population the model will serve, an integer programming solver (optimisation software that searches discrete choices exactly) looks through the permitted actions for the cheapest change that flips the decision, measuring cost as the largest shift, in population percentiles, that the change makes to any one feature, and either returns that action or proves that none exists, which a search that simply fails to find a counterfactual cannot do. The audit reports the share of refused people who have recourse and the distribution of its cost, which can be compared across candidate models or broken down by group, and the same solver can list a refused person's cheapest alternative changes (a 'flipset') for a decision notice. Unlike the Contrastive Explanation Method, which explains one prediction through features that must be present or absent, or Diverse Counterfactual Explanations (DiCE), which searches any model for several alternative inputs that would change one decision, the audit works only on linear models but certifies whether any permitted action exists and summarises the answer across a population.",
+  "description": "An actionable recourse audit checks whether the people refused by a linear classifier (a model that adds up weighted facts about a person and compares the total with a cut-off) could change that decision through actions open to them, and how much change that takes. The auditor writes an action set saying which of those facts, called features, can change and how: age stays fixed, education level can only rise, and others get a range of realistic values. For each refused person in a sample of the population the model will serve, an integer programming solver (optimisation software that searches discrete choices exactly) either finds the lowest-cost permitted change that flips the decision or proves that none exists. Cost is usually the largest move required in any one feature, measured in percentiles of the population, so a cost of 25 means moving past a quarter of people on at least one feature. The audit reports the share of refused people with recourse and the spread of its cost, for comparison across models or groups, and the same solver can list one person's options (a 'flipset') for a decision notice, ranked by a different cost that adds up every change.",
   "assurance_goals": [
     "Transparency",
     "Fairness"
@@ -9,7 +9,6 @@
   "tags": [
     "applicable-models/architecture/linear-models",
     "applicable-models/architecture/linear-models/logistic",
-    "applicable-models/requirements/white-box",
     "assurance-goal-category/transparency",
     "assurance-goal-category/transparency/notice-and-recourse",
     "assurance-goal-category/fairness",
@@ -20,17 +19,18 @@
     "evidence-type/quantitative-metric",
     "evidence-type/fairness-metric",
     "evidence-type/structured-output",
-    "expertise-needed/ml-engineering",
-    "expertise-needed/domain-expertise",
     "technique-type/testing",
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/model-testing-and-validation",
     "lifecycle-stage/system-deployment",
-    "lifecycle-stage/system-deployment/system-use-and-monitoring"
+    "lifecycle-stage/system-deployment/system-use-and-monitoring",
+    "applicable-models/requirements/model-internals",
+    "expertise-needed/domain-expertise",
+    "expertise-needed/ml-engineering"
   ],
   "example_use_cases": [
     {
-      "description": "Before launching a linear model that ranks applications to a housing support scheme, a local authority's analytics team audits recourse on last year's applicants, with age and household size fixed. Its report to the scheme's oversight board gives the share of refused applicants who could qualify through changes the scheme expects, such as completing a tenancy course, and how large those changes are, so the board can decide whether to approve the model.",
+      "description": "Before launching a linear model that decides eligibility for a housing support scheme against a fixed cut-off score, a local authority's analytics team audits recourse on last year's applicants, with age and household size fixed. Its report to the oversight board gives the share of refused applicants who could qualify through changes the scheme expects, such as completing a tenancy course, and how large those changes are, so the board can decide whether to approve the model.",
       "goal": "Transparency"
     },
     {
@@ -48,7 +48,7 @@
   ],
   "limitations": [
     {
-      "description": "The proof that no action exists depends on the model being linear, such as logistic regression, a linear support vector machine or a rule set that can be written in linear form. For tree ensembles or neural networks, a local linear approximation can still suggest actions, which then have to be checked on the real model, but a failure to find one proves nothing, so the share of refused people without recourse is no longer a certified figure."
+      "description": "This audit's proof that no action exists holds only for linear models, such as logistic regression, a linear support vector machine or a linear rule set. For other models a local linear approximation can suggest actions to check on the real model, but failing to find one proves nothing, so the share without recourse is not certified. The authors' software, last released in October 2020, uses features since removed from the Python libraries NumPy and pandas, so needs old versions or rewriting."
     },
     {
       "description": "Every conclusion rests on the action set and cost the auditor chooses. Bounds that are too tight make people appear to lack recourse; loose bounds let a model 'provide' recourse only through drastic changes, which shows only as high cost; and the default cost treats a one-percentile change as equally hard in every feature unless someone who knows the domain sets how much harder some changes are."
@@ -80,7 +80,7 @@
       "title": "actionable-recourse",
       "url": "https://github.com/ustunb/actionable-recourse",
       "source_type": "software_package",
-      "publication_date": "2026-07-11T02:55:36Z",
+      "publication_date": "2020-10-09",
       "citationKey": "ustunActionablerecourse2026",
       "abstract": "python tools to check recourse in linear classification"
     },
@@ -96,27 +96,27 @@
   "computational_cost_rating": 2,
   "related_techniques": [
     "rich-subgroup-fairness-auditing",
-    "demographic-parity-assessment",
-    "conditional-demographic-disparity"
+    "conditional-demographic-disparity",
+    "causal-discrimination-testing"
   ],
   "sample_claims": [
     {
-      "text": "Every refused applicant in the audit sample, drawn from last year's applications to the scheme, has at least one action under the agreed action set that would make them eligible under the deployed model.",
+      "text": "For every refused applicant, at least one change on the scheme's published list of things an applicant can change would make them eligible under its scorecard.",
       "assuranceGoal": "transparency",
       "domain": "public sector"
     },
     {
-      "text": "Under the agreed action set, at least half of the declined applicants in the audit sample have an action that would bring approval while moving no feature by more than 25 percentiles of the applicant population.",
+      "text": "At least half of the credit scorecard's refusals could be reversed by changes within the applicant's control that move them past no more than a quarter of applicants on any one measure.",
       "assuranceGoal": "transparency",
       "domain": "finance"
     },
     {
-      "text": "Among candidates refused by the screening model with similar predicted scores, the median cost of recourse for women is within five percentile points of that for men.",
+      "text": "The share of refused candidates whom no change within their control would get past the screening model is no more than 2 percentage points higher for women than for men.",
       "assuranceGoal": "fairness",
       "domain": "employment"
     },
     {
-      "text": "Each decline letter lists at least one action that would change the decision under the current scorecard, together with the scored features the applicant must keep unchanged.",
+      "text": "Each decline letter lists a set of changes within the applicant's control that would reverse the decision under the current scorecard, or states that no such set exists.",
       "assuranceGoal": "transparency",
       "domain": "finance"
     }

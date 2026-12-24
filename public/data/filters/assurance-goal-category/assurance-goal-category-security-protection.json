@@ -2,7 +2,7 @@
   "tag": {
     "name": "assurance-goal-category/security/protection",
     "slug": "assurance-goal-category-security-protection",
-    "count": 3,
+    "count": 2,
     "category": "assurance-goal-category"
   },
   "techniques": [
@@ -32,7 +32,8 @@
         "technique-type/algorithmic",
         "applicable-models/requirements/white-box",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/system-implementation"
+        "lifecycle-stage/system-deployment/system-implementation",
+        "applicable-models/architecture/neural-networks/convolutional"
       ],
       "example_use_cases": [
         {
@@ -41,7 +42,7 @@
         },
         {
           "goal": "Security",
-          "description": "A bank outsources credit scoring to a third-party cloud host. It encrypts customer financial data under a key that never leaves the bank, so an attacker who breaches the host, or an administrator there, can only copy ciphertexts. The bank checks that the host holds no decryption key and that the chosen parameters meet its required security level."
+          "description": "A bank outsources credit scoring to a third-party cloud host. It encrypts customer financial data under a key that never leaves the bank, so an attacker who breaches the host, or an administrator there, finds only ciphertexts (encrypted values) of that data. The bank checks that the host holds no decryption key and that the chosen parameters meet its required security level. It checks separately that scores are computed correctly, which encryption does not show."
         },
         {
           "goal": "Privacy",
@@ -50,7 +51,7 @@
       ],
       "limitations": [
         {
-          "description": "Computation is typically orders of magnitude slower than on unencrypted data and ciphertexts are much larger, so real-time use, large models and large datasets are often out of reach. A published encrypted logistic regression training run took about 116 minutes on a real-world dataset."
+          "description": "Computation is typically orders of magnitude slower than on unencrypted data and ciphertexts are much larger, so real-time use, large models and large datasets are often out of reach. In a study published in 2018, training a logistic regression model on about 1,000 encrypted records with 10 features took about 116 minutes on a 16-core server."
         },
         {
           "description": "Only some computations are practical. Circuit depth is limited by noise growth unless costly bootstrapping resets it, and comparisons and non-polynomial functions, such as most neural-network activations, must be approximated or quantised to integers, which can lower accuracy compared with the unencrypted model."
@@ -59,7 +60,7 @@
           "description": "The usual security model is an honest-but-curious server. Ciphertexts can be altered, so encryption alone gives no assurance that the server ran the intended computation correctly, and a malicious host could return a wrong result that still decrypts without error."
         },
         {
-          "description": "Encryption protects data during processing, not what the result reveals. Whoever decrypts the output can still learn about the model or the data behind it through attacks such as membership inference, and with the approximate CKKS scheme, sharing decrypted results can enable a key-recovery attack."
+          "description": "Encryption protects inputs and results during processing, not everything around them. A server scoring data with a trained model usually holds that model unencrypted, so the host can see it. Whoever decrypts the output can still learn about the model or its data through attacks such as membership inference (working out whether a person's record was in the training data). With the approximate CKKS scheme, sharing decrypted results can enable a key-recovery attack."
         },
         {
           "description": "Correct use needs cryptographic expertise. Choosing scheme parameters, encodings and noise budgets wrongly can leave the system insecure or stop results decrypting correctly, and the right choices differ by scheme and library."
@@ -144,27 +145,22 @@
       "complexity_rating": 5,
       "computational_cost_rating": 5,
       "related_techniques": [
-        "zero-knowledge-proof-of-model-inference",
-        "federated-learning"
+        "federated-learning",
+        "zero-knowledge-proof-of-model-inference"
       ],
       "sample_claims": [
         {
-          "text": "The cloud provider processes the hospital's patient records only in encrypted form and holds no key that can decrypt them",
+          "text": "The cloud analysis service keeps the hospital's patient records encrypted at every step, including while it computes on them.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "Individual-level genotype data stay encrypted at every stage on the analysis server, and only the aggregate association statistics are ever decrypted",
-          "domain": "healthcare",
-          "assuranceGoal": "privacy"
-        },
-        {
-          "text": "A breach of the third-party hosting environment exposes only ciphertexts of the bank's customer data, because the secret key never leaves the bank",
+          "text": "The secret key that decrypts the bank's customer data is never present on the third-party hosting company's systems.",
           "domain": "finance",
           "assuranceGoal": "security"
         },
         {
-          "text": "Encrypted queries sent to the hosted model reveal neither the client's inputs nor the predictions to the operator, even to an administrator with full access to the server's memory and storage",
+          "text": "The hosted model's predictions stay unreadable on the server that computes them, even to an administrator with full access to its memory and storage.",
           "domain": "general",
           "assuranceGoal": "security"
         }
@@ -180,7 +176,6 @@
       "tags": [
         "applicable-models/architecture/neural-networks",
         "applicable-models/paradigm/supervised",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/security",
         "assurance-goal-category/security/protection",
         "data-requirements/access-to-training-data",
@@ -188,12 +183,13 @@
         "technique-type/algorithmic",
         "evidence-type/quantitative-metric",
         "evidence-type/model-artefact",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/security",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/system-use-and-monitoring"
+        "lifecycle-stage/system-deployment/system-use-and-monitoring",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/cryptography"
       ],
       "example_use_cases": [
         {
@@ -205,7 +201,7 @@
           "goal": "Security"
         },
         {
-          "description": "In a licensing dispute over a satellite-imagery land-use classifier used by a local authority, the developer opens its pre-release commitments to an independent expert, who queries the disputed model's prediction service with the trigger images and reports the match rate against a threshold agreed in advance, without either party handing over model weights.",
+          "description": "In a licensing dispute over a satellite-imagery land-use classifier used by a local authority, the developer opens its pre-release commitments to the independent expert who had issued its trigger images and labels. The expert checks that they match, queries the disputed model's prediction service with the trigger images and reports the match rate against a threshold agreed in advance, without either party handing over model weights.",
           "goal": "Security"
         }
       ],
@@ -214,13 +210,13 @@
           "description": "Removal attacks defeat it in practice. A systematic evaluation of published schemes, trigger-set schemes among them, found none robust against adaptive removal attacks or known ways of deriving a surrogate model, and in the originating paper re-training all layers sharply reduced trigger-set accuracy in models watermarked by fine-tuning. A failed verification does not show a model was not copied, and a robustness claim holds only for the attacks tested."
         },
         {
-          "description": "It evidences copying of the model, not theft through its prediction interface, and needs query access to the suspect. A copy trained on the deployed model's answers (model extraction or distillation) need never see the trigger inputs, and a systematic evaluation found these schemes fail against such surrogates, so extraction needs other defences. A copy used only inside its owner's organisation, or not exposed to queries, cannot be tested at all."
+          "description": "It evidences copying of the model, not theft through its prediction interface. A copy trained on the model's answers (extraction or distillation) need never see the triggers, and a systematic evaluation found these schemes fail against such copies, so extraction needs other defences. A copy adapted to a different set of classes will probably fail the test too, because the assigned labels may no longer exist. A copy used only in-house, or not open to queries, cannot be tested at all."
         },
         {
-          "description": "Verification reveals the secret. Sending trigger inputs to a suspect's interface, or showing them to an arbiter, exposes them; an adversary who learns them can fine-tune them away or filter those queries, so verification is in effect single-use unless several trigger sets were embedded or a zero-knowledge protocol is used, both of which the originating paper describes and both of which add work."
+          "description": "Verification reveals the secret. Sending trigger inputs to a suspect's interface, or showing them to an arbiter, exposes them, and an adversary who learns them can train them away or filter those queries. Verification is in effect single-use unless several trigger sets are embedded, and too many would harm accuracy. The originating paper also sketches a zero-knowledge protocol (proof without revealing the triggers) but leaves a practical version as an open problem."
         },
         {
-          "description": "Without commitments lodged before release the evidence is weak: whoever holds a copy can embed a second trigger set of their own and claim ownership. In the originating paper's experiments the second set was much less durable under fine-tuning than the first, but that helps only an owner who can show its commitments existed before the disputed model did."
+          "description": "Without commitments lodged before release the evidence is weak: anyone holding a copy can embed and claim a second trigger set, though in the original tests it was less durable than the first. Commitments do not stop a dishonest claimant. One study committed in advance to crafted inputs that independent models also matched, and its false claims succeeded. Before treating a match as proof, an arbiter must know how the triggers were chosen, for example by issuing them before release."
         },
         {
           "description": "The scheme and its evaluations cover image classifiers that the owner can train or fine-tune with access to the training data. Generative and language models need different designs, and the threshold must reflect the number of classes: an unwatermarked model matched 7.0% of trigger labels on 10-class CIFAR-10 but 1.0% on 100-class CIFAR-100, so chance agreement is far higher with few classes."
@@ -270,7 +266,6 @@
           "title": "WatermarkNN (PyTorch implementation of Adi et al. 2018)",
           "url": "https://github.com/adiyoss/WatermarkNN",
           "source_type": "software_package",
-          "publication_date": "2026-09-16T15:01:21Z",
           "citationKey": "adiWatermarkNNPyTorchImplementation2026",
           "abstract": "Watermarking Deep Neural Networks (USENIX 2018)"
         },
@@ -290,164 +285,36 @@
         }
       ],
       "related_techniques": [
-        "model-signing",
-        "adversarial-training-evaluation"
+        "data-poisoning-detection"
       ],
       "sample_claims": [
         {
-          "text": "The released model carries a trigger-set watermark whose trigger inputs and labels were committed to, and the commitments lodged, before release",
+          "text": "The trigger images and labels that mark the released classifier as its owner's match the sealed, dated record of them that the owner lodged before release.",
           "domain": "general",
           "assuranceGoal": "security"
         },
         {
-          "text": "Embedding the watermark reduced the diagnostic model's test accuracy by no more than the tolerance agreed with the clinical safety team",
+          "text": "The watermarked diagnostic model still returns the assigned label for at least 80% of a second set of secret trigger images after an attacker retrains it to undo the effect of the first set.",
           "domain": "healthcare",
           "assuranceGoal": "security"
         },
         {
-          "text": "The watermark remained verifiable above the decision threshold after each fine-tuning and pruning attack in the stated threat model",
+          "text": "The watermarked classifier still gives at least 80% of its secret ownership-marking images their assigned label after all its layers are fine-tuned on new images for the same task.",
           "domain": "general",
           "assuranceGoal": "security"
         },
         {
-          "text": "Models trained independently on the same task matched the trigger labels at no more than chance level, giving the verification threshold a measured margin against false ownership claims",
+          "text": "Independently trained classifiers for the same ten-class task each give the assigned label for no more than 30% of the watermark's trigger images.",
           "domain": "general",
           "assuranceGoal": "security"
         },
         {
-          "text": "Ownership of the licensed model can be demonstrated to an independent arbiter through prediction queries alone, without disclosing either party's model weights",
+          "text": "The licensed classifier gives the owner's chosen label to at least 95% of the secret images that the owner trained it to recognise as proof of ownership.",
           "domain": "public sector",
           "assuranceGoal": "security"
         }
       ]
-    },
-    {
-      "slug": "model-signing",
-      "name": "Model Signing",
-      "description": "Model signing lets the publisher of a machine-learning model attach a cryptographic signature to the model's files, so that anyone who later loads them can check who released them and that no file has changed since. Under the Open Source Security Foundation's Model Signing (OMS) specification and its reference tool, model-signing, the publisher computes a hash (a short fingerprint that changes if a single byte of the file changes) of every file in the model directory, such as weights, configuration, tokeniser and any dataset files kept with them, lists the hashes in a sorted manifest and signs the manifest, producing a detached signature file kept beside the model. The signature can be made with the publisher's own key, with a certificate from an organisation's certificate authority, or through Sigstore, which issues a short-lived certificate tied to a verified online identity, such as a person's account or a build pipeline's, and records each signing event in a transparency log, an append-only record that can be inspected afterwards. Before loading, the consumer verifies the signature against the signer it expects, recomputes every hash and rejects the model if any listed file differs or is missing or, unless that check is switched off, an unlisted file has appeared, so the evidence is a pass or fail tied to a named signer and an exact set of files. Unlike the unsigned file hashes kept by data-versioning tools, it shows who stands behind the files, and unlike a watermark, which is trained into the weights so that it survives in an altered copy, it is broken by any change; it says nothing about how the model behaves or what it was trained on.",
-      "assurance_goals": [
-        "Security"
-      ],
-      "tags": [
-        "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/white-box",
-        "assurance-goal-category/security",
-        "assurance-goal-category/security/protection",
-        "data-requirements/no-special-requirements",
-        "data-type/any",
-        "evidence-type/audit-record",
-        "expertise-needed/security",
-        "expertise-needed/software-engineering",
-        "technique-type/algorithmic",
-        "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-selection-and-training",
-        "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/system-implementation",
-        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning"
-      ],
-      "example_use_cases": [
-        {
-          "description": "A bank's machine-learning platform team signs each model at the end of its training pipeline, using the pipeline's own workload identity through Sigstore, and configures its model-serving cluster to load only models whose signature verifies against that identity. Its security team watches the transparency log for signing events under that identity that match no approved release, to decide whether a model reached production outside the release process.",
-          "goal": "Security"
-        },
-        {
-          "description": "A vehicle maker's perception team downloads a pretrained object detector from a supplier catalogue that signs every model it publishes. Before fine-tuning, it verifies the download against the supplier's published certificate and files the verification output in its supplier-acceptance record, so later reviews can show exactly which files the work started from.",
-          "goal": "Security"
-        },
-        {
-          "description": "A hospital's imaging department receives quarterly updates to a vendor's chest X-ray triage model. Its clinical engineering team verifies each update against the vendor's certificate and rejects any update whose signature fails, or that contains a file the signature does not cover, before it enters the clinical validation environment.",
-          "goal": "Security"
-        },
-        {
-          "description": "A public research institute releases an open model together with the test set behind its published benchmark, signing both in one bundle, so that a laboratory re-running the benchmark can confirm that the weights and the test data are byte for byte the ones the institute released before comparing its results with the published ones.",
-          "goal": "Security"
-        }
-      ],
-      "limitations": [
-        {
-          "description": "It shows who released the files and that they have not changed, nothing more. A model carrying a malicious pickle payload, a backdoor or the effects of poisoned training data verifies perfectly if its publisher signed it, whether through carelessness or because the publisher's own pipeline was compromised before signing. The originating paper states that signing tells the user nothing about what a model does or how it was produced, so content checks are still needed."
-        },
-        {
-          "description": "A valid signature is only as good as the consumer's check of who made it. A model signed with an attacker's own identity, or by an account named to look like a well-known organisation (a documented attack on model hubs), verifies cleanly unless the verifier insists on the specific identity, certificate or public key it expects. Consumers need a maintained list of trusted signers for each model source."
-        },
-        {
-          "description": "A stolen signing key, or a compromised account at the identity provider used for Sigstore signing, produces valid signatures. With Sigstore every signature is recorded in a transparency log, so a publisher that monitors the log for its own identity can spot signatures it did not make; with the key and certificate methods the specification does not require a log entry, so misuse of a key may go unnoticed."
-        },
-        {
-          "description": "Any change to the files breaks verification, including legitimate ones such as quantisation, conversion to another file format or adding a file. Each derived model needs a new signature from whoever produced it, and that signature says nothing about how the derivative relates to the signed original; recording that relationship needs a separate provenance record, such as the pedigree section of an ML-BOM."
-        },
-        {
-          "description": "It protects only where verification is enforced. Most models on public hubs are unsigned (fewer than 2% of Hugging Face models used the hub's GPG commit-signing option, per studies the originating paper cites), and an unchecked signature protects nobody. Verification re-hashes every file, and hashing dominates the cost: a 1 TB file took about 13 minutes on a 128-vCPU server in the originating paper's benchmark, which matters if very large models are verified at every load."
-        }
-      ],
-      "resources": [
-        {
-          "title": "OpenSSF Model Signing (OMS) Specification, Version 1.0",
-          "url": "https://github.com/ossf/model-signing-spec/blob/main/spec/v1.0.md",
-          "source_type": "documentation",
-          "citationKey": "OpenSSFModelSigning"
-        },
-        {
-          "title": "model-transparency (model-signing package)",
-          "url": "https://github.com/sigstore/model-transparency",
-          "source_type": "software_package",
-          "citationKey": "ModeltransparencyModelsigningPackage",
-          "abstract": "Supply chain security for ML. Contribute to sigstore/model-transparency development by creating an account on GitHub."
-        },
-        {
-          "title": "Position: Machine Learning Models Have a Supply Chain Problem",
-          "url": "https://proceedings.mlr.press/v267/meiklejohn25a.html",
-          "source_type": "technical_paper",
-          "authors": [
-            "Sarah Meiklejohn",
-            "Hayden Blauzvern",
-            "Mihai Maruseac",
-            "Spencer Schrock",
-            "Laurent Simon",
-            "Ilia Shumailov"
-          ],
-          "publication_date": "2025-10-06",
-          "citationKey": "meiklejohnPositionMachineLearning2025",
-          "abstract": "Powerful machine learning (ML) models are now readily available online, which creates exciting possibilities for users who lack the deep technical expertise or substantial computing resources needed to develop them. On the other hand, this type of open ecosystem comes with many risks. In this paper, we argue that the current ecosystem for open ML models contains significant supply-chain risks, some of which have been exploited already in real attacks. These include an attacker replacing a model with something malicious (e.g., malware), or a model being trained using a vulnerable version of a framework or on restricted or poisoned data. We then explore how Sigstore, a solution designed to bring transparency to open-source software supply chains, can be used to bring transparency to open ML models, in terms of enabling model publishers to sign their models and prove properties about the datasets they use."
-        },
-        {
-          "title": "Model signing with model_signing (demo notebook)",
-          "url": "https://github.com/sigstore/model-transparency/blob/main/docs/demo.ipynb",
-          "source_type": "tutorial",
-          "citationKey": "ModelSigningModel_signing",
-          "abstract": "Supply chain security for ML. Contribute to sigstore/model-transparency development by creating an account on GitHub."
-        }
-      ],
-      "complexity_rating": 2,
-      "computational_cost_rating": 2,
-      "related_techniques": [
-        "malicious-model-file-scanning",
-        "trigger-set-model-watermarking",
-        "zero-knowledge-proof-of-model-inference"
-      ],
-      "sample_claims": [
-        {
-          "text": "Only model files whose signature verifies against the approved release identity are loaded by the production inference service.",
-          "assuranceGoal": "security",
-          "domain": "finance"
-        },
-        {
-          "text": "The model deployed in the clinical system is identical to the files signed by the vendor's release identity, with no file added, removed or changed.",
-          "assuranceGoal": "security",
-          "domain": "healthcare"
-        },
-        {
-          "text": "Every signing event recorded in the transparency log under the organisation's signing identity corresponds to an approved model release.",
-          "assuranceGoal": "security",
-          "domain": "general"
-        },
-        {
-          "text": "The pretrained detector used as the starting point for fine-tuning was verified against the supplier's published certificate before any training began.",
-          "assuranceGoal": "security",
-          "domain": "autonomous systems"
-        }
-      ]
     }
   ],
-  "count": 3
+  "count": 2
 }

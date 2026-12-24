@@ -1,7 +1,7 @@
 {
   "slug": "differentially-private-stochastic-gradient-descent",
   "name": "Differentially Private Stochastic Gradient Descent",
-  "description": "Differentially private stochastic gradient descent (DP-SGD) trains a neural network, or another model fitted by gradient descent, so that the finished model carries a formal differential privacy guarantee about the individual examples it was trained on. Differential privacy is more often applied by adding calibrated noise to the answer of a query or to a published statistic; DP-SGD instead changes the training algorithm itself. At each step it draws a random batch, computes the gradient (the direction in which an example pushes the model's parameters) separately for every example, scales down any gradient longer than a fixed clipping bound, adds Gaussian noise proportional to that bound to the sum, and updates the model with the noisy average, so that no single example can move the model by much and what influence remains is masked. A privacy accountant adds up the privacy cost of every step from the noise level, the sampling rate and the number of steps, and reports the total as epsilon and delta: epsilon limits how much more likely any trained model is with a given example in the training data than without it, and delta is a small probability that this limit fails. The output is a trained model with a stated (epsilon, delta) guarantee, which also covers anything later computed from the model, including its predictions.",
+  "description": "Differentially private stochastic gradient descent (DP-SGD) trains a neural network, or another model fitted by gradient descent such as logistic regression, with a formal limit, called differential privacy, on what the model can reveal about any one training example; without it, attackers have sometimes detected whether a record was used in training, or extracted training data. Differential privacy often adds noise to a published statistic; DP-SGD changes the training itself. At each step it draws a random batch, computes each example's gradient separately (the direction in which it pushes the model's parameters), scales down any gradient longer than a clipping bound, adds random (Gaussian) noise proportional to that bound to the sum, and updates the model with the noisy average, so no example moves it far and the noise masks what remains. A privacy accountant adds up the privacy cost of every step and reports epsilon and delta: epsilon limits how much including one example can change the chance of any given model, so a smaller epsilon reveals less, and delta is the small chance this limit fails. The output is a model with an (epsilon, delta) guarantee, which also covers anything later computed from it alone, including its predictions.",
   "assurance_goals": [
     "Privacy"
   ],
@@ -16,16 +16,15 @@
     "data-type/any",
     "evidence-type/privacy-guarantee",
     "evidence-type/model-artefact",
-    "expertise-needed/privacy-engineering",
-    "expertise-needed/ml-engineering",
-    "expertise-needed/deep-learning",
     "technique-type/algorithmic",
     "lifecycle-stage/model-development",
-    "lifecycle-stage/model-development/model-selection-and-training"
+    "lifecycle-stage/model-development/model-selection-and-training",
+    "expertise-needed/privacy-engineering",
+    "expertise-needed/ml-engineering"
   ],
   "example_use_cases": [
     {
-      "description": "A retail bank wants to give a credit-default model to a partner lender, which will hold the model weights. Its data science team trains the model with DP-SGD in Opacus, with each customer contributing one training example so that the guarantee protects a customer, targets epsilon 2 at a delta below one over the number of customers, and records the noise multiplier, clipping bound, sampling rate and accountant output in the model's release file.",
+      "description": "A retail bank plans to give a credit-default model to a partner lender, which will hold its weights. Its data team trains it with DP-SGD in Opacus, with one training example per customer so the guarantee protects customers. It targets epsilon 2, sets delta well below one over the number of customers (NIST guidance recommends at most one over its square), and records in the release file the clipping bound, noise level, whether secure noise was on, sampling method and rate, and accountant output.",
       "goal": "Privacy"
     },
     {
@@ -42,7 +41,7 @@
       "description": "Clipping and noise reduce accuracy, and the reduction is not shared evenly: classes and groups that are rare in the training data lose the most, so a private model can widen an existing accuracy gap between groups. In the original experiments the drop at epsilon 8 was about 1 percentage point on handwritten digits but about 7 on a harder ten-class image task. Accuracy should be reported per group, and pretraining on public data or more training data is often needed to keep the cost acceptable."
     },
     {
-      "description": "The stated epsilon holds only if the code matches the accountant's assumptions. The usual accountants assume each batch is drawn by including every example independently at random, but many pipelines shuffle the data and cut it into fixed batches; an audit of models trained that way measured privacy loss up to four times the epsilon they reported. A claim should name the sampling method and accountant, and differential privacy auditing can test the figure empirically."
+      "description": "The stated epsilon holds only if the code matches the accountant's assumptions. Most accountants assume each example joins a batch independently at random (Poisson sampling), but many pipelines shuffle data into fixed batches; an audit of such models found privacy loss up to four times the reported epsilon. Noise must also be hard to predict, and Opacus leaves its secure noise mode off by default. A claim should name the sampling method, accountant and noise mode; auditing can test the figure."
     },
     {
       "description": "The guarantee protects one training example, not one person. If a patient has ten admissions or a customer hundreds of messages in the training set, their protection is much weaker than epsilon suggests, because the bound loosens with the number of examples they contribute. Capping each person's contribution, or making each person a single example, gives a guarantee at the level of the person, at some cost in data and accuracy."
@@ -131,27 +130,26 @@
   "acronym": "DP-SGD",
   "related_techniques": [
     "federated-learning",
-    "differential-privacy",
-    "learning-adversarially-fair-and-transferable-representations"
+    "differential-privacy"
   ],
   "sample_claims": [
     {
-      "text": "The credit-default model shared with the partner lender was trained with DP-SGD to epsilon 2 and delta 10^-7, with each customer contributing one training example and the budget computed over every training step by the accountant in Opacus.",
+      "text": "The credit-default model shared with the partner lender satisfies differential privacy with epsilon 2 and delta 10^-7 for any one customer.",
       "assuranceGoal": "privacy",
       "domain": "finance"
     },
     {
-      "text": "The published chest X-ray model weights satisfy differential privacy with epsilon 8 and delta 10^-5 with respect to any one patient, and the hyperparameter search run on patient images is included in that budget.",
+      "text": "The published chest X-ray model's privacy guarantee, epsilon 2 and delta 10^-6, covers all of a patient's images together, not each image separately.",
       "assuranceGoal": "privacy",
       "domain": "healthcare"
     },
     {
-      "text": "Training batches were drawn by Poisson sampling, matching the assumption of the privacy accountant that produced the reported epsilon.",
+      "text": "The model's training code draws each batch by the same random sampling method that the calculation of its reported privacy loss (epsilon) assumes.",
       "assuranceGoal": "privacy",
       "domain": "general"
     },
     {
-      "text": "The skills-tagging model's privacy budget of epsilon 4 per applicant covers the full fine-tuning run and every hyperparameter trial run on applicants' CVs.",
+      "text": "The differential-privacy guarantee stated for the skills-tagging model (epsilon 4, delta 10^-6) includes the privacy cost of every hyperparameter trial run on applicants' CVs.",
       "assuranceGoal": "privacy",
       "domain": "general"
     }

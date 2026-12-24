@@ -1,7 +1,7 @@
 {
   "slug": "adversarial-debiasing",
   "name": "Adversarial Debiasing",
-  "description": "Adversarial debiasing trains a model so that its predictions carry as little information as possible about a protected attribute, such as sex or race. Two neural networks are trained together, a predictor that learns the main task, such as estimating default risk, and an adversary that tries to guess each person's protected attribute from the predictor's output. The predictor is updated to stay accurate while making the adversary's guesses fail, which pushes its outputs towards equal rates of favourable outcomes across groups (demographic parity). If the adversary is also given the true label, the predictor is penalised only for information about the attribute beyond what the label carries, which targets equal error rates across groups (equalised odds). The method needs the protected attribute for every training example and a model trained by gradient descent.",
+  "description": "Adversarial debiasing trains a model so that its predictions carry as little information as possible about a protected attribute, such as sex or race. Two models are trained together, a predictor that learns the main task, such as estimating default risk, and an adversary that tries to guess each person's protected attribute from the predictor's output. The predictor is updated to stay accurate while making the adversary's guesses fail, which pushes its outputs towards equal rates of favourable outcomes across groups (demographic parity). If the adversary is also given the true label, the predictor is penalised only for information about the attribute beyond what the label carries, which targets equal error rates across groups (equalised odds). The predictor can be any model trained by gradient descent (repeated small adjustments that reduce the model's error), such as a neural network or logistic regression but not an ordinary decision tree, and the adversary needs training examples labelled with the protected attribute.",
   "assurance_goals": [
     "Fairness"
   ],
@@ -22,7 +22,8 @@
     "technique-type/algorithmic",
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/model-selection-and-training",
-    "evidence-type/model-artefact"
+    "evidence-type/model-artefact",
+    "applicable-models/architecture/linear-models/logistic"
   ],
   "example_use_cases": [
     {
@@ -40,19 +41,19 @@
   ],
   "limitations": [
     {
-      "description": "The adversary only sees what it is given, usually the predictor's score and, for equalised odds, the true label. The method therefore targets one output-level criterion and gives no assurance that hidden layers are free of protected-attribute information, or that a different criterion holds."
+      "description": "The adversary only sees what it is given, usually the predictor's score and, for equalised odds, the true label. The method therefore targets one output-level criterion and gives no assurance that another criterion holds, or that hidden layers are free of protected-attribute information. The AIF360 software toolkit always gives the adversary the true label, so it targets equalised odds and has no setting for demographic parity."
     },
     {
-      "description": "Needs the protected attribute for every training example, so it cannot be used where that attribute was never collected or may not be held."
+      "description": "The adversary needs training examples labelled with the protected attribute, so the method cannot be used where that attribute was never collected or may not be held. The AIF360 toolkit expects it for every training example. Partial labels may be enough with custom code: in one study of a related method, on a single census income dataset, knowing the attribute for only 500 people (1.5% of the training data) improved fairness measures in most of the set-ups tried."
     },
     {
       "description": "Demographic parity and equalised odds generally cannot both be met, so one must be chosen before training. Equal error rates can also come from worsening one group's rates: in the original Adult income experiment, the false-positive rate for women rose from 0.025 to 0.065."
     },
     {
-      "description": "Training two networks against each other is unstable. The weight given to the adversary has to be tuned (adversary_loss_weight in AIF360), and a wrong setting can make training diverge or leave the result closer to a different criterion than the one intended."
+      "description": "Training two models against each other is unstable. The weight given to the adversary has to be tuned (adversary_loss_weight in AIF360), and a wrong setting can make training diverge or leave the result closer to a different criterion than the one intended."
     },
     {
-      "description": "The paper's guarantee that outputs meet the chosen criterion holds only if both networks converge and the adversary is strong enough. A weak adversary leaves bias in place, and the convexity assumptions behind the proof do not hold for typical neural networks, so fairness has to be checked on held-out data after training."
+      "description": "The original paper's guarantee that outputs meet the chosen criterion holds only if both models converge and the adversary is strong enough. A weak adversary leaves bias in place, and the convexity assumptions behind the proof do not hold for typical neural networks, so fairness has to be checked on held-out data after training."
     }
   ],
   "resources": [
@@ -73,21 +74,6 @@
       "publication_date": "2018-08-22",
       "citationKey": "trusted-aiAIF3602018",
       "abstract": "A comprehensive set of fairness metrics for datasets and machine learning models, explanations for these metrics, and algorithms to mitigate bias in datasets and models."
-    },
-    {
-      "title": "On the Fairness ROAD: Robust Optimization for Adversarial Debiasing",
-      "url": "https://openreview.net/forum?id=xnhvVtZtLD",
-      "source_type": "technical_paper",
-      "authors": [
-        "Vincent Grari",
-        "Thibault Laugel",
-        "Tatsunori B. Hashimoto",
-        "S. Lamprier",
-        "Marcin Detyniecki"
-      ],
-      "publication_date": "2023",
-      "citationKey": "grariFairnessROADRobust2023",
-      "abstract": "In the field of algorithmic fairness, significant attention has been put on group fairness criteria, such as Demographic Parity and Equalized Odds. Nevertheless, these objectives, measured as global averages, have raised concerns about persistent local disparities between sensitive groups. In this work, we address the problem of local fairness, which ensures that the predictor is unbiased not only in terms of expectations over the whole population, but also within any subregion of the feature space, unknown at training time. To enforce this objective, we introduce ROAD, a novel approach that leverages the Distributionally Robust Optimization (DRO) framework within a fair adversarial learning objective, where an adversary tries to infer the sensitive attribute from the predictions. Using an instance-level re-weighting strategy, ROAD is designed to prioritize inputs that are likely to be locally unfair, i.e. where the adversary faces the least difficulty in reconstructing the sensitive attribute. Numerical experiments demonstrate the effectiveness of our method: it achieves Pareto dominance with respect to local fairness and accuracy for a given global fairness level across three standard datasets, and also enhances fairness generalization under distribution shift."
     },
     {
       "title": "Mitigating Unwanted Biases with Adversarial Learning",
@@ -128,28 +114,28 @@
   "complexity_rating": 4,
   "computational_cost_rating": 3,
   "related_techniques": [
+    "prejudice-remover-regulariser",
     "learning-adversarially-fair-and-transferable-representations",
-    "exponentiated-gradient-reduction",
-    "prejudice-remover-regulariser"
+    "exponentiated-gradient-reduction"
   ],
   "sample_claims": [
     {
-      "text": "On held-out data, the shortlisting model's selection rates differ between gender groups by no more than the agreed tolerance, and its accuracy is within the agreed margin of the unconstrained model.",
+      "text": "The shortlisting model selects women at between 95% and 105% of the rate at which it selects men.",
       "domain": "employment",
       "assuranceGoal": "fairness"
     },
     {
-      "text": "The default-risk model's false-positive and false-negative rates differ between age bands by no more than the agreed tolerance on held-out data.",
+      "text": "Among customers who repay, the share that the default-risk model wrongly scores as high risk differs by no more than 3 percentage points between any two age bands.",
       "domain": "finance",
       "assuranceGoal": "fairness"
     },
     {
-      "text": "The COVID-19 screening model's error rates are similar across ethnic groups in each external hospital cohort, with negative predictive value above the clinical threshold set for screening.",
+      "text": "Among patients who have COVID-19, the share that the screening model misses differs by no more than 3 percentage points between any two ethnic groups.",
       "domain": "healthcare",
       "assuranceGoal": "fairness"
     },
     {
-      "text": "Compared with the same model trained without the adversary, the model's gap on the chosen fairness criterion is smaller on held-out data, at a reported cost in accuracy.",
+      "text": "The job-advert model's scores reveal whether a user is a woman or a man with a balanced accuracy of no more than 53%, where guessing gives 50%.",
       "domain": "general",
       "assuranceGoal": "fairness"
     }

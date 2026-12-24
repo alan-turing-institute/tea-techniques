@@ -1,7 +1,7 @@
 {
   "slug": "metamorphic-testing",
   "name": "Metamorphic Testing",
-  "description": "Metamorphic testing checks a model or AI system without needing the correct output for each test input, by checking that the outputs for related inputs stand in a relation that must hold if the system works as intended. The tester first writes metamorphic relations from knowledge of the task, each pairing a change to the input with the change it should cause in the output, or with no change: adding fog to a road image should leave a steering prediction within a set tolerance, adding a few stray sensor points outside the road area should not remove any detected obstacle, and rotating a whole flight scenario should leave its outcome unchanged. Existing test inputs (source cases) are transformed into follow-up inputs according to each relation, the system is run on both, and each pair is checked, with numeric outputs often allowed a tolerance. A violation points to a fault or unwanted behaviour without any labelled answer, unless the relation itself is wrong; the output is the violation rate for each relation with the failing pairs, and a relation that holds on every pair shows only that the outputs agree with each other, not that they are right. Prompt robustness testing and causal discrimination testing in this catalogue each apply one family of invariance relations (meaning-preserving changes to a prompt, and a change of protected attribute), and prompt robustness testing also scores the answers against known ones; metamorphic testing is the general procedure for writing and checking any such relation, including relations that say how the output should change, and needs no known answers.",
+  "description": "Metamorphic testing checks an AI system without needing the correct output for each test input, by checking that outputs for related inputs stand in a relation that must hold if the system works as intended. The tester first writes these metamorphic relations from knowledge of the task, each pairing a change to the input with the change, if any, it should cause in the output: adding fog to a road image should leave a steering prediction within a set tolerance. Existing test inputs (source cases) are changed into follow-up inputs, the system is run on both, and each pair is checked. The output is the violation rate for each relation, with the failing pairs: a violation points to a fault or unwanted behaviour unless the relation itself is wrong, while a relation that always holds shows only that outputs agree with each other, not that they are right. This catalogue's prompt robustness and causal discrimination tests each apply one family of relations where the output should not change, the first also using known answers; metamorphic testing covers any relation. CheckList, a published method, applies relations to language systems skill by skill; its known-answer tests are a different kind of check.",
   "assurance_goals": [
     "Reliability"
   ],
@@ -13,12 +13,11 @@
     "data-requirements/test-scenarios",
     "data-type/any",
     "evidence-type/quantitative-metric",
-    "expertise-needed/domain-expertise",
-    "expertise-needed/evaluation-design",
-    "expertise-needed/software-engineering",
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/model-testing-and-validation",
-    "technique-type/testing"
+    "technique-type/testing",
+    "expertise-needed/domain-expertise",
+    "expertise-needed/evaluation-design"
   ],
   "example_use_cases": [
     {
@@ -36,6 +35,10 @@
     {
       "description": "A bank moving its credit-scoring models to a new library cannot treat every difference from the old library's outputs as a fault, since the solvers differ. Its validation team writes relations the mathematics guarantees: reordering the input columns, or adding a constant to a numeric input in training and scoring data of a logistic regression with an unpenalised intercept, must leave every predicted probability unchanged within solver tolerance. Each violation is investigated as a fault.",
       "goal": "Reliability"
+    },
+    {
+      "goal": "Reliability",
+      "description": "A telecoms company's classifier gives each customer message a complaint score. Its test team follows CheckList and lists the skills the task needs, such as handling place names, typing errors and angry words. Swapping one town for another or adding a typing error must not move the score by more than a set tolerance, and adding an angry sentence must not lower it by more than that. The team reports a failure rate for each skill and holds the release if any is above the limit set beforehand."
     }
   ],
   "limitations": [
@@ -43,7 +46,7 @@
       "description": "Passing shows that outputs are consistent, not that they are correct. A model that gives the same wrong answer for a source case and its follow-up satisfies the relation, and one that is wrong in the same way everywhere can pass every invariance relation. On its own the technique therefore does not suit systems where each output must be shown to be right, and it complements rather than replaces testing against known answers where those exist."
     },
     {
-      "description": "The evidence is only as good as the relations, which are written by hand from domain knowledge, with no systematic way to choose among the many possible ones. A relation the system is not bound to obey produces false alarms: in a study of the Weka library, violations by its nearest-neighbour classifier came from legitimate tie-breaking between equally likely labels, not from faults. An incomplete set of relations gives false confidence."
+      "description": "The evidence is only as good as the relations, which depend on domain knowledge. Many are usually possible, and systematic methods for deriving them exist but still need human judgement. A relation the system is not bound to obey produces false alarms: in a study of the Weka library, its nearest-neighbour classifier broke several such relations, mostly because it had to choose between equally likely labels, which is not in itself a fault. An incomplete set of relations gives false confidence."
     },
     {
       "description": "Most model outputs need a tolerance, and the result depends heavily on it. In the DeepTest study of three driving models, violations under simple image transformations fell from 23,391 when a transformed frame's squared error against the human steering label could be at most the original mean squared error to 330 when it could be five times that, and manual review still found false positives. Counts compare only between runs with the same tolerance, set from what the application can accept."
@@ -96,6 +99,19 @@
       "citationKey": "xieTestingValidatingMachine2011"
     },
     {
+      "title": "Beyond Accuracy: Behavioral Testing of NLP Models with CheckList",
+      "url": "https://doi.org/10.18653/v1/2020.acl-main.442",
+      "source_type": "technical_paper",
+      "authors": [
+        "Marco Tulio Ribeiro",
+        "Tongshuang Wu",
+        "Carlos Guestrin",
+        "Sameer Singh"
+      ],
+      "publication_date": "2020-07",
+      "citationKey": "ribeiroBeyondAccuracyBehavioral2020"
+    },
+    {
       "title": "Metamorphic Testing: Testing the Untestable",
       "url": "https://doi.org/10.1109/ms.2018.2875968",
       "source_type": "tutorial",
@@ -140,22 +156,22 @@
   ],
   "sample_claims": [
     {
-      "text": "For every replayed traffic sample in the 2025 test year, swapping aircraft call signs, shifting all timestamps by the same amount and rotating the sample with its wind field left the set of flagged conflict pairs unchanged apart from the swapped labels.",
+      "text": "The conflict detector flags the same pairs of aircraft when all the traffic and its wind field are rotated together by 90, 180 or 270 degrees.",
       "assuranceGoal": "reliability",
       "domain": "aviation"
     },
     {
-      "text": "Across 3,000 recorded urban frames, adding up to 100 random lidar points outside the mapped road area removed no obstacle that the perception software detected in the original frame.",
+      "text": "In at least 99.9% of urban scenes, the perception software still detects every obstacle it had found before up to 100 random lidar points were added outside the road area.",
       "assuranceGoal": "reliability",
       "domain": "automotive"
     },
     {
-      "text": "For at least 98 per cent of test cases from the 2025 season, shifting the input radar sequence by up to five grid cells within the interior of the domain shifted the nowcast rain field by the same amount, within the agreed tolerance.",
+      "text": "When its input radar images shift by up to five grid cells, the nowcast's rain field shifts equally, to within 0.1 millimetres per hour in every cell at least 50 cells from the image edge.",
       "assuranceGoal": "reliability",
       "domain": "meteorology"
     },
     {
-      "text": "In the new library, reordering the input columns, or adding a constant to any numeric input in both training and scoring data, left every credit-scoring model's predicted probabilities on the full validation set unchanged within the solver's tolerance.",
+      "text": "The new library's credit-scoring models give each applicant the same probability of default, to within 0.0001, when they are retrained with their input columns in a different order.",
       "assuranceGoal": "reliability",
       "domain": "finance"
     }

@@ -1,7 +1,7 @@
 {
   "slug": "statistical-oversampling-methods",
   "name": "Statistical Oversampling Methods",
-  "description": "Statistical oversampling methods rebalance a training set by adding synthetic examples of an under-represented category instead of copying existing ones. The foundational method, SMOTE (Synthetic Minority Over-sampling Technique), takes a minority-class example, picks one of its nearest minority-class neighbours, and creates a new example at a random point on the line between the two in feature space. Variants differ in which examples seed the new points, such as Borderline-SMOTE (examples near the class boundary), ADASYN (examples with many neighbours from the other class) and SVMSMOTE (the support vectors of a support vector machine). Standard SMOTE balances the outcome labels and ignores group membership, so for fairness work the same generation is applied within each combination of protected group and label, making every combination equally large in the training data. Only the training data change, and plain SMOTE needs numeric features, with SMOTE-NC covering a mix of numeric and categorical ones.",
+  "description": "Statistical oversampling methods rebalance a training set by adding synthetic examples of an under-represented category instead of copying existing ones. The foundational method, SMOTE (Synthetic Minority Over-sampling Technique), takes a minority-class example, picks one of its nearest minority-class neighbours, and creates a new example at a random point on the line between the two, so that each of its values falls between theirs (an age between the two ages, for instance). Variants differ in which examples seed the new points, such as Borderline-SMOTE (examples near the class boundary), ADASYN (examples with many neighbours from the other class) and SVMSMOTE (the support vectors of a support vector machine). Standard SMOTE balances the outcome labels and ignores group membership, so for fairness work the same generation is applied within each combination of protected group and label, making every combination equally large in the training data. Only the training data change, and plain SMOTE needs numeric features, with SMOTE-NC covering a mix of numeric and categorical ones.",
   "assurance_goals": [
     "Fairness"
   ],
@@ -14,12 +14,14 @@
     "data-requirements/labelled-data",
     "data-type/tabular",
     "evidence-type/synthetic-data",
-    "expertise-needed/statistics",
-    "expertise-needed/ml-engineering",
     "technique-type/algorithmic",
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
-    "applicable-models/requirements/black-box"
+    "applicable-models/requirements/no-model-access",
+    "expertise-needed/statistics",
+    "expertise-needed/ml-engineering",
+    "data-requirements/sensitive-attributes",
+    "evidence-type/modified-dataset"
   ],
   "example_use_cases": [
     {
@@ -37,16 +39,16 @@
   ],
   "limitations": [
     {
-      "description": "Plain SMOTE and its variants balance the outcome labels, not the groups, and can widen group gaps. In one study (logistic regression on the Adult income data), SMOTE raised the statistical parity difference between sexes from 0.21 to 0.33 (Chakraborty et al., 2021). Balancing protected-group-and-label combinations is needed for fairness, and the gaps must be measured on held-out data."
+      "description": "SMOTE, Borderline-SMOTE, ADASYN and SVMSMOTE balance outcome labels, not groups, and can widen group gaps. In one study (logistic regression, Adult income data), SMOTE raised the gap between sexes in positive predictions from 0.21 to 0.33 (Chakraborty et al., 2021). The study narrowed the gap with Fair-SMOTE, which balances group-and-label combinations with its own generator and also deletes examples with suspect labels. Balancing alone may not be enough, so measure the gaps on held-out data."
     },
     {
-      "description": "Synthetic points are interpolated from the few real examples already present, so they add no new information about a small group and do not repair why it is under-represented, such as how the data were collected. Counts on the oversampled set look larger than the real evidence behind them."
+      "description": "Synthetic points are interpolated from the few real examples present, so they add no new information and do not repair why a group is under-represented, such as how the data were collected. Counts look larger than the real evidence behind them. Interpolation also assumes that the space between two examples belongs to the same class. Where examples are scattered, overlap the other class or include outliers, new points add label noise. ADASYN, which favours hard cases, can concentrate on outliers."
     },
     {
-      "description": "Interpolation assumes the space between two minority examples also belongs to the minority class. Where examples are scattered, overlap the majority class or include outliers, new points land in the wrong region and add label noise. ADASYN, which favours hard cases, can concentrate on outliers."
+      "description": "Oversampling makes the rarer outcome look more common than it is, so the model's probabilities for it come out too high. In a study of logistic regression risk models, SMOTE led to strong overestimation and did not rank cases better, and moving the decision threshold gave similar sensitivity and specificity (van den Goorbergh et al., 2022). Recalibrate the model on data with the natural class mix before anyone reads its scores as probabilities."
     },
     {
-      "description": "In high-dimensional data SMOTE mostly fails to correct the lean towards the majority class and is less effective than random undersampling. It lowers variability and makes synthetic points correlated, and with k-nearest-neighbour classifiers and no feature selection it tips predictions towards the minority class (Blagus and Lusa, 2013)."
+      "description": "In high-dimensional data, where there are far more variables than examples (as in gene-expression data), SMOTE mostly fails to correct the lean towards the majority class and is less effective than random undersampling. It lowers variability and makes synthetic points correlated, and with k-nearest-neighbour classifiers and no feature selection it tips predictions towards the minority class (Blagus and Lusa, 2013)."
     },
     {
       "description": "Oversampling before splitting the data, or before cross-validation, leaks information into the test set and inflates results. Resampling must touch only the training part, for example inside an imbalanced-learn Pipeline, and tests should use the natural class mix."
@@ -63,7 +65,6 @@
       "title": "scikit-learn-contrib/imbalanced-learn",
       "url": "https://github.com/scikit-learn-contrib/imbalanced-learn",
       "source_type": "software_package",
-      "publication_date": "2026-02-16T09:47:16Z",
       "citationKey": "ScikitlearncontribImbalancedlearn2026",
       "abstract": "A Python Package to Tackle the Curse of Imbalanced Datasets in Machine Learning"
     },
@@ -143,27 +144,27 @@
   "computational_cost_rating": 1,
   "related_techniques": [
     "preferential-sampling",
-    "fair-adversarial-networks",
+    "reweighing",
     "disparate-impact-remover"
   ],
   "sample_claims": [
     {
-      "text": "The credit model was trained on data in which approved and refused applicants from each ethnic group were equally represented, using synthetic examples generated within each group-and-outcome combination, and its approval-rate gap between groups on held-out applicants is reported against the same model trained on the original data.",
+      "text": "Trained with extra examples from its smallest ethnic group, the credit model wrongly rates repaying borrowers in that group as high risk at a rate no more than 3 percentage points above any other group's.",
       "domain": "finance",
       "assuranceGoal": "fairness"
     },
     {
-      "text": "Oversampling by ethnic group and outcome did not widen the gap in recall between groups for the readmission model: recall for each group on held-out patients is reported with and without oversampling.",
+      "text": "Trained with extra examples from its smaller ethnic groups, the readmission model catches shares of readmissions that differ by no more than 5 percentage points between any two ethnic groups.",
       "domain": "healthcare",
       "assuranceGoal": "fairness"
     },
     {
-      "text": "The dropout-risk model flags students from low-income areas at a rate no further below that of other students than the same model trained without oversampling, measured on held-out cohorts.",
+      "text": "Trained with extra examples from low-income areas, the admissions model makes offers to applicants from those areas at no less than 90% of the rate for other applicants.",
       "domain": "education",
       "assuranceGoal": "fairness"
     },
     {
-      "text": "Every combination of protected group and outcome has the same number of training examples, because synthetic examples were generated for each smaller combination up to the size of the largest.",
+      "text": "The hiring model's training data holds the same number of examples for every combination of sex and outcome.",
       "domain": "general",
       "assuranceGoal": "fairness"
     }

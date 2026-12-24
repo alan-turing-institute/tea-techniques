@@ -1,7 +1,7 @@
 {
   "slug": "runtime-monitoring-and-circuit-breakers",
   "name": "Runtime Monitoring and Circuit Breakers",
-  "description": "Runtime monitoring and circuit breakers observe a deployed AI service and restrict model calls when configured signals breach specified limits. In the closed state, requests pass through and recent failures are counted, while an open breaker rejects requests or provides a configured fallback, such as a cached answer, a simpler model, a rule-based default or referral to a person. After a waiting period, the half-open state permits a few trial calls and closes again only if they succeed. Model-related triggers can include immediately available signals such as input-drift scores (how far incoming data has moved from the training data) or low prediction confidence, since accuracy usually needs later outcome labels. Logs record state changes and triggering signals, supporting review of why the service was restricted without guaranteeing that the fallback is safe.",
+  "description": "Runtime monitoring and circuit breakers observe a deployed AI service and restrict model calls when configured signals breach specified limits. In the closed state, requests pass through and recent failures are counted, while an open breaker rejects requests or provides a configured fallback, such as a cached answer, a simpler model, a rule-based default or referral to a person. After a waiting period, the half-open state permits a few trial calls and closes again only if they succeed. Breaker libraries usually count failed calls, so model-related triggers have to be added, such as low prediction confidence, which can be checked on each request, or an input-drift score (how far incoming data has moved from the training data), which needs a batch of recent inputs; accuracy usually needs later outcome labels. Logs record state changes and triggering signals, supporting review of why the service was restricted without guaranteeing that the fallback is safe.",
   "assurance_goals": [
     "General",
     "Reliability",
@@ -14,9 +14,6 @@
     "data-requirements/no-special-requirements",
     "data-type/any",
     "evidence-type/quantitative-metric",
-    "expertise-needed/ml-engineering",
-    "expertise-needed/safety-engineering",
-    "expertise-needed/software-engineering",
     "lifecycle-stage/system-deployment",
     "lifecycle-stage/system-deployment/system-use-and-monitoring",
     "technique-type/algorithmic",
@@ -27,7 +24,10 @@
     "assurance-goal-category/safety",
     "assurance-goal-category/safety/monitoring",
     "assurance-goal-category/transparency",
-    "assurance-goal-category/transparency/audit-trail"
+    "assurance-goal-category/transparency/audit-trail",
+    "expertise-needed/software-engineering",
+    "expertise-needed/ml-engineering",
+    "evidence-type/audit-record"
   ],
   "example_use_cases": [
     {
@@ -36,7 +36,7 @@
     },
     {
       "goal": "Reliability",
-      "description": "Deploying runtime monitoring for a recommendation engine that tracks recommendation diversity, click-through rates, and user engagement patterns, automatically switching to simpler algorithms when complex models show signs of performance degradation or unusual behaviour patterns."
+      "description": "An online retailer's platform team puts a breaker around its recommendation model. If timeouts, or the share of empty or repeated recommendation lists, pass a set limit over ten minutes, shoppers are shown a simple best-seller list instead. The team uses the log of trips to decide whether a new model version is stable enough to keep in service."
     },
     {
       "goal": "Transparency",
@@ -55,13 +55,13 @@
       "description": "Model-level triggers are proxies for correctness. Drift scores and confidence can look normal while the model is confidently wrong, so a breaker that never trips is not evidence that predictions are right."
     },
     {
-      "description": "Gradual degradation and slow attacks can stay inside the limits, because each reading is acceptable while the cumulative effect is harmful. Catching them needs separate trend analysis or delayed accuracy checks alongside the breaker."
+      "description": "The breaker acts only after a limit is passed, so harmful outputs can reach users before it opens, and it cannot be relied on to prevent harm from a single bad output. Gradual degradation and slow attacks can stay inside the limits, because each reading is acceptable while the cumulative effect is harmful. Catching them needs separate trend analysis or delayed accuracy checks alongside the breaker."
     },
     {
       "description": "The breaker only moves the risk to the fallback. A cached answer, a simpler model or a human referral must itself be tested, and referral fails if reviewers cannot absorb a sudden diversion of traffic."
     },
     {
-      "description": "Tripping has a cost. A false trip withdraws a working service from users who may depend on it in time-critical settings, and reopening after a fixed cooldown, or on a few easy trial requests, can restore traffic before the underlying fault is fixed."
+      "description": "Tripping has a cost. A false trip withdraws a working service from users who may depend on it in time-critical settings, and closing the breaker again after a fixed cooldown, or on a few easy trial requests, can restore traffic before the underlying fault is fixed."
     }
   ],
   "resources": [
@@ -79,7 +79,6 @@
       "title": "pybreaker: Python implementation of the Circuit Breaker pattern",
       "url": "https://github.com/danielfm/pybreaker",
       "source_type": "software_package",
-      "publication_date": "2026-10-06T18:45:18Z",
       "citationKey": "martinsPybreakerPythonImplementation2026",
       "abstract": "Python implementation of the Circuit Breaker pattern."
     },
@@ -87,7 +86,6 @@
       "title": "Evidently: open-source ML and LLM observability framework",
       "url": "https://github.com/evidentlyai/evidently",
       "source_type": "software_package",
-      "publication_date": "2026-10-09T04:16:51Z",
       "citationKey": "EvidentlyOpensourceML2026",
       "abstract": "Evidently is ​​an open-source ML and LLM observability framework. Evaluate, test, and monitor any AI-powered system or data pipeline. From tabular data to Gen AI. 100+ metrics."
     },
@@ -153,31 +151,32 @@
   "complexity_rating": 3,
   "computational_cost_rating": 2,
   "related_techniques": [
-    "api-usage-pattern-monitoring"
+    "api-usage-pattern-monitoring",
+    "signal-temporal-logic-monitoring"
   ],
   "sample_claims": [
     {
-      "text": "The diagnostic-support service stops showing model suggestions to clinicians when the share of low-confidence predictions or the input drift score passes its preset limit, and the standard clinical workflow applies until the breaker is reset.",
+      "text": "The diagnostic-support service stops showing model suggestions to clinicians within one minute once more than 10% of the past hour's predictions have a confidence below 60%.",
       "domain": "healthcare",
       "assuranceGoal": "safety"
     },
     {
-      "text": "The fraud-scoring service keeps answering requests during a model fault because the breaker diverts traffic to a rules-based fallback once the failure rate passes its threshold.",
+      "text": "While its model is failing, the fraud-scoring service returns a decision within 300 milliseconds on at least 99.9% of transactions.",
       "domain": "finance",
       "assuranceGoal": "reliability"
     },
     {
-      "text": "The forecasting service falls back to a simple baseline forecast when its inputs leave their historical ranges, so downstream users do not receive out-of-range forecasts.",
+      "text": "The river-level forecasting service refers the forecast to a duty forecaster, instead of issuing the model's, whenever an input lies outside that input's range over the past ten years.",
       "domain": "environmental",
       "assuranceGoal": "reliability"
     },
     {
-      "text": "Every breaker state change is recorded with its time, the metric that triggered it and the fallback used, and the log is available to system owners and auditors.",
+      "text": "For every period when model calls were restricted, the service's log names the signal that caused the restriction.",
       "domain": "general",
       "assuranceGoal": "transparency"
     },
     {
-      "text": "The platform records when its configured runtime restrictions activate and when normal calls resume.",
+      "text": "The platform's log gives the start and end time of every period when it restricts calls to the model.",
       "domain": "general",
       "assuranceGoal": "general"
     }

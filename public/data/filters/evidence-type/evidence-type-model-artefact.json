@@ -9,7 +9,7 @@
     {
       "slug": "adversarial-debiasing",
       "name": "Adversarial Debiasing",
-      "description": "Adversarial debiasing trains a model so that its predictions carry as little information as possible about a protected attribute, such as sex or race. Two neural networks are trained together, a predictor that learns the main task, such as estimating default risk, and an adversary that tries to guess each person's protected attribute from the predictor's output. The predictor is updated to stay accurate while making the adversary's guesses fail, which pushes its outputs towards equal rates of favourable outcomes across groups (demographic parity). If the adversary is also given the true label, the predictor is penalised only for information about the attribute beyond what the label carries, which targets equal error rates across groups (equalised odds). The method needs the protected attribute for every training example and a model trained by gradient descent.",
+      "description": "Adversarial debiasing trains a model so that its predictions carry as little information as possible about a protected attribute, such as sex or race. Two models are trained together, a predictor that learns the main task, such as estimating default risk, and an adversary that tries to guess each person's protected attribute from the predictor's output. The predictor is updated to stay accurate while making the adversary's guesses fail, which pushes its outputs towards equal rates of favourable outcomes across groups (demographic parity). If the adversary is also given the true label, the predictor is penalised only for information about the attribute beyond what the label carries, which targets equal error rates across groups (equalised odds). The predictor can be any model trained by gradient descent (repeated small adjustments that reduce the model's error), such as a neural network or logistic regression but not an ordinary decision tree, and the adversary needs training examples labelled with the protected attribute.",
       "assurance_goals": [
         "Fairness"
       ],
@@ -30,7 +30,8 @@
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
-        "evidence-type/model-artefact"
+        "evidence-type/model-artefact",
+        "applicable-models/architecture/linear-models/logistic"
       ],
       "example_use_cases": [
         {
@@ -48,19 +49,19 @@
       ],
       "limitations": [
         {
-          "description": "The adversary only sees what it is given, usually the predictor's score and, for equalised odds, the true label. The method therefore targets one output-level criterion and gives no assurance that hidden layers are free of protected-attribute information, or that a different criterion holds."
+          "description": "The adversary only sees what it is given, usually the predictor's score and, for equalised odds, the true label. The method therefore targets one output-level criterion and gives no assurance that another criterion holds, or that hidden layers are free of protected-attribute information. The AIF360 software toolkit always gives the adversary the true label, so it targets equalised odds and has no setting for demographic parity."
         },
         {
-          "description": "Needs the protected attribute for every training example, so it cannot be used where that attribute was never collected or may not be held."
+          "description": "The adversary needs training examples labelled with the protected attribute, so the method cannot be used where that attribute was never collected or may not be held. The AIF360 toolkit expects it for every training example. Partial labels may be enough with custom code: in one study of a related method, on a single census income dataset, knowing the attribute for only 500 people (1.5% of the training data) improved fairness measures in most of the set-ups tried."
         },
         {
           "description": "Demographic parity and equalised odds generally cannot both be met, so one must be chosen before training. Equal error rates can also come from worsening one group's rates: in the original Adult income experiment, the false-positive rate for women rose from 0.025 to 0.065."
         },
         {
-          "description": "Training two networks against each other is unstable. The weight given to the adversary has to be tuned (adversary_loss_weight in AIF360), and a wrong setting can make training diverge or leave the result closer to a different criterion than the one intended."
+          "description": "Training two models against each other is unstable. The weight given to the adversary has to be tuned (adversary_loss_weight in AIF360), and a wrong setting can make training diverge or leave the result closer to a different criterion than the one intended."
         },
         {
-          "description": "The paper's guarantee that outputs meet the chosen criterion holds only if both networks converge and the adversary is strong enough. A weak adversary leaves bias in place, and the convexity assumptions behind the proof do not hold for typical neural networks, so fairness has to be checked on held-out data after training."
+          "description": "The original paper's guarantee that outputs meet the chosen criterion holds only if both models converge and the adversary is strong enough. A weak adversary leaves bias in place, and the convexity assumptions behind the proof do not hold for typical neural networks, so fairness has to be checked on held-out data after training."
         }
       ],
       "resources": [
@@ -81,21 +82,6 @@
           "publication_date": "2018-08-22",
           "citationKey": "trusted-aiAIF3602018",
           "abstract": "A comprehensive set of fairness metrics for datasets and machine learning models, explanations for these metrics, and algorithms to mitigate bias in datasets and models."
-        },
-        {
-          "title": "On the Fairness ROAD: Robust Optimization for Adversarial Debiasing",
-          "url": "https://openreview.net/forum?id=xnhvVtZtLD",
-          "source_type": "technical_paper",
-          "authors": [
-            "Vincent Grari",
-            "Thibault Laugel",
-            "Tatsunori B. Hashimoto",
-            "S. Lamprier",
-            "Marcin Detyniecki"
-          ],
-          "publication_date": "2023",
-          "citationKey": "grariFairnessROADRobust2023",
-          "abstract": "In the field of algorithmic fairness, significant attention has been put on group fairness criteria, such as Demographic Parity and Equalized Odds. Nevertheless, these objectives, measured as global averages, have raised concerns about persistent local disparities between sensitive groups. In this work, we address the problem of local fairness, which ensures that the predictor is unbiased not only in terms of expectations over the whole population, but also within any subregion of the feature space, unknown at training time. To enforce this objective, we introduce ROAD, a novel approach that leverages the Distributionally Robust Optimization (DRO) framework within a fair adversarial learning objective, where an adversary tries to infer the sensitive attribute from the predictions. Using an instance-level re-weighting strategy, ROAD is designed to prioritize inputs that are likely to be locally unfair, i.e. where the adversary faces the least difficulty in reconstructing the sensitive attribute. Numerical experiments demonstrate the effectiveness of our method: it achieves Pareto dominance with respect to local fairness and accuracy for a given global fairness level across three standard datasets, and also enhances fairness generalization under distribution shift."
         },
         {
           "title": "Mitigating Unwanted Biases with Adversarial Learning",
@@ -136,28 +122,28 @@
       "complexity_rating": 4,
       "computational_cost_rating": 3,
       "related_techniques": [
+        "prejudice-remover-regulariser",
         "learning-adversarially-fair-and-transferable-representations",
-        "exponentiated-gradient-reduction",
-        "prejudice-remover-regulariser"
+        "exponentiated-gradient-reduction"
       ],
       "sample_claims": [
         {
-          "text": "On held-out data, the shortlisting model's selection rates differ between gender groups by no more than the agreed tolerance, and its accuracy is within the agreed margin of the unconstrained model.",
+          "text": "The shortlisting model selects women at between 95% and 105% of the rate at which it selects men.",
           "domain": "employment",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The default-risk model's false-positive and false-negative rates differ between age bands by no more than the agreed tolerance on held-out data.",
+          "text": "Among customers who repay, the share that the default-risk model wrongly scores as high risk differs by no more than 3 percentage points between any two age bands.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The COVID-19 screening model's error rates are similar across ethnic groups in each external hospital cohort, with negative predictive value above the clinical threshold set for screening.",
+          "text": "Among patients who have COVID-19, the share that the screening model misses differs by no more than 3 percentage points between any two ethnic groups.",
           "domain": "healthcare",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "Compared with the same model trained without the adversary, the model's gap on the chosen fairness criterion is smaller on held-out data, at a reported cost in accuracy.",
+          "text": "The job-advert model's scores reveal whether a user is a woman or a man with a balanced accuracy of no more than 53%, where guessing gives 50%.",
           "domain": "general",
           "assuranceGoal": "fairness"
         }
@@ -183,26 +169,25 @@
         "data-type/any",
         "evidence-type/quantitative-metric",
         "evidence-type/model-artefact",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/software-engineering",
-        "expertise-needed/privacy-engineering",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
-        "data-requirements/no-special-requirements"
+        "data-requirements/no-special-requirements",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/software-engineering"
       ],
       "example_use_cases": [
         {
           "goal": "Privacy",
-          "description": "A mobile keyboard team trains a next-word prediction model on users' phones and receives only model updates, so typed text never reaches its servers. The team uses this to decide whether personalised suggestions can ship without collecting message content centrally."
+          "description": "A mobile keyboard team trains a next-word prediction model on users' phones and receives only model updates, so raw typed text stays on the phone. The team combines this with an assessment of what the updates could reveal about the words typed, and uses both to decide whether personalised suggestions can ship without collecting message content centrally."
         },
         {
           "goal": "Privacy",
-          "description": "Hospitals in several countries train a model that predicts COVID-19 outcomes on their own patient records and share only model updates with a coordinating centre, so no patient record leaves a hospital. Each hospital's data governance board uses this to decide whether it can join the collaboration."
+          "description": "Hospitals in several countries train a model that predicts COVID-19 outcomes on their own patient records and share only model updates with a coordinating centre, so no patient record leaves a hospital. Each hospital's data governance board uses this, with an assessment of what the updates could reveal about patients, to decide whether it can join the collaboration."
         },
         {
           "goal": "Privacy",
-          "description": "Several banks jointly train a fraud-detection model on their own transaction data and share only model updates, so no bank's customer records reach a competitor. Each bank's compliance team uses the setup to decide whether joint training fits its data-sharing restrictions."
+          "description": "Several banks jointly train a fraud-detection model on their own transaction data and share only model updates, so no bank's customer records reach a competitor. Each bank's compliance team uses the setup, with an assessment of what the updates and the shared model could reveal about customers, to decide whether joint training fits its data-sharing restrictions."
         }
       ],
       "limitations": [
@@ -210,16 +195,16 @@
           "description": "Communication overhead can be substantial, especially with frequent model updates and large models, potentially limiting scalability and increasing training time compared to centralised approaches."
         },
         {
-          "description": "Statistical heterogeneity across participants (non-IID data distributions) can lead to training instability, slower convergence, and reduced model performance compared to centralised training on pooled data."
+          "description": "Participants' data often differ, for example when hospitals treat different patient groups or phone users type in different ways (known as non-IID data). No single party's data then represents the whole population. Training can become unstable or need more rounds, and the shared model may perform worse than one trained on all the data pooled in one place."
         },
         {
           "description": "System heterogeneity in computational capabilities, network connectivity, and availability of participating devices can create bottlenecks and introduce bias towards more capable participants."
         },
         {
-          "description": "Privacy vulnerabilities remain through gradient leakage attacks, model inversion, and membership inference attacks that can potentially reconstruct sensitive information from shared model updates."
+          "description": "Attackers can sometimes rebuild training examples from updates (gradient leakage), or use the updates or the finished model to work out whose data was used (membership inference). Protecting individuals needs added measures. Secure aggregation lets the coordinator see only the combined update, not each party's own. Differential privacy adds noise to limit what can be learned about any one person or party, at some cost in accuracy."
         },
         {
-          "description": "A faulty or malicious participant can submit harmful updates that the coordinator cannot check against the participant's data, for example to plant a hidden backdoor in the shared model. Defences such as robust aggregation add cost, and the coordinator must also be trusted with the updates it receives."
+          "description": "A faulty or malicious participant can submit harmful updates that the coordinator cannot check against the participant's data, for example to plant a hidden backdoor in the shared model. Defences add cost, and many compare individual updates, so the coordinator must see each one and be trusted with it. Secure aggregation hides individual updates, which makes such defences harder to use, though some can be adapted. A team may have to trade detection of tampering against privacy."
         }
       ],
       "resources": [
@@ -237,7 +222,6 @@
           "title": "flwrlabs/flower: Flower: A Friendly Federated AI Framework",
           "url": "https://github.com/flwrlabs/flower",
           "source_type": "software_package",
-          "publication_date": "2026-10-08T16:56:41Z",
           "citationKey": "FlwrlabsFlowerFlower2026",
           "abstract": "Flower: A Friendly Federated AI Framework"
         },
@@ -674,22 +658,22 @@
       ],
       "sample_claims": [
         {
-          "text": "The model training process does not require patient data to leave individual healthcare institutions",
+          "text": "No patient record leaves the institution that holds it at any point in the model's training.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "The keyboard prediction model learns from user typing patterns without transmitting personal text content to central servers",
+          "text": "The server deletes each phone's update to the keyboard prediction model within 10 minutes of combining it with the others.",
           "domain": "general",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "Each participating bank trained the shared fraud-detection model without moving customer transaction records out of its own environment; only model updates reached the coordinator",
+          "text": "The coordinator of the shared fraud-detection model can read only the banks' combined update, never any one bank's.",
           "domain": "finance",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "The central server holds no copy of any participant's raw training data; it holds the shared model and, briefly, the updates it is aggregating",
+          "text": "The central server receives no model update computed from the records of fewer than 500 different people.",
           "domain": "general",
           "assuranceGoal": "privacy"
         }
@@ -698,7 +682,7 @@
     {
       "slug": "platt-scaling",
       "name": "Platt Scaling",
-      "description": "Platt scaling turns a classifier's raw scores into calibrated probabilities, meaning that among the cases given a probability of 0.3, about 30 per cent turn out to be positive. It was introduced for support vector machines, whose outputs are distances from a decision boundary rather than probabilities, and applies to any binary classifier that produces a real-valued score. After the classifier is trained, a two-parameter logistic (sigmoid) curve, P(y = 1 | f) = 1 / (1 + exp(A·f + B)), is fitted by maximum likelihood to map each score f to a probability, using labelled cases the classifier was not trained on, taken from a held-out set or from cross-validation folds. The fitted curve is strictly monotonic, so the order of cases and ranking measures such as the area under the ROC curve (how well the scores separate the two classes) are unchanged; only the probability attached to each case moves. The output is a recalibrated model, assessed before and after with a reliability diagram (predicted probability plotted against observed frequency) and with the Brier score or log loss (two measures of how far predicted probabilities fall from what happened).",
+      "description": "Platt scaling turns a classifier's raw scores into calibrated probabilities, meaning that among cases given a probability of 0.3, about 30 per cent turn out positive. It was introduced for support vector machines, whose outputs are distances from a decision boundary, and applies to any binary classifier with a real-valued score. After training, a two-parameter logistic (sigmoid) curve, P(y = 1 | f) = 1 / (1 + exp(A·f + B)), is fitted by maximum likelihood to map each score f to a probability, using labelled cases the classifier was not trained on; a model's own probabilities can first be converted to log-odds, log(p / (1 - p)), which lets the curve correct more kinds of error. One fitted curve keeps the order of cases, so the area under the ROC curve (how well the scores separate the two classes) is unchanged, but averaging several models and curves from cross-validation can alter it. The output is a recalibrated model, compared with the original on further unseen cases using a reliability diagram (predicted probability plotted against observed frequency) and the Brier score or log loss (two measures of how far predicted probabilities fall from what happened).",
       "assurance_goals": [
         "Reliability",
         "Transparency"
@@ -720,11 +704,12 @@
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning"
+        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning",
+        "data-requirements/labelled-data"
       ],
       "example_use_cases": [
         {
-          "description": "A retail bank's credit-risk team finds that its gradient-boosted default model ranks applicants well but squeezes predicted default probabilities towards the middle of the range. Before the probabilities feed expected-loss provisioning, the team fits Platt scaling on a held-out year of loan outcomes and checks on a reliability diagram that predicted and observed default rates agree in every score decile.",
+          "description": "A retail bank's credit-risk team finds that its gradient-boosted default model ranks applicants well but squeezes predicted default probabilities towards the middle of the range. Before the probabilities feed expected-loss provisioning, the team fits Platt scaling on one held-out year of loan outcomes. It then checks on a reliability diagram for the following year, which was not used to fit the curve, that predicted and observed default rates agree in every score decile.",
           "goal": "Reliability"
         },
         {
@@ -734,16 +719,16 @@
       ],
       "limitations": [
         {
-          "description": "The sigmoid shape is an assumption. It corrects the S-shaped distortion typical of support vector machines and boosted trees, whose probabilities bunch towards the middle, but not the reverse distortion of overconfident models such as naive Bayes, whose probabilities pile up near 0 and 1. Where the reliability diagram shows that pattern, a flexible method such as isotonic regression is needed."
+          "description": "The curve has a fixed shape, and what it can correct depends on its input. Fitted to raw probabilities, it suits models whose probabilities bunch towards the middle, as those of some boosted trees do, but can make overconfident ones, such as naive Bayes, worse. Fitted to log-odds, as scikit-learn does from version 1.10, it can correct both. Check which input your software uses. If the reliability diagram still shows errors, isotonic regression is more flexible but needs more data."
         },
         {
-          "description": "It works best when the classifier's scores for the two classes are spread in a similar way (roughly normal with equal variance). In highly imbalanced problems the scores of the two classes do not have equal spread, so the sigmoid can be a poor match for the data."
+          "description": "It works best when the classifier's scores for the two classes are spread in a similar way (roughly normal with equal variance). In highly imbalanced problems, where one outcome is much rarer than the other, the scores of the two classes do not have equal spread, so the sigmoid can be a poor match for the data. The scikit-learn guide gives no cut-off for this, so check the reliability diagram on unseen cases."
         },
         {
           "description": "The curve should be fitted on labelled cases that played no part in training. The classifier separates its own training data better than new data, so a curve fitted to training scores overstates confidence in use; the cost is a held-out calibration set taken from scarce labelled data, or cross-validation with several model fits."
         },
         {
-          "description": "A single curve fitted across the whole population does not make the model calibrated within each subgroup. In a deployed malnutrition-risk model, recalibration improved calibration within each race and sex group, yet intercepts and slopes still differed significantly between Black and White patients. Fitting a curve per group needs group membership at prediction time, which may be unavailable or unlawful to use, and enough labelled cases in every group."
+          "description": "A single curve fitted across the whole population may not leave the model calibrated within each subgroup. In a deployed malnutrition-risk model, recalibration helped each race and sex group. Calibration intercepts and slopes still differed significantly between Black and White patients, but measures of the gap between predicted and observed risk did not. A curve per group needs group membership at prediction time, which may be unavailable or unlawful to use, and enough labelled cases in each."
         },
         {
           "description": "Recalibration changes every probability, so a decision threshold chosen on the raw scores no longer flags the same cases. After logistic recalibration of a deployed malnutrition-risk model, specificity rose from 0.74 to 0.93 and sensitivity fell from 0.75 to 0.35, so the cut-off has to be reset against the cost of each kind of error and the downstream process checked again."
@@ -811,17 +796,17 @@
       ],
       "sample_claims": [
         {
-          "text": "After Platt scaling on a held-out year of loan outcomes, the default model's predicted probabilities agree with observed default rates in every score decile, within the tolerance set in the model risk policy.",
+          "text": "In each tenth of loans ranked by predicted risk, the number that default within 12 months is between 0.8 and 1.2 times the number the default model predicts.",
           "assuranceGoal": "reliability",
           "domain": "finance"
         },
         {
-          "text": "After Platt scaling, the defect classifier's log loss on the held-out test set is lower than before, and its reliability diagram shows predicted defect rates within the tolerance set in the quality plan.",
+          "text": "The defect classifier's recalibrated probabilities fall closer to what inspection finds on new parts, measured by log loss, than its original ones.",
           "assuranceGoal": "reliability",
           "domain": "manufacturing"
         },
         {
-          "text": "Each flagged claim is shown to caseworkers with a probability calibrated against held-out review outcomes, and the calibration curve and its meaning are published in the caseworker guidance, so a displayed 30 per cent corresponds to roughly 30 in 100 similar claims needing correction.",
+          "text": "The probability shown beside each flagged claim can be recomputed from the model's raw score with the two numbers published in the caseworker guidance.",
           "assuranceGoal": "transparency",
           "domain": "public sector"
         }
@@ -830,7 +815,7 @@
     {
       "slug": "temperature-scaling",
       "name": "Temperature Scaling",
-      "description": "Temperature scaling is a correction applied after training to a classifier that is more confident than it is accurate, a common problem in modern neural networks. It divides the model's raw scores (logits) by a single number, the temperature, before they are turned into probabilities, so a temperature above one lowers confidence and one below one raises it. The temperature is fitted on a labelled validation set kept apart from training by minimising negative log-likelihood, a measure that penalises confident wrong answers, and the model's own weights are not changed. Because dividing by one positive number never changes which class scores highest, predictions and accuracy stay the same. Stated confidence usually moves much closer to observed accuracy on data like the validation set, which a reliability diagram (a chart of stated confidence against how often the model was right) can show, but some miscalibration remains.",
+      "description": "Temperature scaling is a correction applied after training to a classifier that is more confident than it is accurate, a common problem in modern neural networks. It divides the model's raw scores (logits) by a single number, the temperature, before they are turned into probabilities, so a temperature above one lowers confidence and one below one raises it. The temperature is fitted on a labelled validation set kept apart from training by minimising negative log-likelihood, a measure that penalises confident wrong answers, and the model's own weights are not changed. Because dividing by one positive number never changes which class scores highest, the predicted class and accuracy stay the same. Stated confidence usually moves much closer to observed accuracy on data like the validation set, which a reliability diagram (a chart of stated confidence against how often the model was right) can show, but some miscalibration remains.",
       "assurance_goals": [
         "Reliability",
         "Transparency"
@@ -840,21 +825,20 @@
         "applicable-models/paradigm/discriminative",
         "applicable-models/paradigm/supervised",
         "applicable-models/requirements/probabilistic-output",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/reliability",
         "assurance-goal-category/reliability/calibration",
         "assurance-goal-category/transparency",
         "assurance-goal-category/transparency/confidence-and-limits",
-        "applicable-models/requirements/model-internals",
         "data-requirements/calibration-set",
         "data-type/any",
         "evidence-type/quantitative-metric",
         "evidence-type/model-artefact",
-        "expertise-needed/statistics",
-        "explanatory-scope/global",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "technique-type/algorithmic"
+        "technique-type/algorithmic",
+        "applicable-models/requirements/black-box",
+        "expertise-needed/statistics",
+        "data-requirements/labelled-data"
       ],
       "example_use_cases": [
         {
@@ -867,7 +851,7 @@
         },
         {
           "goal": "Transparency",
-          "description": "A hospital radiology department displays the model's confidence beside each chest X-ray finding. Before display, the team fits a temperature on held-out scans from its own hospital and reports expected calibration error on a test set, so that clinicians can read a displayed 70% as roughly 70 correct findings in 100 similar cases."
+          "description": "A hospital radiology department displays the model's confidence beside each chest X-ray finding. Before display, the team fits a temperature on held-out scans from its own hospital. On a separate test set it then compares stated confidence with observed accuracy in each confidence band, so that clinicians can be told that, of all findings shown at about 70%, roughly 70 in 100 are correct."
         }
       ],
       "limitations": [
@@ -875,7 +859,7 @@
           "description": "A single temperature is fitted for the whole dataset, so it corrects average overconfidence but not differences between groups or regions of the input space. A minority group can stay overconfident while overall calibration looks good, and only a per-group calibration check shows it."
         },
         {
-          "description": "It leaves predicted classes unchanged, so accuracy and the model's mistakes stay as they were. A weak model remains weak and only becomes more honest about it, so calibration cannot substitute for improving the model."
+          "description": "It leaves the highest-scoring class unchanged, so accuracy and the model's mistakes stay as they were. A weak model only becomes more honest about being weak, so calibration cannot substitute for improving it. Decisions that compare confidence with a fixed cut-off, such as 'act above 95%', can still change, because the confidence itself moves. Any such cut-off has to be re-checked after scaling."
         },
         {
           "description": "The temperature is fitted on data resembling the training distribution, and calibration can degrade when deployment data shifts. In one large benchmark, error in stated confidence rose significantly as shift increased, even though it was low on unshifted data."
@@ -884,7 +868,7 @@
           "description": "It needs labelled held-out data that resembles deployment, separate from the training data, and a further separate set to measure the result, because scoring calibration on the data used to fit the temperature flatters it. Small datasets may not leave enough for both."
         },
         {
-          "description": "Calibration is judged on the confidence of the predicted class only. The probabilities given to the other classes are not checked by that measure, so uses that read the whole probability list, such as ranking several likely diagnoses, need separate testing."
+          "description": "Calibration is usually judged on the confidence of the predicted class only. The probabilities given to the other classes are not checked by that measure, so uses that read the whole probability list, such as ranking several likely diagnoses, need separate testing."
         }
       ],
       "resources": [
@@ -895,12 +879,11 @@
           "citationKey": "TemperatureScalerTorchUncertaintyDocs"
         },
         {
-          "title": "temperature_scaling",
-          "url": "https://github.com/gpleiss/temperature_scaling",
+          "title": "torch-uncertainty",
+          "url": "https://github.com/torch-uncertainty/torch-uncertainty",
           "source_type": "software_package",
-          "publication_date": "2017-08-03",
-          "citationKey": "gpleissTemperature_scaling2017",
-          "abstract": "A simple way to calibrate your neural network."
+          "citationKey": "Torchuncertainty",
+          "abstract": "Open-source framework for uncertainty and deep learning models in PyTorch 🌱  - torch-uncertainty/torch-uncertainty"
         },
         {
           "title": "On Calibration of Modern Neural Networks",
@@ -926,29 +909,29 @@
       "complexity_rating": 1,
       "computational_cost_rating": 1,
       "related_techniques": [
-        "isotonic-regression-calibration",
-        "platt-scaling"
+        "platt-scaling",
+        "isotonic-regression-calibration"
       ],
       "sample_claims": [
         {
           "assuranceGoal": "reliability",
           "domain": "healthcare",
-          "text": "On a test set not used to fit the temperature, the diagnostic model's expected calibration error is below the agreed threshold, and observed accuracy in each confidence band is within tolerance of its stated confidence."
+          "text": "In each 10-point band of stated confidence, the diagnostic model's accuracy is within 5 percentage points of its average stated confidence."
         },
         {
           "assuranceGoal": "reliability",
           "domain": "finance",
-          "text": "Calibrating the credit risk model with a single temperature left its predicted classes, and therefore its accuracy, unchanged, while its default probabilities now track the observed default rates on held-out data."
+          "text": "The credit risk model's recalibrated default probabilities rank applicants from lowest to highest risk in the same order as its original ones."
         },
         {
           "assuranceGoal": "transparency",
           "domain": "general",
-          "text": "A displayed confidence of 80% corresponds to about 80 correct predictions in 100, as shown by a reliability diagram on data not used to fit the temperature."
+          "text": "The confidence figure shown to users beside every prediction is the model's recalibrated one, not its original one."
         },
         {
           "assuranceGoal": "reliability",
           "domain": "environmental",
-          "text": "After refitting the temperature on a labelled sample from the new region, the land-cover classifier's calibration error on that region's test data is no worse than on the original region."
+          "text": "Recalibrating the land-cover classifier for the new region at least halves the average gap between its stated confidence and its accuracy there."
         }
       ]
     },
@@ -964,31 +947,28 @@
         "applicable-models/architecture/neural-networks",
         "applicable-models/architecture/probabilistic/gaussian-processes",
         "applicable-models/architecture/tree-based",
-        "applicable-models/requirements/model-internals",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/reliability",
         "assurance-goal-category/reliability/behavioural-consistency",
         "assurance-goal-category/transparency",
         "assurance-goal-category/transparency/readable-by-design",
         "data-requirements/labelled-data",
         "data-type/tabular",
-        "evidence-type/documentation",
         "evidence-type/model-artefact",
-        "expertise-needed/domain-expertise",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/statistics",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "technique-type/algorithmic"
+        "technique-type/algorithmic",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/domain-expertise"
       ],
       "example_use_cases": [
         {
           "goal": "Transparency",
-          "description": "A mortgage lender constrains its approval model so that higher income, longer employment and a higher credit score can only raise the approval score. Loan officers can then tell an applicant that improving any of these factors can only help the application, and the lender can state each factor's direction to its regulator."
+          "description": "A mortgage lender constrains its approval model so that higher income, longer employment or a higher credit score never lowers the approval score when the other details stay the same. Loan officers can then tell an applicant that improving one of these factors alone will not count against them, though it may make no difference, and the lender can state each factor's direction to its regulator."
         },
         {
           "goal": "Transparency",
-          "description": "A water utility's pipe-burst risk model is constrained so that risk rises with pipe age and operating pressure and falls with the quality of recent maintenance. Asset managers can then explain the ranked inspection list to the regulator through three directional rules, instead of an opaque score."
+          "description": "A water utility's pipe-burst risk model is constrained so that, with other inputs fixed, risk never falls as pipe age or operating pressure rises and never rises as the quality of recent maintenance improves. Asset managers can then state these three rules to the regulator, with the number of violations found in testing. How much each factor counts in the ranked inspection list still needs a separate explanation."
         },
         {
           "goal": "Reliability",
@@ -1010,10 +990,10 @@
           "description": "The rule covers one feature with the others held fixed, and says nothing about the size of the effect. A model can meet it by ignoring the feature, and when correlated inputs move together a person's overall score can still fall as one favourable input rises, so the constraint does not make the whole model easy to explain."
         },
         {
-          "description": "Support differs by model family. Tree-boosting libraries such as XGBoost accept constraints directly, while neural networks need a special architecture or a penalty term. With histogram-based tree methods, constraints can remove every candidate split and leave shallow trees that underfit."
+          "description": "Support varies. A constrained input must have an order, so unordered categories such as region cannot be constrained, and some libraries, including scikit-learn, do not support constraints when there are more than two classes. Tree-boosting libraries such as XGBoost accept constraints directly, while neural networks need a special architecture or a penalty term. With histogram-based tree methods, constraints can remove every candidate split and leave shallow trees that underfit."
         },
         {
-          "description": "A sweep or property-based test samples the input space. It can find a violation but cannot prove there is none, and a pass depends on how well the generated inputs cover realistic and rare combinations of features."
+          "description": "A sweep or property-based test samples the input space. It can find a violation but cannot prove there is none, and a pass depends on how well the generated inputs cover realistic and rare combinations of features. The check is still needed when a library applies the rule: a 2020 study found reversals in 2 of 10 models trained with LightGBM's constraint, and only one of the three testing methods it compared detected them."
         }
       ],
       "resources": [
@@ -1030,7 +1010,6 @@
           "title": "XGBoost (dmlc/xgboost)",
           "url": "https://github.com/dmlc/xgboost",
           "source_type": "software_package",
-          "publication_date": "2026-10-09T03:24:33Z",
           "citationKey": "XGBoostDmlcXgboost2026",
           "abstract": "Scalable, Portable and Distributed Gradient Boosting (GBDT, GBRT or GBM) Library,  for Python, R, Java, Scala, C and more. Runs on single machine, Hadoop, Spark, Dask, Flink and DataFlow"
         },
@@ -1058,6 +1037,17 @@
           "abstract": "Neural network techniques are widely used in solving pattern recognition or classification problems. However, when statistical data are used in supervised training of a neural network employing the back‐propagation least mean square algorithm, the behavior of the classification boundary during training is often unpredictable. This research suggests the application of monotonicity constraints to the back propagation learning algorithm. When the training sample set is preprocessed by a linear classification function, neural network performance and efficiency can be improved in classification applications where the feature vector is related monotonically to the pattern vector. Since most classification problems in business possess monotonic properties, this technique is useful in those problems where any assumptions about the properties of the data are inappropriate."
         },
         {
+          "title": "Higher income, larger loan? monotonicity testing of machine learning models",
+          "url": "https://doi.org/10.1145/3395363.3397352",
+          "source_type": "technical_paper",
+          "authors": [
+            "Arnab Sharma",
+            "Heike Wehrheim"
+          ],
+          "publication_date": "2020-07-18",
+          "citationKey": "sharmaHigherIncomeLarger2020"
+        },
+        {
           "title": "Monotonic Constraints — scikit-learn documentation (example gallery)",
           "url": "https://scikit-learn.org/stable/auto_examples/ensemble/plot_monotonic_constraints.html",
           "source_type": "tutorial",
@@ -1082,39 +1072,41 @@
       ],
       "complexity_rating": 3,
       "computational_cost_rating": 2,
-      "related_techniques": [],
+      "related_techniques": [
+        "conformal-prediction"
+      ],
       "sample_claims": [
         {
           "assuranceGoal": "transparency",
           "domain": "finance",
-          "text": "Every constrained input in the mortgage model has a documented direction of effect, so loan officers can tell an applicant that, other details being equal, higher income never lowers the approval score."
+          "text": "The mortgage model's approval score never moves against the direction that its customer guide gives for income, deposit or existing debt, other details being equal."
         },
         {
           "assuranceGoal": "transparency",
           "domain": "healthcare",
-          "text": "The clinical risk score is documented as never falling when a vital-sign measure worsens, other measures being equal, and clinicians are given that rule before they use the score."
+          "text": "The kidney-disease score's predicted risk never falls as a patient's urine albumin rises, whatever the patient's other results are."
         },
         {
           "assuranceGoal": "reliability",
           "domain": "healthcare",
-          "text": "In property-based testing over generated patient records, raising age or the number of chronic conditions on its own never lowered the cost model's prediction, and the test is rerun on every release"
+          "text": "For every patient, the care-cost model predicts a cost at least £100 higher when two chronic conditions are added and nothing else changes."
         },
         {
           "assuranceGoal": "reliability",
           "domain": "energy",
-          "text": "In sweeps of each constrained input across its full range, the building demand forecast recorded no case where predicted demand fell as occupancy rose."
+          "text": "The building demand model's average error is no more than 2% higher than it would be without the rule that forecast demand never falls as occupancy rises."
         },
         {
           "assuranceGoal": "reliability",
           "domain": "finance",
-          "text": "Across 100,000 generated applicant records, raising income alone never lowered the lending model's predicted approval probability."
+          "text": "The lending model never declines an applicant whose income and savings are at least as high as those of an otherwise identical applicant it approves."
         }
       ]
     },
     {
       "slug": "prejudice-remover-regulariser",
       "name": "Prejudice Remover Regulariser",
-      "description": "The Prejudice Remover Regulariser, proposed by Kamishima and colleagues (2012), trains a classifier with an extra fairness penalty that discourages its predictions from carrying information about a sensitive attribute such as gender or race. The penalty approximates the 'mutual information' between the predicted label and the sensitive attribute, which measures how much knowing one tells you about the other. It is added to the usual training objective, so the model is pushed to fit the labels while keeping that dependence low. The authors built it into logistic regression and describe it as applicable to other classifiers that output probabilities. One parameter sets the penalty strength, so a practitioner can trade some accuracy for a smaller dependence on the sensitive attribute.",
+      "description": "The Prejudice Remover Regulariser, proposed by Kamishima and colleagues (2012), trains a classifier with an extra fairness penalty that discourages its predictions from carrying information about a sensitive attribute such as gender or race. The penalty approximates the 'mutual information' between the predicted label and the sensitive attribute, which measures how much knowing one tells you about the other. It is calculated from the model's predicted probabilities on the training data and added to the usual training objective, so the model is pushed to fit the labels while keeping that dependence low. The authors built it into logistic regression and describe it as applicable to other classifiers that output probabilities. One parameter sets the penalty strength, so a practitioner can trade some accuracy for a smaller dependence on the sensitive attribute.",
       "assurance_goals": [
         "Fairness"
       ],
@@ -1145,7 +1137,7 @@
         },
         {
           "goal": "Fairness",
-          "description": "A health-system analytics team building a postpartum depression risk model on insurance claims trains it with the penalty, with race as the sensitive attribute. It compares disparate impact and equal opportunity difference with an unpenalised model on the same held-out data, to decide whether the penalised model is good enough or another bias-reduction method is needed."
+          "description": "A health-system analytics team building a postpartum depression risk model on insurance claims trains it with the penalty, with race, recorded as two groups, as the sensitive attribute. On the same held-out data it compares disparate impact (the ratio of the groups' positive-prediction rates) and equal opportunity difference (the gap in the share of true cases found) with an unpenalised model, to decide whether the penalised model is good enough or another bias-reduction method is needed."
         },
         {
           "goal": "Fairness",
@@ -1154,19 +1146,19 @@
       ],
       "limitations": [
         {
-          "description": "The penalty strength has to be tuned, and no setting is right in advance. In the original experiments on census income data, the strongest penalty tested cut the difference in positive-prediction rates between men and women from 0.19 to 0.01, but accuracy fell from about 85% to 77%. The choice is a judgement about how much accuracy to give up."
+          "description": "The penalty strength must be tuned, and no setting is right in advance. On census income data, the strongest setting reported cut the gap in positive-prediction rates between men and women from 0.19 to 0.01, but accuracy fell from about 85% to 77%. Training can also settle on a poor solution, and the authors saw unstable results at very strong penalties on synthetic data. Compare several strengths, and check that nearby ones agree, before choosing how much accuracy to give up."
         },
         {
-          "description": "The sensitive attribute is an input to the model at training and at prediction time, in the original method and in the AIF360 implementation. The technique cannot be used where the attribute is not collected or cannot be used when decisions are made."
+          "description": "The sensitive attribute is an input to the model at training and at prediction time, both in the original method and in AIF360, an open-source fairness toolkit. The technique cannot be used where the attribute is not collected or cannot be used when decisions are made."
         },
         {
           "description": "The penalty measures only how much predictions depend on the sensitive attribute, not whether errors fall evenly across groups. Where groups really differ in outcome rates in the data, pushing the dependence down misclassifies some individuals to meet the target, and no equal-error-rate guarantee follows."
         },
         {
-          "description": "The original method and the AIF360 implementation cover logistic regression only. Using the penalty with a neural network or another model means deriving and implementing it yourself, and the optimisation was designed for the logistic form."
+          "description": "The published method and AIF360 cover logistic regression with a two-class outcome. Another model, such as a neural network, needs its own implementation. The sensitive attribute must take a small set of separate values, so age in years would need banding. AIF360 handles one attribute at a time and reduces it to two groups, privileged and not privileged, so a gap between racial groups that were merged into the same one is hidden from the penalty."
         },
         {
-          "description": "Reduced dependence is measured on the training sample. With little data, the model can depend on the sensitive attribute more on new cases than on the training data, which the original paper calls underestimation, so the dependence should be re-measured on held-out data."
+          "description": "The penalty lowers dependence in the model's average predicted probabilities on the training sample. It does not act on the final yes or no decisions made by applying a cut-off, and it does not guarantee the same result on new cases, especially when training data are few. Decisions can therefore still differ between groups when the penalty looks satisfied. Measure the dependence again on held-out data, using the decisions as they will be made."
         }
       ],
       "resources": [
@@ -1197,7 +1189,6 @@
           "title": "kamfadm: Fairness-aware Data Mining (tkamishima/kamfadm)",
           "url": "https://github.com/tkamishima/kamfadm",
           "source_type": "software_package",
-          "publication_date": "2023-07-10T01:37:11Z",
           "citationKey": "kamishimaKamfadmFairnessawareData2023",
           "abstract": "Fairness-aware Data Mining"
         },
@@ -1260,26 +1251,26 @@
       "related_techniques": [
         "meta-fair-classifier",
         "adversarial-debiasing",
-        "exponentiated-gradient-reduction"
+        "fair-bayesian-optimisation"
       ],
       "sample_claims": [
         {
-          "text": "On held-out applications, the mutual information between the credit model's approval decisions and applicant gender is lower than for an otherwise identical unpenalised model, at a penalty strength chosen with its accuracy cost documented.",
+          "text": "The credit model's average predicted chance of default for women is between 90% and 110% of its average for men.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The gap in shortlisting rates between men and women on held-out data is below the agreed tolerance, with the penalty strength and the accuracy given up at that setting reported.",
+          "text": "Trained with the fairness penalty, the apprenticeship screening model shortlists women at between 95% and 105% of the rate at which it shortlists men.",
           "domain": "general",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The postpartum depression risk model's disparate impact ratio between racial groups is closer to 1 than that of the unpenalised model on the same held-out data.",
+          "text": "The fairness penalty does not increase the share of postpartum depression cases that the model misses among Black patients.",
           "domain": "healthcare",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The student-support flagging model's flag rates differ less between genders than those of the unpenalised baseline on held-out students, and the accuracy lost is reported to the student-support board.",
+          "text": "The support-flagging model's predictions reveal whether a student is male or female with a balanced accuracy of no more than 53%, where guessing gives 50%.",
           "domain": "education",
           "assuranceGoal": "fairness"
         }
@@ -1288,7 +1279,7 @@
     {
       "slug": "meta-fair-classifier",
       "name": "Meta Fair Classifier",
-      "description": "The meta fair classifier is a general-purpose training algorithm for fair classification. The user chooses a fairness metric, such as the statistical rate (each group's share of favourable outcomes) or the false discovery rate (the share of positive predictions that are wrong), and a target between 0 and 1 for how close to equal the groups' values must be. From labelled training examples that include the protected attribute, the algorithm fits a model of the data, solves a series of constrained optimisation problems, and returns the most accurate classifier that meets the target. It trains a new classifier rather than adjusting an existing one. The original paper proves the result comes close to the best classifier that meets the target, up to the error in the fitted model of the data.",
+      "description": "The meta fair classifier is a general-purpose training algorithm for fair two-way (yes or no) classification. The user chooses a fairness metric, such as the statistical rate (each group's share of favourable outcomes) or the false discovery rate (the share of positive predictions that are wrong), and a target between 0 and 1 for the lowest group's value divided by the highest, where 1 means equal. From labelled training examples that include the protected attribute (such as sex or race), the algorithm fits a statistical model of the data, solves a series of constrained optimisation problems on it, and trains a new classifier rather than adjusting an existing one: the most accurate one that meets the target on that fitted model. The original paper proves that, when the fitted model is close to reality, accuracy comes close to that of the best fair classifier and fairness comes close to the target. When it is not, the target can be missed, so the achieved ratio must be measured on held-out data.",
       "assurance_goals": [
         "Fairness"
       ],
@@ -1300,26 +1291,26 @@
         "assurance-goal-category/fairness/in-processing",
         "data-requirements/labelled-data",
         "data-requirements/sensitive-attributes",
-        "data-type/any",
         "expertise-needed/ml-engineering",
         "expertise-needed/statistics",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
         "technique-type/algorithmic",
-        "evidence-type/model-artefact"
+        "evidence-type/model-artefact",
+        "data-type/tabular"
       ],
       "example_use_cases": [
         {
           "goal": "Fairness",
-          "description": "A recruitment platform trains a shortlisting classifier with a statistical-rate target of 0.8, so that the selection rate for any gender group is at least 80% of the highest group's rate, and measures how much accuracy it gives up to reach that target."
+          "description": "A recruitment platform trains a shortlisting classifier with a statistical-rate target of 0.8, aiming for the lower of two gender groups' selection rates to be at least 80% of the higher. It then checks on held-out applications whether that ratio was reached, and measures how much accuracy it gave up."
         },
         {
           "goal": "Fairness",
-          "description": "A probation service building a recidivism risk classifier constrains false discovery rate parity, so that among people flagged as high risk, the share who do not go on to reoffend is similar across racial groups."
+          "description": "A probation service building a recidivism risk classifier constrains false discovery rate parity, aiming for the share of people flagged as high risk who do not go on to reoffend to be similar in two racial groups. It measures the achieved ratio on held-out records and compares it with other methods before choosing one."
         },
         {
           "goal": "Fairness",
-          "description": "A hospital building a classifier for heart conditions constrains false discovery rate parity, so that false alarms, which send people for unnecessary medical attention, do not fall more heavily on women than on men."
+          "description": "A hospital building a classifier for heart conditions constrains false discovery rate parity, aiming for a positive result to be about as likely to be wrong for women as for men, and measures the ratio reached on held-out patients. It also compares the share of healthy women and of healthy men who are wrongly flagged, because equal false discovery rates do not make those shares equal, and each false alarm sends someone for unnecessary medical attention."
         }
       ],
       "limitations": [
@@ -1327,13 +1318,13 @@
           "description": "It is a self-contained learner, not a wrapper. It cannot adjust a model you already run, and the paper lists extension to other classifier types as future work. It also needs the protected attribute for every training example, and teams must be willing to replace their model with the one it produces."
         },
         {
-          "description": "The AIF360 implementation supports only statistical rate and false discovery rate, and raises an error for any other metric. The paper's framework covers more, but other criteria, such as equalised odds, mean extra implementation work or choosing a different technique."
+          "description": "The implementation in AIF360 (an open-source fairness toolkit) handles only two-way classification, one protected attribute split into two groups, and two metrics: statistical rate and false discovery rate. It raises an error for any other metric. The paper's framework covers more groups and metrics, but using them, for example for equalised odds (equal error rates across groups), means extra implementation work or choosing a different technique."
         },
         {
-          "description": "The guarantee depends on how well the fitted model of the data matches the real distribution, and the paper's bound carries error terms for any mismatch. In its experiments, a simple fitted model gave lower accuracy than competing methods at the same fairness level."
+          "description": "The guarantee depends on how well the fitted model of the data matches the real distribution. In the paper, a simple fitted model gave lower accuracy than two competing methods when equalising selection rates on income data. On the COMPAS recidivism data, the false discovery rate ratio between racial groups reached only about 0.80, against 0.98 for a competing method, and the authors think the poor fit of the model is the reason."
         },
         {
-          "description": "Results can vary from run to run. In a credit-scoring comparison, repeated runs sometimes missed the fairness target, which made averaging the results unusable."
+          "description": "It can miss the fairness target. In one credit-scoring comparison repeated runs sometimes failed it, and in another the method lowered profit and predictive performance without improving fairness. The AIF360 and Holistic AI code also accepts a classifier whose ratio on the training data is up to 0.2 below the target, and returns an unconstrained one without warning if none qualifies. Measure the achieved ratio on held-out data."
         },
         {
           "description": "The method solves a separate constrained optimisation problem for each value on a grid set by the tolerance, and the number multiplies for each additional fairness metric constrained at once. Combining several criteria quickly makes training slow."
@@ -1404,7 +1395,7 @@
           "authors": [
             "Darie Moldovan"
           ],
-          "publication_date": "2022-09-16",
+          "publication_date": "2023",
           "citationKey": "moldovanAlgorithmicDecisionMaking2022",
           "abstract": "The effectiveness of machine learning in evaluating the creditworthiness of loan applicants has been demonstrated for a long time. However, there is concern that the use of automated decision-making processes may result in unequal treatment of groups or individuals, potentially leading to discriminatory outcomes. This paper seeks to address this issue by evaluating the effectiveness of 12 leading bias mitigation methods across 5 different fairness metrics, as well as assessing their accuracy and potential profitability for financial institutions. Through our analysis, we have identified the challenges associated with achieving fairness while maintaining accuracy and profitabiliy, and have highlighted both the most successful and least successful mitigation methods. Ultimately, our research serves to bridge the gap between experimental machine learning and its practical applications in the finance industry."
         },
@@ -1425,23 +1416,23 @@
       "complexity_rating": 5,
       "computational_cost_rating": 4,
       "related_techniques": [
+        "fair-bayesian-optimisation",
         "prejudice-remover-regulariser",
-        "exponentiated-gradient-reduction",
-        "fair-bayesian-optimisation"
+        "exponentiated-gradient-reduction"
       ],
       "sample_claims": [
         {
-          "text": "On held-out data, the shortlisting classifier's selection rate for each gender group is at least 80% of the highest group's rate.",
+          "text": "The shortlisting classifier's selection rate for each gender group is at least 95% of the highest group's rate.",
           "domain": "employment",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "Among people the recidivism model flags as high risk, the share who do not reoffend differs between racial groups by no more than the agreed tolerance.",
+          "text": "The share of people rated high risk by the recidivism model who do not reoffend within two years differs by no more than 2 percentage points between any two racial groups.",
           "domain": "public sector",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The share of false alarms among the heart-condition classifier's positive predictions is similar for women and men, with the accuracy cost against an unconstrained classifier reported.",
+          "text": "For both women and men, the share of heart-condition cases that the classifier finds is at most 2 percentage points below that of the classifier trained without a fairness limit.",
           "domain": "healthcare",
           "assuranceGoal": "fairness"
         }
@@ -1450,7 +1441,7 @@
     {
       "slug": "exponentiated-gradient-reduction",
       "name": "Exponentiated Gradient Reduction",
-      "description": "Exponentiated gradient reduction trains a classifier that satisfies a chosen fairness criterion, such as demographic parity (equal rates of favourable outcomes across groups) or equalised odds (equal error rates across groups), while keeping error as low as it can. It reduces the problem to a series of ordinary training runs on the same data, each with different example weights. Between runs, a multiplicative update, the exponentiated gradient step, increases the weight on fairness constraints that are currently violated, and a standard classifier is retrained on the reweighted data. The output is a randomised classifier, a weighted mix of the classifiers trained along the way, with one drawn at random for each prediction. The original paper proves that its error and its fairness violation come close to the best achievable, up to a tolerance the user sets and the statistical error from a finite training set.",
+      "description": "Exponentiated gradient reduction trains a classifier for yes/no decisions under a chosen fairness criterion, such as demographic parity (equal rates of favourable outcomes across groups) or equalised odds (equal error rates across groups), while keeping error as low as it can. The user sets a tolerance, meaning how far the criterion may be missed, and the method carries out a series of ordinary training runs on the same examples, each with different example weights (how much each example counts) and, where the fairness penalty is large enough, some training labels flipped. Between runs, a multiplicative update, the exponentiated gradient step, raises the penalty on fairness constraints that are currently violated; the penalties become new weights and labels for the examples in each group, and a standard classifier is retrained on them. The output is a randomised classifier, a weighted mix of the classifiers trained along the way, with one drawn at random for each prediction. The original paper proves that its error comes close to the lowest possible under the criterion, and its fairness violation close to the tolerance, within a margin that depends on the training set's size and a stopping accuracy the user sets.",
       "assurance_goals": [
         "Fairness"
       ],
@@ -1458,19 +1449,19 @@
         "applicable-models/architecture/model-agnostic",
         "applicable-models/paradigm/discriminative",
         "applicable-models/paradigm/supervised",
-        "applicable-models/requirements/black-box",
         "data-requirements/access-to-training-data",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/in-processing",
         "data-requirements/labelled-data",
         "data-requirements/sensitive-attributes",
         "data-type/any",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/statistics",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
         "technique-type/algorithmic",
-        "evidence-type/model-artefact"
+        "evidence-type/model-artefact",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
@@ -1479,11 +1470,11 @@
         },
         {
           "goal": "Fairness",
-          "description": "A justice agency building a recidivism risk model trains a logistic regression under a demographic parity constraint on race, then compares accuracy and fairness metrics against the unconstrained model on the same data before deciding whether to deploy it."
+          "description": "A justice agency building a model that classes people as higher or lower risk of reoffending trains a logistic regression under a demographic parity constraint on race, then compares accuracy and fairness metrics against the unconstrained model on the same data before deciding whether to deploy it."
         },
         {
           "goal": "Fairness",
-          "description": "A lender trying equalised odds, true-positive-rate difference and demographic parity as constraints on its credit-scoring model picks the one that gives the best balance of accuracy and profit on its own data, since the best choice differs between datasets."
+          "description": "A lender compares equalised odds, true-positive-rate difference and demographic parity as constraints on a model that approves or declines loan applications. It reports accuracy, profit and the remaining gaps between groups for each on its own data, since these results differ between datasets, and its credit committee uses the comparison in deciding which constraint to adopt."
         }
       ],
       "limitations": [
@@ -1491,16 +1482,16 @@
           "description": "The guarantees assume the base learner can solve each weighted training problem close to exactly. Real learners only approximate this, so the stated bounds on error and fairness violation are approximate in practice. The learner must also accept per-example weights, which rules out some model types."
         },
         {
-          "description": "The result is a randomised mix of classifiers, so the same input can receive different predictions on repeat requests. This is hard to defend where decisions must be repeatable, as in appeals or audits."
+          "description": "The result is a randomised mix of classifiers, so the same input can receive different predictions on repeat requests. This is hard to defend where decisions must be repeatable, as in appeals or audits. It also gives a decision, not a risk score: Fairlearn's version returns no probability, and AIF360's returns only the chance that the mix gives each answer."
         },
         {
-          "description": "Needs the protected attribute for every training example, although not at prediction time. It enforces one fairness criterion at a time, and the original paper leaves trading off several criteria as an open problem."
+          "description": "Needs the protected attribute for every training example, although not at prediction time. The original paper allows several fairness definitions to be imposed together, but its guarantees become empty when those definitions contradict each other, and it leaves how to trade accuracy against several at once as an open problem. Fairlearn's interface takes one constraint setting per run."
         },
         {
-          "description": "Each round retrains the base model, and the number of rounds needed grows with the square of the inverse of the tolerance, so halving the tolerance roughly quadruples training cost. Large datasets or slow models make tight tolerances expensive."
+          "description": "Each round retrains the base model, so large datasets or slow models make the method expensive. In the paper's worst case, halving the stopping accuracy (how close to the best solution the algorithm must get before it stops) can quadruple the number of rounds. This setting is separate from the fairness tolerance. Fairlearn stops after 50 rounds by default, which may be before the stopping accuracy is reached."
         },
         {
-          "description": "Constraint violation is controlled only up to sampling error, which is larger for small groups. In one credit-scoring comparison the best-performing constraint differed between datasets, so the right criterion has to be found by experiment on the data in hand."
+          "description": "In Fairlearn the tolerance (difference_bound) limits each group's distance from the overall average, so two groups can differ by up to twice the value set. The limit also holds only up to sampling error, which is larger for small groups, so the gap needs measuring on held-out data. In one credit-scoring comparison, the constraint that performed best differed between the two datasets, so performance under each constraint needs checking on the data in hand."
         }
       ],
       "resources": [
@@ -1551,7 +1542,7 @@
             "John Langford",
             "Hanna Wallach"
           ],
-          "publication_date": "2018-03-06",
+          "publication_date": "2018",
           "citationKey": "agarwalReductionsApproachFair2018",
           "abstract": "We present a systematic approach for achieving fairness in a binary classification setting. While we focus on two well-known quantitative definitions of fairness, our approach encompasses many other previously studied definitions as special cases. The key idea is to reduce fair classification to a sequence of cost-sensitive classification problems, whose solutions yield a randomized classifier with the lowest (empirical) error subject to the desired constraints. We introduce two reductions that work for any representation of the cost-sensitive classifier and compare favorably to prior baselines on a variety of data sets, while overcoming several of their disadvantages."
         },
@@ -1578,7 +1569,7 @@
           "authors": [
             "Darie Moldovan"
           ],
-          "publication_date": "2022-09-16",
+          "publication_date": "2023",
           "citationKey": "moldovanAlgorithmicDecisionMaking2022",
           "abstract": "The effectiveness of machine learning in evaluating the creditworthiness of loan applicants has been demonstrated for a long time. However, there is concern that the use of automated decision-making processes may result in unequal treatment of groups or individuals, potentially leading to discriminatory outcomes. This paper seeks to address this issue by evaluating the effectiveness of 12 leading bias mitigation methods across 5 different fairness metrics, as well as assessing their accuracy and potential profitability for financial institutions. Through our analysis, we have identified the challenges associated with achieving fairness while maintaining accuracy and profitabiliy, and have highlighted both the most successful and least successful mitigation methods. Ultimately, our research serves to bridge the gap between experimental machine learning and its practical applications in the finance industry."
         },
@@ -1602,27 +1593,27 @@
       "computational_cost_rating": 3,
       "related_techniques": [
         "fair-bayesian-optimisation",
-        "adversarial-debiasing",
-        "meta-fair-classifier"
+        "meta-fair-classifier",
+        "adversarial-debiasing"
       ],
       "sample_claims": [
         {
-          "text": "The lending model satisfies demographic parity constraints with quantifiable bounds on both error rate and fairness violation",
+          "text": "The lending model's approval rates for any two ethnic groups differ by no more than 4 percentage points.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "On held-out data, the shortlisting model's selection rates differ between gender groups by no more than the agreed tolerance.",
+          "text": "Of the candidates whom the shortlisting model accepts, at least 99% are accepted again whenever it scores the same application.",
           "domain": "employment",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The recidivism model's true-positive and false-positive rates differ across racial groups by less than the agreed tolerance, and the accuracy cost against the unconstrained model is reported.",
+          "text": "The share of non-reoffenders that the recidivism model wrongly flags as high risk differs across racial groups by no more than 3 percentage points.",
           "domain": "public sector",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "Across a sweep of tolerance settings, the model's error and fairness violation trace out a reported trade-off curve, and the deployed setting is justified from it.",
+          "text": "In every ethnic group, training the tenant-screening model to limit acceptance gaps cuts the number of accepted tenants who pay their rent in full by no more than 5%.",
           "domain": "general",
           "assuranceGoal": "fairness"
         }
@@ -1631,7 +1622,7 @@
     {
       "slug": "learning-adversarially-fair-and-transferable-representations",
       "name": "Learning Adversarially Fair and Transferable Representations",
-      "description": "Learning Adversarially Fair and Transferable Representations (LAFTR) trains an encoder that turns each record into a representation, a vector of learned features, from which a protected attribute is hard to recover, so that models later built on that representation by other parties, including for prediction tasks not known in advance, also treat groups fairly. It was designed for a data owner who shares encoded data with downstream model builders and cannot control how they train. During training, the encoder, a decoder that reconstructs the input and a classifier for the original task play against an adversary network that tries to predict the protected attribute from the representation; the encoder is updated to defeat the adversary while keeping the information the other two need. The adversary's objective is matched to demographic parity, equalised odds or equal opportunity, and the authors prove that an optimal adversary's objective bounds that unfairness measure for any classifier trained on the representation (for the two error-rate measures the adversary also sees the labels used in training, so the attribute is hidden given the label, and the bound is with respect to those labels). The output is a frozen encoder, delivered with the accuracy and fairness of classifiers trained on top of it.",
+      "description": "Learning Adversarially Fair and Transferable Representations (LAFTR) trains an encoder, a neural network that turns each record into a representation (a vector of learned features) from which a protected attribute is hard to recover, so that models others later build on it, including for new tasks, also treat groups fairly. It was designed for a data owner who shares encoded data and cannot control how downstream models are trained. The encoder, a decoder that reconstructs the input and a classifier for the original task are trained against an adversary network that tries to predict the protected attribute from the representation. The adversary's objective is matched to demographic parity (equal rates of positive predictions across groups), equalised odds (equal false positive and false negative rates) or equal opportunity (equal error rates among cases whose true label is the favourable outcome); the authors prove that no classifier trained on the representation can be more unfair, on the chosen measure, than the score of the best possible adversary, with error rates judged against the labels used in training. The output is a frozen encoder (used unchanged afterwards), with the accuracy and fairness of classifiers trained on top of it.",
       "assurance_goals": [
         "Fairness"
       ],
@@ -1640,8 +1631,6 @@
         "applicable-models/paradigm/parametric",
         "applicable-models/paradigm/supervised",
         "applicable-models/requirements/gradient-access",
-        "applicable-models/requirements/model-internals",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/in-processing",
         "data-requirements/access-to-training-data",
@@ -1650,12 +1639,13 @@
         "data-type/image",
         "data-type/tabular",
         "evidence-type/model-artefact",
-        "expertise-needed/deep-learning",
-        "expertise-needed/ml-engineering",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
         "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
-        "technique-type/algorithmic"
+        "technique-type/algorithmic",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/deep-learning"
       ],
       "example_use_cases": [
         {
@@ -1673,16 +1663,16 @@
       ],
       "limitations": [
         {
-          "description": "The fairness bound holds only for an optimal adversary. A weak or under-trained adversary underestimates how much protected information the representation still carries, so downstream models can be less fair than training suggested; the authors report uneven results in places, which they attribute to unstable adversarial training. Audit downstream models directly, including with a fresh classifier trained to recover the protected attribute from the representation."
+          "description": "The fairness guarantee holds only for an optimal adversary. A weak or under-trained adversary underestimates how much protected information the representation still carries, so downstream models can be less fair than training suggested; the authors report uneven results in places, which they attribute to unstable adversarial training. Audit downstream models directly, and train a fresh classifier, with groups weighted equally, to recover the protected attribute from the representation."
         },
         {
-          "description": "Transfer to new tasks is not guaranteed for the error-rate criteria. The equalised-odds and equal-opportunity adversaries use the original task's labels, so fairness on a new task with different labels is an empirical result: in the paper's health-data experiment LAFTR was the fairest method on seven of ten transfer tasks, and the authors leave open which tasks transfer fairly."
+          "description": "Transfer to new tasks is not guaranteed for the error-rate criteria. The equalised-odds and equal-opportunity adversaries also see the original task's labels, so the protected attribute is hidden only among cases with the same label, and fairness on a new task with different labels is an empirical result: in the paper's health-data experiment LAFTR was the fairest method on seven of ten transfer tasks, and the authors leave open which tasks transfer fairly."
         },
         {
           "description": "As formulated, it handles one binary protected attribute and a binary task label; intersectional groups, several attributes or multi-class outcomes need an extension. Training needs the protected attribute and, for the error-rate criteria, the task labels. In the paper's experiments the encoder also took the protected attribute as input, so it is needed whenever new records are encoded; no results are reported without it."
         },
         {
-          "description": "Measured gains can be small in practice. MEDFAIR, a peer-reviewed benchmark of eleven bias-mitigation methods including LAFTR on medical imaging datasets, found the methods did not significantly improve fairness over standard training when trained and tested on the same task, including across datasets (it did not test transfer to new tasks), and that the model-selection criterion changed fairness results substantially. Compare against a standard model under a selection rule stated in advance."
+          "description": "Measured gains can be small in practice. MEDFAIR, a peer-reviewed benchmark of ten bias-mitigation methods including LAFTR on medical imaging datasets, found that none significantly improved fairness over standard training when trained and tested on the same task, including across datasets (it did not test transfer to new tasks), and that the model-selection criterion changed fairness results substantially. Compare against a standard model under a selection rule stated in advance."
         },
         {
           "description": "Up to four networks (encoder, decoder, classifier, adversary) are trained against each other, with three weights balancing accuracy, reconstruction and fairness. The paper argues reconstruction is needed for transfer and used different weights for fair classification (accuracy 1, reconstruction 0) and for transfer (accuracy 0, reconstruction 1), so settings do not carry over. The 2018 reference code pins Python 3.6 and TensorFlow 1.9; reimplementations sit inside research benchmarks."
@@ -1707,7 +1697,6 @@
           "title": "laftr: Learning Adversarially Fair and Transferable Representations (VectorInstitute/laftr)",
           "url": "https://github.com/VectorInstitute/laftr",
           "source_type": "software_package",
-          "publication_date": "2025-09-26T19:35:33Z",
           "citationKey": "LaftrLearningAdversarially2025",
           "abstract": "Learning Adversarially Fair and Transferable Representations"
         },
@@ -1735,22 +1724,22 @@
       ],
       "sample_claims": [
         {
-          "text": "Classifiers trained by external parties on the released representation show a demographic parity difference below the agreed threshold on every downstream task audited.",
+          "text": "On each task the shared representation is licensed for, every classifier that the project builds from it gives women and men a positive result at rates less than 5 percentage points apart.",
           "assuranceGoal": "fairness",
           "domain": "general"
         },
         {
-          "text": "A classifier trained to recover the protected attribute from the representation released under the demographic parity objective does no better than always predicting the majority group, within an agreed margin.",
+          "text": "The released representation gives a newly trained classifier no more than 55% balanced accuracy at predicting a person's sex, where guessing gives 50%.",
           "assuranceGoal": "fairness",
           "domain": "general"
         },
         {
-          "text": "The fairness of downstream risk models built on the shared encoded data was measured on each new prediction task rather than assumed from the task the encoder was trained on.",
+          "text": "For each of three conditions that the encoder was not trained on, the risk model built on it misses cases in men and in women at rates less than 4 percentage points apart.",
           "assuranceGoal": "fairness",
           "domain": "healthcare"
         },
         {
-          "text": "Under a model-selection rule fixed in advance, the debiased imaging model narrows the gap in error rates between patient groups relative to standard training by a measured margin.",
+          "text": "The debiased chest-imaging model misses no larger a share of disease in any age group than the same network does under standard training.",
           "assuranceGoal": "fairness",
           "domain": "healthcare"
         }
@@ -1759,7 +1748,7 @@
     {
       "slug": "multi-accuracy-boosting",
       "name": "Multi-Accuracy Boosting",
-      "description": "Multi-accuracy boosting is a post-processing method that corrects a trained classifier's systematic errors on subgroups of people, without retraining it. It needs only the classifier's predictions and a small labelled validation set. An auditor, usually a simple model such as a ridge regression or a shallow decision tree, learns to predict where the classifier's predictions are consistently too high or too low, which finds overlapping subgroups without anyone naming them in advance. Each round fits a small correction for the worst subgroup, as in boosting, and the loop stops when the auditor can find no subgroup whose average error exceeds a chosen tolerance. The result is multi-accuracy, meaning unbiased predictions on every subgroup the auditor can identify, which is not the same as equal accuracy across groups, and the audit itself reports where the original model failed.",
+      "description": "Multi-accuracy boosting is a post-processing method that corrects a trained classifier's systematic errors on subgroups of people, without retraining it or seeing inside it. Using the classifier's predictions and a small labelled validation set, an auditor, usually a simple model such as a ridge regression or a shallow decision tree, learns where the predictions are consistently too high or too low, which finds overlapping subgroups without anyone naming them in advance. Each round applies a small correction based on what the auditor found, as in boosting, which builds a model from many small steps. The loop stops when the error the auditor can still find, averaged over all the audited data, falls below a chosen tolerance, so a small subgroup can keep a larger average error. The result is multi-accuracy, meaning that the auditor can no longer find errors large enough to exceed that tolerance, which is not the same as equal accuracy across groups; the audit itself also reports where the original model failed.",
       "assurance_goals": [
         "Fairness"
       ],
@@ -1783,11 +1772,11 @@
       "example_use_cases": [
         {
           "goal": "Fairness",
-          "description": "A hospital buys a black-box diagnostic model it cannot retrain. Its data team holds a small labelled sample of local patients and runs the audit, which finds that predictions are systematically too low for older women. The team post-processes the model until no subgroup the auditor can find exceeds the agreed error tolerance, then checks that groups the model already served well did not get worse."
+          "description": "A hospital buys a black-box diagnostic model it cannot retrain. Its data team holds a small labelled sample of local patients and runs the audit, which finds that predictions are systematically too low for older women. The team post-processes the model until the audit passes at the agreed tolerance. It then measures the average error for older women directly on held-out patients, and checks that groups the model already served well did not get worse."
         },
         {
           "goal": "Fairness",
-          "description": "A lender uses a vendor's credit-risk model, and its data holds no sensitive attributes. A risk analyst audits the model on a labelled sample of recent applications with a decision-tree auditor, which finds subgroups defined by ordinary features where the errors concentrate. The correction is applied until those subgroups' average error falls within tolerance."
+          "description": "A lender uses a vendor's credit-risk model, and its data holds no sensitive attributes. A risk analyst audits the model on a labelled sample of recent applications with a decision-tree auditor, which finds subgroups defined by ordinary features where the errors concentrate. The correction is applied until the audit passes. The analyst then measures each subgroup's own average error on separate data, because a small subgroup with a large error can still pass the audit."
         }
       ],
       "limitations": [
@@ -1795,7 +1784,7 @@
           "description": "The guarantee covers only subgroups the auditor can identify from the features. If a group's errors follow a pattern too complex for the auditor, or the features carry little trace of group membership, the audit will pass the model while that group is still poorly served."
         },
         {
-          "description": "Multi-accuracy bounds the average prediction error within each identified subgroup. It does not equalise error rates, so large gaps can remain. In the original paper's face-image test, error after correction was still 12.5% for dark-skinned women against 1.0% for light-skinned women."
+          "description": "The tolerance applies to an average over all the audited data: at 0.01, a group that is 5% of the data can still have an average error of 0.2. Predictions that are too high and too low also cancel out in an average, so many individual mistakes can remain. Error rates are not equalised, and groups served well can get worse. In one of the original paper's face-image tests, the error rate for women fell from 23.1% to 11.3%, while that for men rose from 0.7% to 3.2%."
         },
         {
           "description": "It needs a labelled validation sample that represents the population and is large enough for the groups of concern. The guarantee for a subgroup weakens as the subgroup's share of the sample shrinks, so rare groups are protected least."
@@ -1883,22 +1872,21 @@
       "complexity_rating": 5,
       "computational_cost_rating": 4,
       "related_techniques": [
-        "threshold-optimiser",
         "exponentiated-gradient-reduction"
       ],
       "sample_claims": [
         {
-          "text": "After post-processing, the diagnostic model's average prediction error on every patient subgroup the auditor can identify, including older women, is within the agreed tolerance on held-out data.",
+          "text": "The corrected diagnostic model misses at least a quarter fewer cases of disease among women over 70 than the original model does.",
           "domain": "healthcare",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "Post-processing did not raise the credit-risk model's error rate for any audited subgroup by more than the stated margin, so the correction did not trade one group's accuracy for another's.",
+          "text": "The corrected credit-risk model's error rate is no more than 1 percentage point above the original model's in any age band or region.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The model passes a multi-accuracy audit at the stated tolerance, using a decision-tree auditor on a validation sample of the stated size, with no identifiable subgroup above the tolerance.",
+          "text": "For every combination of age band and policy type with at least 5,000 customers, the policy-lapse model's average predicted lapse rate is between 90% and 110% of the actual rate.",
           "domain": "general",
           "assuranceGoal": "fairness"
         }
@@ -1907,7 +1895,7 @@
     {
       "slug": "threshold-optimiser",
       "name": "Threshold Optimiser",
-      "description": "Threshold Optimiser is a post-processing method, introduced by Hardt, Price and Srebro (2016), that adjusts a trained classifier's decisions to meet a group fairness criterion without retraining it, most often equalised odds (equal true positive and false positive rates in every group) or equal opportunity (equal true positive rates only). It uses a labelled validation set that records each person's group, and traces each group's ROC curve, which shows the true and false positive rates the model's score gives at every possible cut-off. It then chooses a separate cut-off for each group that keeps accuracy, or another chosen objective, as high as the criterion allows. Equalised odds usually cannot be met with one cut-off per group, so each group's decision is randomised between two cut-offs with fixed probabilities. The output is a rule that needs each person's group at prediction time, and if the model gives only yes/no predictions, a small linear optimisation sets the probability of flipping each prediction instead.",
+      "description": "Threshold Optimiser is a post-processing method, introduced by Hardt, Price and Srebro (2016), that adjusts a trained classifier's decisions to meet a group fairness criterion without retraining it. The criterion can be equal opportunity (equal true positive rates: people whose real outcome is positive, such as borrowers who repay, get positive decisions equally often in every group), equalised odds (equal false positive rates too, the same measure for people whose real outcome is negative) or demographic parity (equal rates of positive decisions overall, the default in the Fairlearn library). Using a labelled validation set that records each person's group, it works out the true and false positive rates at every possible cut-off on the model's score (the ROC curve) and gives each group the cut-off that keeps accuracy, or another chosen objective, as high as the criterion allows. Equalised odds usually cannot be met with one cut-off per group, so each group's decision is randomised between two cut-offs with fixed probabilities. The output is a rule that needs each person's group at prediction time, and if the model gives only yes/no predictions, a small linear optimisation sets the probability of flipping each prediction instead.",
       "assurance_goals": [
         "Fairness"
       ],
@@ -1923,13 +1911,12 @@
         "data-requirements/sensitive-attributes",
         "data-type/any",
         "evidence-type/model-artefact",
-        "expertise-needed/regulatory-compliance",
-        "expertise-needed/statistics",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/system-deployment",
         "lifecycle-stage/system-deployment/system-implementation",
-        "technique-type/algorithmic"
+        "technique-type/algorithmic",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
@@ -1960,10 +1947,10 @@
           "description": "Under equalised odds every group's error rates are held to what the hardest-to-predict group's ROC curve allows; Hardt et al. note such a classifier must classify everyone as poorly as the hardest group. In their credit case study it kept about 80% of maximum profit against about 93% for equal opportunity, and Fairlearn warns of levelling down: worse performance for the better-served group with no gain for the worse-served one."
         },
         {
-          "description": "Cut-offs are estimated from a finite labelled sample in which group membership is known, and the original analysis sets sampling error aside. Small groups give unstable cut-offs, and rates equalised on the validation set drift when the population or the model's score distribution changes, so the cut-offs must be re-estimated and the equalised rates monitored after deployment."
+          "description": "The result is only as good as the labelled sample it is set on. If outcomes are recorded unreliably, or less accurately for one group, the rates are equal only against those flawed labels. The original analysis also sets sampling error aside: small groups give unstable cut-offs, and rates equalised on validation data drift when the population or the model's scores change. The labels need checking first, and the cut-offs need monitoring and re-estimating after deployment."
         },
         {
-          "description": "Equalised odds generally conflicts with calibration within groups: Pleiss et al. (2017) show that when groups have different base rates and the predictor is imperfect, calibration is compatible with at most one equal-error-rate constraint. A team that must show both equal error rates and calibrated risk for each group cannot obtain both from this method, and relaxing to equal opportunity does not by itself keep the original score calibrated."
+          "description": "Equal error rates conflict with calibration, where a risk score of 60% means a 60% chance of the outcome in every group. Pleiss et al. (2017) show that when groups' underlying rates differ and the model is imperfect, a calibrated score can match on at most one error rate. This method changes decisions, not scores, so the scores stay as calibrated as before. But the decisions then rest on different risk levels by group, and a team needing one output with both properties cannot get it here."
         }
       ],
       "resources": [
@@ -1986,6 +1973,14 @@
           "abstract": "A Python package to assess and improve fairness of machine learning models."
         },
         {
+          "title": "AIF360",
+          "url": "https://github.com/Trusted-AI/AIF360",
+          "source_type": "software_package",
+          "publication_date": "2018-08-22",
+          "citationKey": "trusted-aiAIF3602018",
+          "abstract": "A comprehensive set of fairness metrics for datasets and machine learning models, explanations for these metrics, and algorithms to mitigate bias in datasets and models."
+        },
+        {
           "title": "Equality of Opportunity in Supervised Learning",
           "url": "https://proceedings.neurips.cc/paper_files/paper/2016/hash/6a9659feb1216f14f7384ba499518b38-Abstract.html",
           "source_type": "technical_paper",
@@ -1997,19 +1992,6 @@
           "publication_date": "2016-10-07",
           "citationKey": "hardtEqualityOpportunitySupervised2016",
           "abstract": "We propose a criterion for discrimination against a specified sensitive attribute in supervised learning, where the goal is to predict some target based on available features. Assuming data about the predictor, target, and membership in the protected group are available, we show how to optimally adjust any learned predictor so as to remove discrimination according to our definition. Our framework also improves incentives by shifting the cost of poor classification from disadvantaged groups to the decision maker, who can respond by improving the classification accuracy.   In line with other studies, our notion is oblivious: it depends only on the joint statistics of the predictor, the target and the protected attribute, but not on interpretation of individualfeatures. We study the inherent limits of defining and identifying biases based on such oblivious measures, outlining what can and cannot be inferred from different oblivious tests.   We illustrate our notion using a case study of FICO credit scores."
-        },
-        {
-          "title": "Group-Aware Threshold Adaptation for Fair Classification",
-          "url": "https://doi.org/10.1609/aaai.v36i6.20657",
-          "source_type": "technical_paper",
-          "authors": [
-            "Taeuk Jang",
-            "Pengyi Shi",
-            "Xiaoqian Wang"
-          ],
-          "publication_date": "2021-11-08",
-          "citationKey": "jangGroupAwareThresholdAdaptation2021",
-          "abstract": "The fairness in machine learning is getting increasing attention, as its applications in different fields continue to expand and diversify. To mitigate the discriminated model behaviors between different demographic groups, we introduce a novel post-processing method to optimize over multiple fairness constraints through group-aware threshold adaptation. We propose to learn adaptive classification thresholds for each demographic group by optimizing the confusion matrix estimated from the probability distribution of a classification model output. As we only need an estimated probability distribution of model output instead of the classification model structure, our post-processing model can be applied to a wide range of classification models and improve fairness in a model-agnostic manner and ensure privacy. This even allows us to post-process existing fairness methods to further improve the trade-off between accuracy and fairness. Moreover, our model has low computational cost. We provide rigorous theoretical analysis on the convergence of our optimization algorithm and the trade-off between accuracy and fairness of our method. Our method theoretically enables a better upper bound in near optimality than existing method under same condition. Experimental results demonstrate that our method outperforms state-of-the-art methods and obtains the result that is closest to the theoretical accuracy-fairness trade-off boundary."
         },
         {
           "title": "Fairlearn: Postprocessing Methods",
@@ -2034,42 +2016,33 @@
           "publication_date": "2025-6-5",
           "citationKey": "mackinIdentifyingMitigatingAlgorithmic2025",
           "abstract": "Algorithmic bias occurs when predictive model performance varies meaningfully across sociodemographic classes, exacerbating systemic healthcare disparities. NYC Health + Hospitals, an urban safety net system, assessed bias in two binary classification models in our electronic medical record: one predicting acute visits for asthma and one predicting unplanned readmissions. We evaluated differences in subgroup performance across race/ethnicity, sex, language, and insurance using equal opportunity difference (EOD), a metric comparing false negative rates. The most biased classes (race/ethnicity for asthma, insurance for readmission) were targeted for mitigation using threshold adjustment, which adjusts subgroup thresholds to minimize EOD, and reject option classification, which re-classifies scores near the threshold by subgroup. Successful mitigation was defined as 1) absolute subgroup EODs <5 percentage points, 2) accuracy reduction <10%, and 3) alert rate change <20%. Threshold adjustment met these criteria; reject option classification did not. We introduce a Supplementary Playbook outlining our approach for low-resource bias mitigation."
-        },
-        {
-          "title": "AIF360",
-          "url": "https://github.com/Trusted-AI/AIF360",
-          "source_type": "software_package",
-          "publication_date": "2018-08-22",
-          "citationKey": "trusted-aiAIF3602018",
-          "abstract": "A comprehensive set of fairness metrics for datasets and machine learning models, explanations for these metrics, and algorithms to mitigate bias in datasets and models."
         }
       ],
       "complexity_rating": 2,
       "computational_cost_rating": 1,
       "related_techniques": [
-        "multi-accuracy-boosting",
         "reject-option-classification",
         "calibration-with-equality-of-opportunity"
       ],
       "sample_claims": [
         {
-          "text": "The credit approval model, with per-group cut-offs set on held-out data, approves applicants who go on to repay at the same rate across racial groups, within a stated tolerance.",
+          "text": "Among past borrowers who repaid, the share that the credit approval model would approve differs by no more than 3 percentage points between any two racial groups.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "After group-specific threshold adjustment, the readmission alert model flags patients who are later readmitted at similar rates across race and ethnicity groups, with overall accuracy and alert volume inside the limits agreed with clinicians.",
+          "text": "With the same total number of alerts, giving each age band its own cut-off lowers the share of readmissions that the alert catches by no more than 3 percentage points in any band.",
           "domain": "healthcare",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The pre-trial risk tool's post-processed decisions have equal true positive and false positive rates across racial groups on a held-out sample of past cases.",
+          "text": "Among defendants released and not charged with a new offence before trial, the share that the pre-trial risk tool rates as high risk differs by no more than 3 percentage points between racial groups.",
           "domain": "public sector",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "On held-out candidates, the CV-scoring model's true positive rate, meaning the share of candidates who later perform well who are shortlisted, differs across groups by less than the agreed tolerance, with the accuracy cost of the adjustment reported to the selection panel.",
-          "domain": "general",
+          "text": "The chest-pain model gives the same decision to any two patients of the same sex who have the same risk score.",
+          "domain": "healthcare",
           "assuranceGoal": "fairness"
         }
       ]
@@ -2077,7 +2050,7 @@
     {
       "slug": "reject-option-classification",
       "name": "Reject Option Classification",
-      "description": "Reject Option Classification is a post-processing method, proposed by Kamiran and colleagues (2012), that changes some of a trained classifier's decisions to reduce unfair outcomes between groups, without retraining it. It defines a 'critical region' around the decision boundary, where the predicted probability is close to 50 per cent and the model is least sure. Inside that region it gives the favourable outcome to people from the disadvantaged group and the unfavourable outcome to people from the advantaged group, whatever the model predicted, and decisions outside it are left alone. The width of the region is searched on a labelled validation set, so that a chosen fairness measure, such as statistical parity difference or equal opportunity difference, falls within a set bound while accuracy stays as high as possible. The method needs each person's group at prediction time.",
+      "description": "Reject Option Classification is a post-processing method, proposed by Kamiran and colleagues (2012), that changes some of a trained yes/no classifier's decisions to reduce unfair outcomes between groups, without retraining it. Inside a 'critical region', a band of scores around the decision cut-off where the model is least sure (in the original paper, around a predicted probability of 50 per cent), it gives the favourable outcome to the disadvantaged group and the unfavourable one to the advantaged group, whatever the model predicted, while everyone else is decided by the cut-off alone. The width of the region is searched on a labelled validation set (cases with known outcomes), so that a chosen fairness measure falls within a set bound while accuracy stays as high as possible. That measure can be, for example, statistical parity difference (the gap between groups in the rate of favourable outcomes) or equal opportunity difference (the same gap, counted only among people whose true outcome is favourable). The AIF360 toolkit searches the cut-off as well, so some decisions outside the region can also change, and the method needs each person's group at prediction time.",
       "assurance_goals": [
         "Fairness"
       ],
@@ -2108,24 +2081,24 @@
         },
         {
           "goal": "Fairness",
-          "description": "A court service reviewing a pre-trial risk score applies the method with race as the group attribute, so that defendants whose scores sit close to the high-risk cut-off are not decided by small score differences that may reflect the model's bias. The service reports to its oversight body how many decisions the band changes, in which direction, and what it costs in accuracy."
+          "description": "A court service reviewing a pre-trial risk score applies the method with race as the group attribute, so that defendants whose scores sit close to the high-risk cut-off are not decided by small score differences that may reflect the model's bias. The service reports to its oversight body how many decisions the method changes, inside and outside the band, in which direction, and what it costs in accuracy."
         }
       ],
       "limitations": [
         {
-          "description": "Needs a model that outputs scores, because the critical region is defined on them, so a model that outputs only yes/no labels cannot be used. The scores need not be calibrated probabilities, but if they are poorly calibrated or bunched together, the wrong people fall inside the region."
+          "description": "Covers only yes/no decisions with one clearly favourable outcome, and splits people into one disadvantaged and one advantaged group, so several groups must be combined into two. It needs a model that outputs scores, so one that gives only labels cannot be used. The scores need not be calibrated (meaning that of cases scored 70 per cent, about 70 per cent turn out positive), but if they are unreliable or bunched together, the wrong people fall inside the region."
         },
         {
           "description": "Inside the region the outcome is set by group membership, so the method needs each person's group at decision time and treats people differently by group. This may be unlawful or unacceptable in some settings, such as hiring or lending, and the group attribute must be available when decisions are made."
         },
         {
-          "description": "A person from the advantaged group with a borderline score receives the unfavourable outcome, and one from the other group the favourable outcome, whatever their individual merit. A wider band closes more of the fairness gap but sets more decisions by group instead of by score, so accuracy falls as the band widens."
+          "description": "A person from the advantaged group with a borderline score receives the unfavourable outcome, and one from the other group the favourable outcome, whatever their individual merit. Widening the band narrows the fairness gap at first, but past the point where the gap closes it opens one in the other direction. It also sets more decisions by group instead of by score, so accuracy usually falls."
         },
         {
-          "description": "Cannot address bias in confident predictions outside the region. The method assumes discrimination is concentrated near the decision boundary, so where a model is confidently wrong about one group, the adjustment leaves those decisions as they are."
+          "description": "Does not target bias in confident predictions outside the region. The method assumes discrimination is concentrated near the decision boundary, so where a model is confidently wrong about one group, those people are still decided by the cut-off alone and the errors can remain."
         },
         {
-          "description": "The band is chosen by grid search on a labelled validation set against a fairness bound (the AIF360 default is plus or minus 0.05). A small or unrepresentative validation set gives an unreliable band, and if no setting meets the bound the search returns a fallback that may not be acceptable."
+          "description": "The band is chosen by trying a grid of settings on a labelled validation set against a fairness bound (the AIF360 default is plus or minus 0.05), so a small or unrepresentative set gives an unreliable band. If no setting meets the bound, AIF360 only warns, and returns the setting where the fairness measure is lowest; a gap against the disadvantaged group counts as negative, so this can be the most unfair setting. Check for that warning, and measure the gap again on separate test data."
         }
       ],
       "resources": [
@@ -2212,28 +2185,22 @@
       "complexity_rating": 3,
       "computational_cost_rating": 2,
       "related_techniques": [
-        "threshold-optimiser",
-        "calibration-with-equality-of-opportunity"
+        "threshold-optimiser"
       ],
       "sample_claims": [
         {
-          "text": "On a held-out validation sample, the gap in approval rates between men and women is within the agreed bound after the critical-region adjustment, and the share of decisions the adjustment changed is reported.",
+          "text": "The loan model's approval rates for men and women are within 2 percentage points of each other.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "Every shortlisting decision outside the critical region is the unmodified model decision. Only borderline candidates have outcomes set by group, and the share of candidates affected is reported.",
-          "domain": "general",
+          "text": "The fairness adjustment to the bursary-outreach model changes no invitation for a student whose score is more than 5 points out of 100 from the cut-off.",
+          "domain": "education",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "After adjustment, the readmission alert model's missed-readmission rates differ by less than five percentage points between insurance groups, with accuracy and alert volume inside the limits agreed with clinicians.",
+          "text": "The readmission alert misses readmissions at rates that differ by less than 5 percentage points between privately and publicly insured patients.",
           "domain": "healthcare",
-          "assuranceGoal": "fairness"
-        },
-        {
-          "text": "The pre-trial risk tool's equal opportunity difference between racial groups is inside the stated bound on held-out cases, with the number of changed decisions reported to the oversight body.",
-          "domain": "public sector",
           "assuranceGoal": "fairness"
         }
       ]
@@ -2241,7 +2208,7 @@
     {
       "slug": "calibration-with-equality-of-opportunity",
       "name": "Calibration with Equality of Opportunity",
-      "description": "Calibration with equality of opportunity is a post-processing step that adjusts a classifier's scores so that two groups face the same error rate, in a score-based form of the equal opportunity criterion, while the scores stay calibrated. Calibrated means that, within each group, about 70% of the people given a score of 0.7 really have the outcome. The error rate is computed from the scores rather than from yes-or-no decisions, and for equality of opportunity it is how far, on average, the scores of people who truly have the outcome fall short of 1. Starting from scores already calibrated within each group, the step replaces a randomly chosen share of the scores in the group with the lower error rate by that group's overall rate of the outcome, which makes those predictions less informative until the two error rates match. Calibration is kept at a cost in accuracy for that group, and matching this score-based rate does not guarantee equal true positive rates once a decision threshold is applied.",
+      "description": "Calibration with equality of opportunity is a post-processing step that adjusts a classifier's scores so that two groups face the same error rate, in a score-based form of the equal opportunity criterion, while the scores stay calibrated. Calibrated means that, within each group, about 70% of the people given a score of 0.7 really have the outcome. The error rate is computed from the scores, not from yes-or-no decisions: it is how far, on average, the scores of people who truly have the outcome fall short of 1 (the score-based false negative rate). Starting from scores already calibrated within each group, the step replaces a randomly chosen share of the scores in the group with the lower error rate by that group's overall rate of the outcome (its base rate), which makes those predictions less informative until the two error rates match. Calibration is kept at a cost in accuracy for that group, and once scores are turned into yes-or-no decisions at a cut-off, the groups can still differ in their true positive rates (the share of people who truly have the outcome who receive a yes).",
       "assurance_goals": [
         "Fairness",
         "Reliability"
@@ -2259,12 +2226,11 @@
         "data-requirements/labelled-data",
         "data-requirements/sensitive-attributes",
         "data-type/any",
-        "expertise-needed/regulatory-compliance",
-        "expertise-needed/statistics",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "technique-type/algorithmic",
-        "evidence-type/model-artefact"
+        "evidence-type/model-artefact",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
@@ -2278,13 +2244,13 @@
       ],
       "limitations": [
         {
-          "description": "The target can be infeasible. If even replacing every score in the lower-error group with that group's base rate leaves its error below the other group's, the two rates cannot be matched while staying calibrated. This happens when the other group's classifier is close to uninformative."
+          "description": "The target can be infeasible. If even replacing every score in the lower-error group with its base rate (its overall rate of the outcome) leaves its error below the other group's, the rates cannot be matched while staying calibrated. That error can rise only to 1 minus the base rate, so this happens when the lower-error group has the higher base rate and the other group's scores are too weak. If the base rates are far apart, it can happen even when those scores are useful."
         },
         {
           "description": "Equality is reached by making predictions worse for the group with the lower error rate, not by improving them for the other group. A random share of that group's scores is replaced by its base rate, and the loss grows with the gap between the groups' base rates."
         },
         {
-          "description": "Calibration can coexist with only one error constraint. Matching the score-based false negative rate leaves false positive rates free to diverge, so one group can face more false alarms, and equalising both while staying calibrated is impossible except in trivial cases."
+          "description": "When the groups' base rates differ, scores that stay calibrated can meet only one error constraint, which the user must choose. Equality of opportunity needs the score-based false negative rate, but the AIF360 software defaults to a weighted mix of both error types. Once false negative rates match, people without the outcome get higher scores, on average, in the group with the higher base rate, unless prediction is perfect. That group can therefore face more false alarms."
         },
         {
           "description": "Because the replaced predictions are chosen at random, two similar people in the same group can receive different outcomes. Those affected may reasonably object that a consequential decision was made by withholding information, which makes the method hard to justify in high-stakes settings."
@@ -2367,43 +2333,36 @@
       "complexity_rating": 4,
       "computational_cost_rating": 2,
       "related_techniques": [
-        "threshold-optimiser",
-        "reject-option-classification"
+        "threshold-optimiser"
       ],
       "sample_claims": [
         {
-          "text": "The screening model's score-based false negative rate differs between women and men by less than the tolerance in the fairness requirement, measured on held-out validation data",
+          "text": "Among patients who have the condition, the screening model's average risk score for women is between 90% and 110% of its average for men.",
           "domain": "healthcare",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "Within each student fee-status group, the dropout-risk scores remain calibrated after adjustment, so a score of 0.3 corresponds to roughly 30% of students in that group leaving",
+          "text": "In each fee-status group and each tenth of the risk scale, the average predicted dropout risk is within 3 percentage points of the share of students who withdraw before completing their course.",
           "domain": "education",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "The score-based error for students who go on to drop out is matched across fee-status groups within the stated tolerance, and each group's false positive rate is reported alongside",
+          "text": "The fairness adjustment replaces no more than 10% of either fee-status group's dropout scores with the group average.",
           "domain": "education",
           "assuranceGoal": "fairness"
-        },
-        {
-          "text": "The accuracy lost by the group whose predictions were randomised is documented, and the model still meets the clinical acceptance threshold for both groups",
-          "domain": "healthcare",
-          "assuranceGoal": "reliability"
         }
       ]
     },
     {
       "slug": "fair-bayesian-optimisation",
       "name": "Fair Bayesian Optimisation",
-      "description": "Fair Bayesian Optimisation (FairBO) tunes a model's hyperparameters, the settings fixed before training such as tree depth or regularisation strength, to find the most accurate model that also meets a fairness threshold chosen in advance, for example a difference in positive-prediction rates between two groups of at most 0.05. Because it only changes hyperparameters and retrains, it treats the model and its training pipeline as a black box, so it works with any model class and any group fairness metric, can enforce several metrics at once, and returns a model that need not use the protected attribute at prediction time (the attribute is still needed to measure fairness during the search). Each step trains a model with a candidate configuration and measures its validation accuracy and fairness, and two Gaussian processes (statistical models that predict a value together with its uncertainty) are fitted to the results of the configurations tried so far. The next configuration is the one with the highest expected improvement in accuracy weighted by the predicted probability of meeting the fairness constraint; until a fair configuration has been found, the search maximises that probability alone. The output is the best configuration that met the constraint, with its accuracy and fairness measurements.",
+      "description": "Fair Bayesian Optimisation (FairBO) tunes a model's hyperparameters, the settings fixed before training such as tree depth or regularisation strength, to find the most accurate model that meets a fairness threshold chosen in advance, such as a gap of at most 0.05 in positive-prediction rates between two groups. It only changes hyperparameters and retrains, treating the training pipeline as a black box, so it works with any model class and any group fairness metric, can enforce several metrics at once, and returns a model that need not use the protected attribute at prediction time (it is still needed to measure fairness during the search). Each step trains a model with one candidate configuration and measures its accuracy and fairness on validation data, and two Gaussian processes (statistical models that predict a value together with its uncertainty) are fitted to the results so far. The next configuration is the one with the highest expected improvement in accuracy weighted by the predicted probability of meeting the fairness constraint; until a fair configuration has been found, the search maximises that probability alone. The output is the best configuration that met the constraint, with its accuracy and fairness measurements.",
       "assurance_goals": [
         "Fairness"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
         "applicable-models/paradigm/supervised",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/in-processing",
         "data-requirements/access-to-training-data",
@@ -2411,11 +2370,12 @@
         "data-requirements/sensitive-attributes",
         "data-type/tabular",
         "evidence-type/model-artefact",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/statistics",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
-        "technique-type/algorithmic"
+        "technique-type/algorithmic",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
@@ -2443,16 +2403,37 @@
           "description": "The fairness metric and its threshold must be fixed before the search, and the result says nothing about metrics that were not constrained. Choosing them is a normative decision the method does not make. If decision-makers need to see the whole accuracy-fairness trade-off before picking a threshold, a multi-objective search is needed, which the paper found slower to reach a model meeting a given threshold."
         },
         {
-          "description": "A constraint can be met by a model that barely distinguishes between anyone. The paper argues that as regularisation grows, predictions approach a constant and satisfy every group fairness metric, and in its example run on the Adult dataset (random forest, parity gap at most 0.05) random search found fair models only at the accuracy of always predicting the majority class. Check accuracy and error rates within each group, not only the fairness gap, before accepting the result."
+          "description": "A constraint can be met by a model that barely distinguishes between anyone. The paper argues that as regularisation (settings that keep a model simple) grows, predictions approach a constant and meet every group fairness metric. In its example run on the Adult dataset, random search, a rival method that tries settings at random, met the limit only at the accuracy of always predicting the larger class. FairBO did better, but check accuracy and error rates in each group before accepting a result."
         },
         {
           "description": "Every step trains a full model, so the cost is the training cost multiplied by the number of evaluations (the paper used up to 100), which is expensive for large models. The fairness value guiding the search is estimated on the validation split used during tuning, so it carries sampling error that is large when a group is small; confirm the gap on held-out data before relying on it."
         },
         {
-          "description": "It has little evidence behind it and no maintained implementation. The paper tests only binary classification with a binary protected attribute on three tabular datasets, leaving regression, image and language tasks to future work. The code shipped in AutoGluon 0.3.1 (2021) and was dropped in 0.4.0; Syne Tune moved it to a legacy folder in 0.14 and removed it in 0.15 (December 2025), though its documentation still describes it. Use means pinning an old release or rebuilding it."
+          "description": "It has little evidence behind it and no maintained implementation of its own. The paper tests only binary classification with a binary protected attribute on three tabular datasets, not regression, image or language tasks. The code last shipped in the libraries AutoGluon 0.3.1 (2021) and Syne Tune 0.14 (2025), though Syne Tune's documentation still describes it. Use means pinning an old release or building on a general library such as BoTorch, which maintains the same search rule."
         }
       ],
       "resources": [
+        {
+          "title": "Syne Tune v0.13.0: constrained Bayesian optimisation searcher (ConstrainedGPFIFOSearcher)",
+          "url": "https://github.com/syne-tune/syne-tune/tree/v0.13.0/syne_tune/optimizer/schedulers/searchers/constrained",
+          "source_type": "software_package",
+          "citationKey": "SyneTuneV0130",
+          "abstract": "Large scale and asynchronous Hyperparameter and Architecture Optimization at your fingertips. - syne-tune/syne-tune"
+        },
+        {
+          "title": "AutoGluon v0.3.1: constrained GP FIFO searcher (constrained_bayesopt)",
+          "url": "https://github.com/autogluon/autogluon/blob/v0.3.1/core/src/autogluon/core/searcher/bayesopt/autogluon/constrained_gp_fifo_searcher.py",
+          "source_type": "software_package",
+          "citationKey": "AutoGluonV031Constrained",
+          "abstract": "Fast and Accurate ML in 3 Lines of Code. Contribute to autogluon/autogluon development by creating an account on GitHub."
+        },
+        {
+          "title": "BoTorch: Bayesian optimisation in PyTorch",
+          "url": "https://github.com/meta-pytorch/botorch",
+          "source_type": "software_package",
+          "citationKey": "BoTorchBayesianOptimisation2026",
+          "abstract": "Bayesian optimization in PyTorch"
+        },
         {
           "title": "Fair Bayesian Optimization",
           "url": "https://doi.org/10.1145/3461702.3462629",
@@ -2468,20 +2449,6 @@
           "publication_date": "2021",
           "citationKey": "perroneFairBayesianOptimization2020",
           "abstract": "Given the increasing importance of machine learning (ML) in our lives, several algorithmic fairness techniques have been proposed to mitigate biases in the outcomes of the ML models. However, most of these techniques are specialized to cater to a single family of ML models and a specific definition of fairness, limiting their adaptibility in practice. We introduce a general constrained Bayesian optimization (BO) framework to optimize the performance of any ML model while enforcing one or multiple fairness constraints. BO is a model-agnostic optimization method that has been successfully applied to automatically tune the hyperparameters of ML models. We apply BO with fairness constraints to a range of popular models, including random forests, gradient boosting, and neural networks, showing that we can obtain accurate and fair solutions by acting solely on the hyperparameters. We also show empirically that our approach is competitive with specialized techniques that enforce model-specific fairness constraints, and outperforms preprocessing methods that learn fair representations of the input data. Moreover, our method can be used in synergy with such specialized fairness techniques to tune their hyperparameters. Finally, we study the relationship between fairness and the hyperparameters selected by BO. We observe a correlation between regularization and unbiased models, explaining why acting on the hyperparameters leads to ML models that generalize well and are fair."
-        },
-        {
-          "title": "Syne Tune v0.13.0: constrained Bayesian optimisation searcher (ConstrainedGPFIFOSearcher)",
-          "url": "https://github.com/syne-tune/syne-tune/tree/v0.13.0/syne_tune/optimizer/schedulers/searchers/constrained",
-          "source_type": "software_package",
-          "citationKey": "SyneTuneV0130",
-          "abstract": "Large scale and asynchronous Hyperparameter and Architecture Optimization at your fingertips. - syne-tune/syne-tune"
-        },
-        {
-          "title": "AutoGluon v0.3.1: constrained GP FIFO searcher (constrained_bayesopt)",
-          "url": "https://github.com/autogluon/autogluon/blob/v0.3.1/core/src/autogluon/core/searcher/bayesopt/autogluon/constrained_gp_fifo_searcher.py",
-          "source_type": "software_package",
-          "citationKey": "AutoGluonV031Constrained",
-          "abstract": "Fast and Accurate ML in 3 Lines of Code. Contribute to autogluon/autogluon development by creating an account on GitHub."
         },
         {
           "title": "Fair Bayesian Optimization (AutoGluon 0.3.1 tutorial)",
@@ -2500,22 +2467,22 @@
       ],
       "sample_claims": [
         {
-          "text": "The credit model is the most accurate of the hyperparameter configurations searched whose approval-rate difference between groups was at most 0.05 on validation data, and the gap was confirmed on held-out data.",
+          "text": "The credit model is the most accurate of the versions tried in tuning whose approval rates for men and women differ by 3 percentage points or less.",
           "assuranceGoal": "fairness",
           "domain": "finance"
         },
         {
-          "text": "The screening model meets the agreed limits on both the true-positive-rate gap and the selection-rate gap between groups when measured on held-out data.",
+          "text": "Among applicants whom the charity's own assessors accept, the volunteer-screening model's acceptance rates for men and women differ by no more than 4 percentage points.",
           "assuranceGoal": "fairness",
           "domain": "general"
         },
         {
-          "text": "The deployed model meets the fairness threshold without needing the protected attribute at prediction time.",
+          "text": "Among claims with nothing wrong, the benefit-review model selects no ethnic group for review at more than 1.1 times its rate for all other claimants.",
           "assuranceGoal": "fairness",
           "domain": "public sector"
         },
         {
-          "text": "The accuracy given up to meet the fairness threshold has been measured against unconstrained tuning of the same model and is documented.",
+          "text": "For both men and women, the job-advert model picks out at least 95% as many suitable adverts as the best version tuned without a fairness limit.",
           "assuranceGoal": "fairness",
           "domain": "general"
         }
@@ -2523,34 +2490,28 @@
     },
     {
       "slug": "machine-unlearning",
-      "name": "Machine Unlearning",
-      "description": "Machine unlearning removes the influence of specific training records from a trained model, so that the model behaves as if it had never seen them. It is used when someone withdraws consent or asks for deletion, for example under the right to erasure (the 'right to be forgotten') in data protection law, and retraining from scratch would be too slow or costly. Exact methods, such as sharded training, split the data into parts that each train their own sub-model, so a deletion means retraining only the sub-model that used those records, which gives a result statistically the same as retraining without them. Approximate methods instead edit the trained model directly to reduce the records' influence, which is faster but gives weaker assurance, and certified methods add a formal bound on how much influence can remain.",
+      "name": "Sharded Training for Machine Unlearning",
+      "description": "Sharded training, known as SISA (sharded, isolated, sliced and aggregated), is a machine unlearning method: it lets a chosen training record's influence be removed from a model without retraining all of it. It is used when someone withdraws consent or asks for deletion, for example under the right to erasure (the 'right to be forgotten') in data protection law, and retraining the whole model each time would be too slow or costly. It has to be set up before any request arrives. The training data is split into separate parts, called shards, and each shard trains its own sub-model, which shares nothing with the others. Each sub-model receives its shard in slices, added one at a time, and a checkpoint (a saved copy) is kept before each slice is added. The system combines the sub-models' answers, for example by majority vote. When a record must go, only the sub-model that used it is retrained without it, starting from the last checkpoint made before that record was first used. The result is statistically the same as if this sharded training had never included the record, whereas many methods that edit a trained model directly can only approximate this.",
       "assurance_goals": [
-        "Privacy",
-        "Transparency"
+        "Privacy"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
         "applicable-models/architecture/neural-networks",
-        "applicable-models/requirements/white-box",
-        "applicable-models/requirements/model-internals",
         "assurance-goal-category/privacy",
-        "assurance-goal-category/privacy/exposure-reduction",
-        "assurance-goal-category/transparency",
-        "assurance-goal-category/transparency/audit-trail",
+        "assurance-goal-category/privacy/formal-guarantee",
         "data-requirements/access-to-training-data",
         "data-type/any",
         "evidence-type/quantitative-metric",
         "evidence-type/model-artefact",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/regulatory-compliance",
-        "expertise-needed/statistics",
-        "expertise-needed/privacy-engineering",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/system-deployment",
         "technique-type/algorithmic",
-        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning"
+        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/privacy-engineering",
+        "lifecycle-stage/model-development/model-selection-and-training"
       ],
       "example_use_cases": [
         {
@@ -2559,85 +2520,36 @@
         },
         {
           "goal": "Privacy",
-          "description": "A hospital withdraws a patient's records from a readmission-risk model after the patient withdraws consent for research use, retraining only the shard that contained them. The research governance board uses the retraining log to decide whether the model can stay in use."
+          "description": "A hospital that keeps each patient's records in a single shard withdraws one patient's records from a readmission-risk model after the patient withdraws consent for research use, retraining only the sub-model that had used them. The research governance board uses the retraining log to decide whether the model can stay in use."
         },
         {
           "goal": "Privacy",
-          "description": "A lender removes a former customer's transaction history from its credit-risk model after the customer withdraws consent for analytics use. The model risk team decides whether a faster approximate update is acceptable or whether the affected shard must be retrained exactly."
-        },
-        {
-          "goal": "Transparency",
-          "description": "A financial institution records the withdrawn transaction-record identifiers, affected constituent models and retraining checkpoints in its SISA workflow. Reviewers use this update history to inspect the scope of the completed unlearning operation."
+          "description": "A lender that keeps each customer's records in a single shard removes a former customer's transaction history from its credit-risk model after the customer withdraws consent for analytics use, retraining the one sub-model that used it. After each round of deletions the model risk team compares accuracy with the agreed minimum, and decides whether to keep going or to split the data again and retrain every sub-model."
         }
       ],
       "limitations": [
         {
-          "description": "Exact unlearning for deep neural networks gives limited savings over full retraining: sharded training sped unlearning up by only 1.36 times on ImageNet-scale classification in the SISA paper. For very large foundation models, even storing the checkpoints needed for partial retraining can be infeasible, which limits exact methods to smaller models."
+          "description": "Sharded training trades speed against accuracy, as each sub-model sees only part of the data. In the paper that introduced it, deletions were 4.63 times faster than full retraining on purchase data, but 1.36 times on ImageNet images, where top-five accuracy fell by 19.45 percentage points; starting from a pre-trained model kept the loss under 1 point on another task. The gain ends once a batch of deletions exceeds about three times the number of shards. Recheck accuracy after deletions."
         },
         {
-          "description": "Approximate methods can leave residual influence from the removed data in the model, and their guarantees are weaker or only probabilistic. That matters when a regulator or the data subject expects genuine erasure, because the result cannot be shown to match a model retrained without the data."
+          "description": "The guarantee covers only what each sub-model learned from its own shard. Values worked out from the whole dataset, such as averages used to scale the inputs, carry a trace of the record into every sub-model, so each shard needs its own. A second copy of the record, or a combining step trained on the data, must be dealt with too. The guarantee can also fail when deletion requests are prompted by what the published model showed (Gupta et al., 2021)."
         },
         {
           "description": "Unlearning is hard to verify from outside. There is no direct way to measure one record's influence on a model's weights, so the data subject must largely trust the provider's procedure, and membership inference tests can detect leakage but cannot prove removal."
         },
         {
-          "description": "Removing many records, or records the model relies on, can lower accuracy, and sharded exact methods lose accuracy because each sub-model sees only part of the data, most on complex tasks. Teams with frequent deletion requests need to monitor accuracy after each round."
+          "description": "Removing a record can expose it. Somebody who can use both the old and the new model can compare them. Chen et al. (2021) could often tell from this whether a given record had been removed, though less well with sharded training, and Bertran et al. (2024) recovered removed records almost perfectly from linear regression models. Delete the old model, do not give both to the same people, and consider differential privacy."
         },
         {
-          "description": "Exact approaches such as sharded training must be built into the training pipeline before the model is first trained, and most methods need white-box access to weights and training data. A model already trained without them, or a third-party model, can only be retrained or approximately edited."
+          "description": "Sharded training must be built into the training pipeline before the model is first trained. It also needs the training data, a record of which shard and slice used each item, and storage for every checkpoint. A model already trained without it, or a third-party model, must usually be retrained in full or edited by approximate methods, which may leave some of the record's influence behind."
         }
       ],
       "resources": [
         {
-          "title": "OpenUnlearning documentation: running experiments",
-          "url": "https://github.com/locuslab/open-unlearning/blob/main/docs/experiments.md",
-          "source_type": "documentation",
-          "citationKey": "OpenUnlearningDocumentationRunning",
-          "abstract": "[NeurIPS D&B '25] The one-stop repository for LLM unlearning - locuslab/open-unlearning"
-        },
-        {
-          "title": "OpenUnlearning (locuslab/open-unlearning)",
-          "url": "https://github.com/locuslab/open-unlearning",
+          "title": "Machine Unlearning with SISA (cleverhans-lab/machine-unlearning)",
+          "url": "https://github.com/cleverhans-lab/machine-unlearning",
           "source_type": "software_package",
-          "publication_date": "2026-10-07T11:43:26Z",
-          "citationKey": "OpenUnlearningLocuslabOpenunlearning2026",
-          "abstract": "[NeurIPS D&B '25] The one-stop repository for LLM unlearning"
-        },
-        {
-          "title": "Digital forgetting in large language models: A survey of unlearning methods",
-          "url": "https://doi.org/10.1007/s10462-024-11078-6",
-          "source_type": "technical_paper",
-          "authors": [
-            "Alberto Blanco-Justicia",
-            "Najeeb Jebreel",
-            "Benet Manzanares-Salor",
-            "David Sánchez",
-            "Josep Domingo-Ferrer",
-            "Guillem Collell",
-            "Kuan Eeik Tan",
-            "Alberto Blanco-Justicia",
-            "Najeeb Jebreel",
-            "Benet Manzanares-Salor",
-            "David Sánchez",
-            "Josep Domingo-Ferrer",
-            "Guillem Collell",
-            "Kuan Eeik Tan"
-          ],
-          "publication_date": "2025-01-13",
-          "citationKey": "blanco-justiciaDigitalForgettingLarge2025",
-          "abstract": "Large language models (LLMs) have become the state of the art in natural language processing. The massive adoption of generative LLMs and the capabilities they have shown have prompted public concerns regarding their impact on the labor market, privacy, the use of copyrighted work, and how these models align with human ethics and the rule of law. As a response, new regulations are being pushed, which require developers and service providers to evaluate, monitor, and forestall or at least mitigate the risks posed by their models. One mitigation strategy is digital forgetting: given a model with undesirable knowledge or behavior, the goal is to obtain a new model where the detected issues are no longer present. Digital forgetting is usually enforced via machine unlearning techniques, which modify trained machine learning models for them to behave as models trained on a subset of the original training data. In this work, we describe the motivations and desirable properties of digital forgetting when applied to LLMs, and we survey recent works on machine unlearning. Specifically, we propose a taxonomy of unlearning methods based on the reach and depth of the modifications done on the models, we discuss and compare the effectiveness of machine unlearning methods for LLMs proposed so far, and we survey their evaluation. Finally, we describe open problems of machine unlearning applied to LLMs and we put forward recommendations for developers and practitioners."
-        },
-        {
-          "title": "Towards Making Systems Forget with Machine Unlearning",
-          "url": "https://doi.org/10.1109/sp.2015.35",
-          "source_type": "technical_paper",
-          "authors": [
-            "Yinzhi Cao",
-            "Junfeng Yang"
-          ],
-          "publication_date": "2015-5",
-          "citationKey": "caoMakingSystemsForget2015",
-          "abstract": "Today's systems produce a rapidly exploding amount of data, and the data further derives more data, forming a complex data propagation network that we call the data's lineage. There are many reasons that users want systems to forget certain data including its lineage. From a privacy perspective, users who become concerned with new privacy risks of a system often want the system to forget their data and lineage. From a security perspective, if an attacker pollutes an anomaly detector by injecting manually crafted data into the training data set, the detector must forget the injected data to regain security. From a usability perspective, a user can remove noise and incorrect entries so that a recommendation engine gives useful recommendations. Therefore, we envision forgetting systems, capable of forgetting certain data and their lineages, completely and quickly. This paper focuses on making learning systems forget, the process of which we call machine unlearning, or simply unlearning. We present a general, efficient unlearning approach by transforming learning algorithms used by a system into a summation form. To forget a training data sample, our approach simply updates a small number of summations -- asymptotically faster than retraining from scratch. Our approach is general, because the summation form is from the statistical query learning in which many machine learning algorithms can be implemented. Our approach also applies to all stages of machine learning, including feature selection and modeling. Our evaluation, on four diverse learning systems and real-world workloads, shows that our approach is general, effective, fast, and easy to use."
+          "citationKey": "MachineUnlearningSISA2026"
         },
         {
           "title": "Machine Unlearning",
@@ -2658,11 +2570,35 @@
           "abstract": "Once users have shared their data online, it is generally difficult for them to revoke access and ask for the data to be deleted. Machine learning (ML) exacerbates this problem because any model trained with said data may have memorized it, putting users at risk of a successful privacy attack exposing their information. Yet, having models unlearn is notoriously difficult.We introduce SISA training, a framework that expedites the unlearning process by strategically limiting the influence of a data point in the training procedure. While our framework is applicable to any learning algorithm, it is designed to achieve the largest improvements for stateful algorithms like stochastic gradient descent for deep neural networks. SISA training reduces the computational overhead associated with unlearning, even in the worst-case setting where unlearning requests are made uniformly across the training set. In some cases, the service provider may have a prior on the distribution of unlearning requests that will be issued by users. We may take this prior into account to partition and order data accordingly, and further decrease overhead from unlearning.Our evaluation spans several datasets from different domains, with corresponding motivations for unlearning. Under no distributional assumptions, for simple learning tasks, we observe that SISA training improves time to unlearn points from the Purchase dataset by 4.63×, and 2.45× for the SVHN dataset, over retraining from scratch. SISA training also provides a speed-up of 1.36× in retraining for complex learning tasks such as ImageNet classification; aided by transfer learning, this results in a small degradation in accuracy. Our work contributes to practical data governance in machine unlearning."
         },
         {
-          "title": "NeurIPS 2023 Machine Unlearning Challenge: starting kit (CIFAR-10 notebook)",
-          "url": "https://github.com/unlearning-challenge/starting-kit/blob/main/unlearning-CIFAR10.ipynb",
-          "source_type": "tutorial",
-          "citationKey": "NeurIPS2023Machine",
-          "abstract": "Starting kit for the NeurIPS 2023 unlearning challenge - unlearning-challenge/starting-kit"
+          "title": "When Machine Unlearning Jeopardizes Privacy",
+          "url": "https://doi.org/10.1145/3460120.3484756",
+          "source_type": "technical_paper",
+          "authors": [
+            "Min Chen",
+            "Zhikun Zhang",
+            "Tianhao Wang",
+            "Michael Backes",
+            "Mathias Humbert",
+            "Yang Zhang"
+          ],
+          "publication_date": "2021-11-12",
+          "citationKey": "chenWhenMachineUnlearning2021"
+        },
+        {
+          "title": "Reconstruction Attacks on Machine Unlearning: Simple Models are Vulnerable",
+          "url": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/bd996108ed57d388866ca6deb7acf6cb-Abstract-Conference.html",
+          "source_type": "technical_paper",
+          "authors": [
+            "Martin Bertran",
+            "Shuai Tang",
+            "Michael Kearns",
+            "Jamie Morgenstern",
+            "Aaron Roth",
+            "Zhiwei Steven Wu"
+          ],
+          "publication_date": "2024",
+          "citationKey": "bertranReconstructionAttacksMachine2024",
+          "abstract": "Machine unlearning is motivated by principles of data autonomy. The premise is that a person can request to have their data's influence removed from deployed models, and those models should be updated as if they were retrained without the person's data. We show that these updates expose individuals to high-accuracy reconstruction attacks which allow the attacker to recover their data in its entirety, even when the original models are so simple that privacy risk might not otherwise have been a concern. We show how to mount a near-perfect attack on the deleted data point from linear regression models. We then generalize our attack to other loss functions and architectures,  and empirically demonstrate the effectiveness of our attacks across a wide range of datasets (capturing both tabular and image data). Our work highlights that privacy risk is significant even for extremely simple model classes when individuals can request deletion of their data from the model."
         },
         {
           "title": "Recommendation Unlearning",
@@ -2679,29 +2615,25 @@
           "abstract": "Recommender systems provide essential web services by learning users’ personal preferences from collected data. However, in many cases, systems also need to forget some training data. From the perspective of privacy, users desire a tool to erase the impacts of their sensitive data from the trained models. From the perspective of utility, if a system’s utility is damaged by some bad data, the system needs to forget such data to regain utility. While unlearning is very important, it has not been well-considered in existing recommender systems. Although there are some researches have studied the problem of machine unlearning, existing methods can not be directly applied to recommendation as they are unable to consider the collaborative information."
         }
       ],
+      "acronym": "SISA",
       "related_techniques": [
         "federated-learning"
       ],
       "sample_claims": [
         {
-          "text": "After patient withdrawals, the risk model was updated by retraining only the data shards that contained the withdrawn records, so it is equivalent to a model never trained on them",
+          "text": "No part of the patient risk model now in use was trained on the records of a patient who withdrew consent more than 28 days ago.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "Each deletion request was handled by retraining the model components that used the user's data, and the processing log records which components were retrained and when",
+          "text": "For any user, the project's training register identifies every sub-model and saved checkpoint that has used their data.",
           "domain": "general",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "The production model can honour a deletion request within the legal deadline without a full retrain, at an accuracy cost inside the agreed tolerance",
+          "text": "No sub-model of the production model uses any value, such as a scaling average, worked out from another sub-model's training data.",
           "domain": "general",
           "assuranceGoal": "privacy"
-        },
-        {
-          "text": "The financial model's update history identifies the withdrawn record set, affected constituents, checkpoint scope and completed retraining operations.",
-          "domain": "finance",
-          "assuranceGoal": "transparency"
         }
       ]
     },
@@ -2715,7 +2647,6 @@
       "tags": [
         "applicable-models/architecture/neural-networks",
         "applicable-models/paradigm/supervised",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/security",
         "assurance-goal-category/security/protection",
         "data-requirements/access-to-training-data",
@@ -2723,12 +2654,13 @@
         "technique-type/algorithmic",
         "evidence-type/quantitative-metric",
         "evidence-type/model-artefact",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/security",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/system-use-and-monitoring"
+        "lifecycle-stage/system-deployment/system-use-and-monitoring",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/cryptography"
       ],
       "example_use_cases": [
         {
@@ -2740,7 +2672,7 @@
           "goal": "Security"
         },
         {
-          "description": "In a licensing dispute over a satellite-imagery land-use classifier used by a local authority, the developer opens its pre-release commitments to an independent expert, who queries the disputed model's prediction service with the trigger images and reports the match rate against a threshold agreed in advance, without either party handing over model weights.",
+          "description": "In a licensing dispute over a satellite-imagery land-use classifier used by a local authority, the developer opens its pre-release commitments to the independent expert who had issued its trigger images and labels. The expert checks that they match, queries the disputed model's prediction service with the trigger images and reports the match rate against a threshold agreed in advance, without either party handing over model weights.",
           "goal": "Security"
         }
       ],
@@ -2749,13 +2681,13 @@
           "description": "Removal attacks defeat it in practice. A systematic evaluation of published schemes, trigger-set schemes among them, found none robust against adaptive removal attacks or known ways of deriving a surrogate model, and in the originating paper re-training all layers sharply reduced trigger-set accuracy in models watermarked by fine-tuning. A failed verification does not show a model was not copied, and a robustness claim holds only for the attacks tested."
         },
         {
-          "description": "It evidences copying of the model, not theft through its prediction interface, and needs query access to the suspect. A copy trained on the deployed model's answers (model extraction or distillation) need never see the trigger inputs, and a systematic evaluation found these schemes fail against such surrogates, so extraction needs other defences. A copy used only inside its owner's organisation, or not exposed to queries, cannot be tested at all."
+          "description": "It evidences copying of the model, not theft through its prediction interface. A copy trained on the model's answers (extraction or distillation) need never see the triggers, and a systematic evaluation found these schemes fail against such copies, so extraction needs other defences. A copy adapted to a different set of classes will probably fail the test too, because the assigned labels may no longer exist. A copy used only in-house, or not open to queries, cannot be tested at all."
         },
         {
-          "description": "Verification reveals the secret. Sending trigger inputs to a suspect's interface, or showing them to an arbiter, exposes them; an adversary who learns them can fine-tune them away or filter those queries, so verification is in effect single-use unless several trigger sets were embedded or a zero-knowledge protocol is used, both of which the originating paper describes and both of which add work."
+          "description": "Verification reveals the secret. Sending trigger inputs to a suspect's interface, or showing them to an arbiter, exposes them, and an adversary who learns them can train them away or filter those queries. Verification is in effect single-use unless several trigger sets are embedded, and too many would harm accuracy. The originating paper also sketches a zero-knowledge protocol (proof without revealing the triggers) but leaves a practical version as an open problem."
         },
         {
-          "description": "Without commitments lodged before release the evidence is weak: whoever holds a copy can embed a second trigger set of their own and claim ownership. In the originating paper's experiments the second set was much less durable under fine-tuning than the first, but that helps only an owner who can show its commitments existed before the disputed model did."
+          "description": "Without commitments lodged before release the evidence is weak: anyone holding a copy can embed and claim a second trigger set, though in the original tests it was less durable than the first. Commitments do not stop a dishonest claimant. One study committed in advance to crafted inputs that independent models also matched, and its false claims succeeded. Before treating a match as proof, an arbiter must know how the triggers were chosen, for example by issuing them before release."
         },
         {
           "description": "The scheme and its evaluations cover image classifiers that the owner can train or fine-tune with access to the training data. Generative and language models need different designs, and the threshold must reflect the number of classes: an unwatermarked model matched 7.0% of trigger labels on 10-class CIFAR-10 but 1.0% on 100-class CIFAR-100, so chance agreement is far higher with few classes."
@@ -2805,7 +2737,6 @@
           "title": "WatermarkNN (PyTorch implementation of Adi et al. 2018)",
           "url": "https://github.com/adiyoss/WatermarkNN",
           "source_type": "software_package",
-          "publication_date": "2026-09-16T15:01:21Z",
           "citationKey": "adiWatermarkNNPyTorchImplementation2026",
           "abstract": "Watermarking Deep Neural Networks (USENIX 2018)"
         },
@@ -2825,32 +2756,31 @@
         }
       ],
       "related_techniques": [
-        "model-signing",
-        "adversarial-training-evaluation"
+        "data-poisoning-detection"
       ],
       "sample_claims": [
         {
-          "text": "The released model carries a trigger-set watermark whose trigger inputs and labels were committed to, and the commitments lodged, before release",
+          "text": "The trigger images and labels that mark the released classifier as its owner's match the sealed, dated record of them that the owner lodged before release.",
           "domain": "general",
           "assuranceGoal": "security"
         },
         {
-          "text": "Embedding the watermark reduced the diagnostic model's test accuracy by no more than the tolerance agreed with the clinical safety team",
+          "text": "The watermarked diagnostic model still returns the assigned label for at least 80% of a second set of secret trigger images after an attacker retrains it to undo the effect of the first set.",
           "domain": "healthcare",
           "assuranceGoal": "security"
         },
         {
-          "text": "The watermark remained verifiable above the decision threshold after each fine-tuning and pruning attack in the stated threat model",
+          "text": "The watermarked classifier still gives at least 80% of its secret ownership-marking images their assigned label after all its layers are fine-tuned on new images for the same task.",
           "domain": "general",
           "assuranceGoal": "security"
         },
         {
-          "text": "Models trained independently on the same task matched the trigger labels at no more than chance level, giving the verification threshold a measured margin against false ownership claims",
+          "text": "Independently trained classifiers for the same ten-class task each give the assigned label for no more than 30% of the watermark's trigger images.",
           "domain": "general",
           "assuranceGoal": "security"
         },
         {
-          "text": "Ownership of the licensed model can be demonstrated to an independent arbiter through prediction queries alone, without disclosing either party's model weights",
+          "text": "The licensed classifier gives the owner's chosen label to at least 95% of the secret images that the owner trained it to recognise as proof of ownership.",
           "domain": "public sector",
           "assuranceGoal": "security"
         }
@@ -2859,7 +2789,7 @@
     {
       "slug": "isotonic-regression-calibration",
       "name": "Isotonic Regression Calibration",
-      "description": "Isotonic regression calibration turns a classifier's scores into calibrated probabilities by fitting a step-shaped function that never decreases as the score rises. Unlike a fixed curve, it assumes nothing about the shape of the miscalibration except that a higher score should never mean a lower chance of the positive outcome, so it can correct any distortion that leaves the cases in the right order. It is fitted on labelled cases the classifier was not trained on: the cases are sorted by score, and the pool-adjacent-violators algorithm repeatedly merges neighbouring groups whose observed positive rates are out of order, until the rates rise steadily with the score. Each merged group's observed rate becomes the calibrated probability for scores in its range, and the result is assessed with a reliability diagram (predicted probability plotted against observed frequency) and the Brier score (a measure of how far predicted probabilities fall from what happened) before and after.",
+      "description": "Isotonic regression calibration turns a classifier's scores into calibrated probabilities, meaning that among cases given a probability of about 0.8, about 80 per cent turn out positive. It fits a step-shaped function that never decreases as the score rises, assuming only that a higher score should never mean a lower chance of the positive outcome, so unlike a fixed curve it can correct any distortion that leaves the cases in the right order. It is fitted on labelled cases the classifier was not trained on: the cases are sorted by score, and the pool-adjacent-violators algorithm repeatedly merges neighbouring groups whose observed positive rates are out of order, until the rates never fall as the score rises. Each merged group's observed rate becomes the calibrated probability for scores in its range. The result is assessed on separate cases, before and after calibration, with a reliability diagram (predicted probability plotted against observed frequency) and the Brier score (a measure of how far predicted probabilities fall from what happened, where lower is better).",
       "assurance_goals": [
         "Reliability",
         "Transparency"
@@ -2909,6 +2839,9 @@
         },
         {
           "description": "Probabilities at the extremes rest on little data. The outermost steps can be fitted from a handful of cases and may sit at or near 0 or 1, and common implementations clip scores beyond the range seen in calibration to the end values, so the most extreme predictions are the least trustworthy."
+        },
+        {
+          "description": "It calibrates one score for a yes-or-no outcome. With more than two classes, each class is usually calibrated separately and the results rescaled so that they add up to one. This needs enough labelled cases for every class, and calibration should be checked again after the rescaling."
         }
       ],
       "resources": [
@@ -2964,21 +2897,21 @@
       "related_techniques": [
         "platt-scaling",
         "temperature-scaling",
-        "conformal-prediction"
+        "calibration-with-equality-of-opportunity"
       ],
       "sample_claims": [
         {
-          "text": "The recalibrated suicide-attempt risk model's predicted probabilities match observed attempt rates across risk deciles in held-out records, with calibration slope and intercept within pre-agreed bounds.",
+          "text": "Among the tenth of patients with the highest predicted risk, the number who attempt suicide within 90 days is between 0.8 and 1.2 times the number the model predicts.",
           "assuranceGoal": "reliability",
           "domain": "healthcare"
         },
         {
-          "text": "Within each band of predicted claim probability, the average prediction on a later, held-out year of policies is within the tolerance in the pricing policy of the observed claim rate, so no band of policyholders systematically subsidises another.",
+          "text": "Against the following year's claims, the pricing model's recalibrated claim probabilities have a lower Brier score (average squared error) than its original probabilities do.",
           "assuranceGoal": "reliability",
           "domain": "finance"
         },
         {
-          "text": "The fraud probabilities shown to analysts were recalibrated on more than 10,000 labelled past cases and agree with observed fraud rates on held-out cases, and the reliability diagram is published alongside the review tool.",
+          "text": "Each fraud probability that the review tool shows to analysts is the observed share of fraud among at least 100 past transactions in the same score range.",
           "assuranceGoal": "transparency",
           "domain": "e-commerce"
         }
@@ -2987,7 +2920,7 @@
     {
       "slug": "differentially-private-stochastic-gradient-descent",
       "name": "Differentially Private Stochastic Gradient Descent",
-      "description": "Differentially private stochastic gradient descent (DP-SGD) trains a neural network, or another model fitted by gradient descent, so that the finished model carries a formal differential privacy guarantee about the individual examples it was trained on. Differential privacy is more often applied by adding calibrated noise to the answer of a query or to a published statistic; DP-SGD instead changes the training algorithm itself. At each step it draws a random batch, computes the gradient (the direction in which an example pushes the model's parameters) separately for every example, scales down any gradient longer than a fixed clipping bound, adds Gaussian noise proportional to that bound to the sum, and updates the model with the noisy average, so that no single example can move the model by much and what influence remains is masked. A privacy accountant adds up the privacy cost of every step from the noise level, the sampling rate and the number of steps, and reports the total as epsilon and delta: epsilon limits how much more likely any trained model is with a given example in the training data than without it, and delta is a small probability that this limit fails. The output is a trained model with a stated (epsilon, delta) guarantee, which also covers anything later computed from the model, including its predictions.",
+      "description": "Differentially private stochastic gradient descent (DP-SGD) trains a neural network, or another model fitted by gradient descent such as logistic regression, with a formal limit, called differential privacy, on what the model can reveal about any one training example; without it, attackers have sometimes detected whether a record was used in training, or extracted training data. Differential privacy often adds noise to a published statistic; DP-SGD changes the training itself. At each step it draws a random batch, computes each example's gradient separately (the direction in which it pushes the model's parameters), scales down any gradient longer than a clipping bound, adds random (Gaussian) noise proportional to that bound to the sum, and updates the model with the noisy average, so no example moves it far and the noise masks what remains. A privacy accountant adds up the privacy cost of every step and reports epsilon and delta: epsilon limits how much including one example can change the chance of any given model, so a smaller epsilon reveals less, and delta is the small chance this limit fails. The output is a model with an (epsilon, delta) guarantee, which also covers anything later computed from it alone, including its predictions.",
       "assurance_goals": [
         "Privacy"
       ],
@@ -3002,16 +2935,15 @@
         "data-type/any",
         "evidence-type/privacy-guarantee",
         "evidence-type/model-artefact",
-        "expertise-needed/privacy-engineering",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/deep-learning",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-selection-and-training"
+        "lifecycle-stage/model-development/model-selection-and-training",
+        "expertise-needed/privacy-engineering",
+        "expertise-needed/ml-engineering"
       ],
       "example_use_cases": [
         {
-          "description": "A retail bank wants to give a credit-default model to a partner lender, which will hold the model weights. Its data science team trains the model with DP-SGD in Opacus, with each customer contributing one training example so that the guarantee protects a customer, targets epsilon 2 at a delta below one over the number of customers, and records the noise multiplier, clipping bound, sampling rate and accountant output in the model's release file.",
+          "description": "A retail bank plans to give a credit-default model to a partner lender, which will hold its weights. Its data team trains it with DP-SGD in Opacus, with one training example per customer so the guarantee protects customers. It targets epsilon 2, sets delta well below one over the number of customers (NIST guidance recommends at most one over its square), and records in the release file the clipping bound, noise level, whether secure noise was on, sampling method and rate, and accountant output.",
           "goal": "Privacy"
         },
         {
@@ -3028,7 +2960,7 @@
           "description": "Clipping and noise reduce accuracy, and the reduction is not shared evenly: classes and groups that are rare in the training data lose the most, so a private model can widen an existing accuracy gap between groups. In the original experiments the drop at epsilon 8 was about 1 percentage point on handwritten digits but about 7 on a harder ten-class image task. Accuracy should be reported per group, and pretraining on public data or more training data is often needed to keep the cost acceptable."
         },
         {
-          "description": "The stated epsilon holds only if the code matches the accountant's assumptions. The usual accountants assume each batch is drawn by including every example independently at random, but many pipelines shuffle the data and cut it into fixed batches; an audit of models trained that way measured privacy loss up to four times the epsilon they reported. A claim should name the sampling method and accountant, and differential privacy auditing can test the figure empirically."
+          "description": "The stated epsilon holds only if the code matches the accountant's assumptions. Most accountants assume each example joins a batch independently at random (Poisson sampling), but many pipelines shuffle data into fixed batches; an audit of such models found privacy loss up to four times the reported epsilon. Noise must also be hard to predict, and Opacus leaves its secure noise mode off by default. A claim should name the sampling method, accountant and noise mode; auditing can test the figure."
         },
         {
           "description": "The guarantee protects one training example, not one person. If a patient has ten admissions or a customer hundreds of messages in the training set, their protection is much weaker than epsilon suggests, because the bound loosens with the number of examples they contribute. Capping each person's contribution, or making each person a single example, gives a guarantee at the level of the person, at some cost in data and accuracy."
@@ -3117,27 +3049,26 @@
       "acronym": "DP-SGD",
       "related_techniques": [
         "federated-learning",
-        "differential-privacy",
-        "learning-adversarially-fair-and-transferable-representations"
+        "differential-privacy"
       ],
       "sample_claims": [
         {
-          "text": "The credit-default model shared with the partner lender was trained with DP-SGD to epsilon 2 and delta 10^-7, with each customer contributing one training example and the budget computed over every training step by the accountant in Opacus.",
+          "text": "The credit-default model shared with the partner lender satisfies differential privacy with epsilon 2 and delta 10^-7 for any one customer.",
           "assuranceGoal": "privacy",
           "domain": "finance"
         },
         {
-          "text": "The published chest X-ray model weights satisfy differential privacy with epsilon 8 and delta 10^-5 with respect to any one patient, and the hyperparameter search run on patient images is included in that budget.",
+          "text": "The published chest X-ray model's privacy guarantee, epsilon 2 and delta 10^-6, covers all of a patient's images together, not each image separately.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         },
         {
-          "text": "Training batches were drawn by Poisson sampling, matching the assumption of the privacy accountant that produced the reported epsilon.",
+          "text": "The model's training code draws each batch by the same random sampling method that the calculation of its reported privacy loss (epsilon) assumes.",
           "assuranceGoal": "privacy",
           "domain": "general"
         },
         {
-          "text": "The skills-tagging model's privacy budget of epsilon 4 per applicant covers the full fine-tuning run and every hyperparameter trial run on applicants' CVs.",
+          "text": "The differential-privacy guarantee stated for the skills-tagging model (epsilon 4, delta 10^-6) includes the privacy cost of every hyperparameter trial run on applicants' CVs.",
           "assuranceGoal": "privacy",
           "domain": "general"
         }

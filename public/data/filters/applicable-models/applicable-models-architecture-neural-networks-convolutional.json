@@ -2,14 +2,14 @@
   "tag": {
     "name": "applicable-models/architecture/neural-networks/convolutional",
     "slug": "applicable-models-architecture-neural-networks-convolutional",
-    "count": 2,
+    "count": 3,
     "category": "applicable-models"
   },
   "techniques": [
     {
       "slug": "gradient-weighted-class-activation-mapping",
       "name": "Gradient-weighted Class Activation Mapping",
-      "description": "Grad-CAM (Gradient-weighted Class Activation Mapping) draws a heatmap over an image showing which regions most raise a convolutional neural network's score for a chosen class, which need not be the one the model predicted. The last convolutional layer produces a stack of feature maps, each a coarse grid recording where one learned pattern appears. Grad-CAM takes the gradient of the class score with respect to each map (how much the score changes as that map's values change), averages it to give the map a weight, and adds the weighted maps together. It keeps only the positive values, so the result marks regions that count in favour of the class, then enlarges the coarse grid to the image's size and lays it over the image, so the output shows broad regions rather than pixels. In a bias-diagnosis use, the maps are laid over the errors of a classifier already known to err more for one group, to see which image region the model relies on; the group-wise errors and the training-data counts come from separate checks.",
+      "description": "Grad-CAM (Gradient-weighted Class Activation Mapping) draws a heatmap over an image showing which regions most raise a model's score for a chosen class, which need not be the one the model predicted. It was designed for convolutional neural networks, image models that scan a picture with small learned filters and whose last convolutional layer produces feature maps, coarse grids that each record where one learned pattern appears. Grad-CAM weights each map by the average gradient of the class score with respect to it (how much the score changes as the map's values change), adds the weighted maps together and keeps only the positive values, so the result marks regions that count in favour of the class. The grid is then enlarged to the image's size, so the output shows broad regions rather than pixels. In a bias-diagnosis use, the maps are laid over the errors of a classifier already known to err more for some groups, to see which image regions raised the wrong class's score; the group-wise errors and the training-data counts come from separate checks.",
       "assurance_goals": [
         "Explainability",
         "Fairness"
@@ -18,7 +18,6 @@
         "applicable-models/architecture/neural-networks/convolutional",
         "applicable-models/requirements/architecture-specific",
         "applicable-models/requirements/gradient-access",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/attribution-methods/gradient-based",
         "assurance-goal-category/explainability/explains/feature-importance",
@@ -29,17 +28,16 @@
         "assurance-goal-category/explainability/visualization-methods/activation-maps",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/bias-diagnosis",
-        "applicable-models/requirements/model-internals",
         "data-type/image",
         "evidence-type/visualisation",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/deep-learning",
         "explanatory-scope/local",
         "lifecycle-stage/model-development",
         "technique-type/algorithmic",
         "technique-type/visualisation",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "data-requirements/no-special-requirements"
+        "data-requirements/no-special-requirements",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/deep-learning"
       ],
       "example_use_cases": [
         {
@@ -52,12 +50,12 @@
         },
         {
           "goal": "Fairness",
-          "description": "A team studying dataset bias fine-tunes an image classifier to separate doctors from nurses in photographs and finds, on a gender-balanced test set, that it errs far more often for one gender. It overlays Grad-CAM on those errors: heat on faces and hairstyles rather than on uniforms or equipment shows the model has learned a gender shortcut, and a count of the training photographs by gender shows why. The team rebalances the photographs, retrains and checks that the heat moves."
+          "description": "A team fine-tunes an image classifier to tell doctors from nurses. On a gender-balanced test set it often labels female doctors as nurses and male nurses as doctors. Grad-CAM on those errors puts the heat on faces and hair, not on uniforms or equipment, which points to a gender shortcut. A count of the training photographs supports this: most doctors are men and most nurses are women. The team rebalances the photographs, retrains, then checks that the errors fall and the heat moves."
         }
       ],
       "limitations": [
         {
-          "description": "Needs the network's gradients and its last convolutional feature maps, so it cannot be run on a model reached only through an API, or on architectures without convolutional layers. The user must also choose which layer to use, and the paper reports that maps become progressively worse for earlier layers (Selvaraju et al., Sec 3)."
+          "description": "Needs the network's gradients and internal feature maps, so it cannot be run on a model reached only through an API. It was designed for networks with convolutional layers. Software such as pytorch-grad-cam adapts it to vision transformers by reshaping a layer's output into a grid, which goes beyond what the original paper tested. The user must also choose the layer, and the paper reports that maps become progressively worse for earlier layers (Selvaraju et al., Sec 3)."
         },
         {
           "description": "The map has the resolution of the last convolutional layer (14 by 14 for VGG-16 and AlexNet), then is enlarged to the image. Small or irregular findings, such as a few-millimetre lesion or a thin sign pole, fall inside one or two cells, so the overlay cannot show whether the model attended to the finding or to its surroundings."
@@ -66,7 +64,7 @@
           "description": "In a chest X-ray benchmark Grad-CAM generally located pathologies better than six other saliency methods but worse than radiologists, with the largest gap for small, complex-shaped findings, and it located them better when the model was confident (Saporta et al., 2022). The overlays are least reliable for the uncertain, hard cases where a reviewer most wants an explanation."
         },
         {
-          "description": "A bright region means features there raise the class score under a local linear approximation, not that the model relied on them. In the paper's own check, Grad-CAM's ranking of image patches agreed only moderately with occlusion, which masks patches and re-scores the image (rank correlation 0.254, Sec 5.3). The ReLU also hides regions that count against the class."
+          "description": "A bright region means that the patterns found there would raise the class score if they became very slightly stronger. It does not mean the model relied on them, since the score might hold up if the region were hidden. In the paper's own check, Grad-CAM's ranking of image patches agreed only weakly with hiding each patch and re-scoring (rank correlation 0.254, where 1 is full agreement, Sec 5.3), though better than three other methods. Regions that count against the class are not shown."
         }
       ],
       "resources": [
@@ -167,36 +165,196 @@
       "acronym": "Grad-CAM",
       "related_techniques": [
         "gradient-saliency",
-        "attention-weight-analysis",
-        "integrated-gradients"
+        "integrated-gradients",
+        "concept-activation-vectors"
       ],
       "sample_claims": [
         {
-          "text": "For the melanoma classifier's validation images, the Grad-CAM region for the predicted class overlaps the clinician-drawn lesion outline in at least the proportion of cases set in the acceptance criteria",
+          "text": "In at least 95% of melanoma images, the area that counts most towards the melanoma classifier's score lies on the lesion and not on clear skin, a ruler or a pen mark.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "For the traffic sign recogniser's misclassified test images, the Grad-CAM region falls on the sign face and not the background in all but a reported fraction of cases, and each remaining case has been reviewed",
+          "text": "For at least 90% of signs, the part of the sign that most supports the traffic sign recogniser's answer is the same by day and by night.",
           "domain": "autonomous systems",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The land-cover classifier's Grad-CAM region for each class in the labelled satellite tiles falls on the matching surface type and not on shadows or neighbouring land",
+          "text": "In at least 90% of satellite tiles that show both forest and open water, the land-cover classifier's forest score and water score are raised most by different areas of the tile.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "On the audit images, the retrained doctor-versus-nurse classifier's Grad-CAM regions fall on uniforms and equipment rather than on faces and hair, the cue found on its errors before the training photographs were rebalanced",
+          "text": "Faces and hair supply no more than 10% of the support for either job in the doctor-versus-nurse image classifier's score.",
           "domain": "general",
           "assuranceGoal": "fairness"
         }
       ]
     },
     {
+      "slug": "homomorphic-encryption",
+      "name": "Homomorphic Encryption",
+      "description": "Homomorphic encryption lets a server compute on data that stays encrypted, so the server never sees the underlying values. The data owner encrypts the inputs, the server performs the arithmetic directly on the encrypted data, and only the holder of the secret key can decrypt the result. For machine learning, the model is first rewritten using operations the scheme supports, such as additions, multiplications and polynomial approximations of other functions. Exact schemes return the same answer as the unencrypted computation, while approximate schemes, often used for neural networks, return a close one. The guarantee is confidentiality of the data while it is processed, on the usual assumption that the server follows the protocol.",
+      "assurance_goals": [
+        "Privacy",
+        "Security"
+      ],
+      "tags": [
+        "applicable-models/architecture/linear-models",
+        "applicable-models/architecture/neural-networks/feedforward",
+        "applicable-models/architecture/tree-based",
+        "applicable-models/paradigm/discriminative",
+        "applicable-models/paradigm/parametric",
+        "assurance-goal-category/privacy",
+        "assurance-goal-category/privacy/formal-guarantee",
+        "assurance-goal-category/security",
+        "assurance-goal-category/security/protection",
+        "data-requirements/no-special-requirements",
+        "data-type/any",
+        "evidence-type/privacy-guarantee",
+        "expertise-needed/cryptography",
+        "expertise-needed/ml-engineering",
+        "technique-type/algorithmic",
+        "applicable-models/requirements/white-box",
+        "lifecycle-stage/system-deployment",
+        "lifecycle-stage/system-deployment/system-implementation",
+        "applicable-models/architecture/neural-networks/convolutional"
+      ],
+      "example_use_cases": [
+        {
+          "goal": "Privacy",
+          "description": "A hospital group wants a cloud service to score patients' readmission risk without the provider seeing patient records. The hospital encrypts the patient features, the cloud evaluates a logistic regression model on the encrypted values, and the hospital decrypts the scores. A linear model is chosen on purpose, since encrypted computation becomes costly as models get larger."
+        },
+        {
+          "goal": "Security",
+          "description": "A bank outsources credit scoring to a third-party cloud host. It encrypts customer financial data under a key that never leaves the bank, so an attacker who breaches the host, or an administrator there, finds only ciphertexts (encrypted values) of that data. The bank checks that the host holds no decryption key and that the chosen parameters meet its required security level. It checks separately that scores are computed correctly, which encryption does not show."
+        },
+        {
+          "goal": "Privacy",
+          "description": "A research team outsources a genome-wide association study to a cloud server. The team encrypts participants' genotype and phenotype data, the server computes the association statistics on the ciphertexts, and only the final statistics are decrypted. One published prototype handled 1,000 individuals and 131,071 genetic variants in about ten minutes on a 28-core server."
+        }
+      ],
+      "limitations": [
+        {
+          "description": "Computation is typically orders of magnitude slower than on unencrypted data and ciphertexts are much larger, so real-time use, large models and large datasets are often out of reach. In a study published in 2018, training a logistic regression model on about 1,000 encrypted records with 10 features took about 116 minutes on a 16-core server."
+        },
+        {
+          "description": "Only some computations are practical. Circuit depth is limited by noise growth unless costly bootstrapping resets it, and comparisons and non-polynomial functions, such as most neural-network activations, must be approximated or quantised to integers, which can lower accuracy compared with the unencrypted model."
+        },
+        {
+          "description": "The usual security model is an honest-but-curious server. Ciphertexts can be altered, so encryption alone gives no assurance that the server ran the intended computation correctly, and a malicious host could return a wrong result that still decrypts without error."
+        },
+        {
+          "description": "Encryption protects inputs and results during processing, not everything around them. A server scoring data with a trained model usually holds that model unencrypted, so the host can see it. Whoever decrypts the output can still learn about the model or its data through attacks such as membership inference (working out whether a person's record was in the training data). With the approximate CKKS scheme, sharing decrypted results can enable a key-recovery attack."
+        },
+        {
+          "description": "Correct use needs cryptographic expertise. Choosing scheme parameters, encodings and noise budgets wrongly can leave the system insecure or stop results decrypting correctly, and the right choices differ by scheme and library."
+        }
+      ],
+      "resources": [
+        {
+          "title": "Welcome to OpenFHE's documentation! — OpenFHE documentation",
+          "url": "https://openfhe-development.readthedocs.io/en/latest/",
+          "source_type": "documentation",
+          "authors": [
+            "Openfhe-development Developers"
+          ],
+          "publication_date": "2023",
+          "citationKey": "openfhe-developmentdevelopersWelcomeOpenFHEsDocumentation2023"
+        },
+        {
+          "title": "concrete-ml",
+          "url": "https://github.com/zama-ai/concrete-ml",
+          "source_type": "software_package",
+          "publication_date": "2022-03-23",
+          "citationKey": "zama-aiConcreteml2022",
+          "abstract": "Concrete ML: Privacy Preserving ML framework using Fully Homomorphic Encryption (FHE), built on top of Concrete, with bindings to traditional ML frameworks."
+        },
+        {
+          "title": "SEAL",
+          "url": "https://github.com/microsoft/SEAL",
+          "source_type": "software_package",
+          "publication_date": "2018-11-09",
+          "citationKey": "microsoftSEAL2018",
+          "abstract": "Microsoft SEAL is an easy-to-use and powerful homomorphic encryption library."
+        },
+        {
+          "title": "Fully homomorphic encryption using ideal lattices",
+          "url": "https://doi.org/10.1145/1536414.1536440",
+          "source_type": "technical_paper",
+          "authors": [
+            "Craig Gentry"
+          ],
+          "publication_date": "2009-5-31",
+          "citationKey": "gentryFullyHomomorphicEncryption2009",
+          "abstract": "We propose a fully homomorphic encryption scheme -- i.e., a scheme that allows one to evaluate circuits over encrypted data without being able to decrypt. Our solution comes in three steps. First, we provide a general result -- that, to construct an encryption scheme that permits evaluation of arbitrary circuits, it suffices to construct an encryption scheme that can evaluate (slightly augmented versions of) its own decryption circuit; we call a scheme that can evaluate its (augmented) decryption circuit bootstrappable."
+        },
+        {
+          "title": "Getting started — Concrete ML documentation",
+          "url": "https://docs.zama.org/concrete-ml/get-started/getting-started",
+          "source_type": "tutorial",
+          "publication_date": "2025-04-10",
+          "citationKey": "GettingStartedConcrete2025"
+        },
+        {
+          "title": "Secure Logistic Regression Based on Homomorphic Encryption: Design and Evaluation",
+          "url": "https://doi.org/10.2196/medinform.8805",
+          "source_type": "application_paper",
+          "authors": [
+            "Miran Kim",
+            "Yongsoo Song",
+            "Shuang Wang",
+            "Yuhou Xia",
+            "Xiaoqian Jiang"
+          ],
+          "publication_date": "2018-4-17",
+          "citationKey": "kimSecureLogisticRegression2018",
+          "abstract": "BACKGROUND: Learning a model without accessing raw data has been an intriguing idea to security and machine learning researchers for years. In an ideal setting, we want to encrypt sensitive data to store them on a commercial cloud and run certain analyses without ever decrypting the data to preserve privacy. Homomorphic encryption technique is a promising candidate for secure data outsourcing, but it is a very challenging task to support real-world machine learning tasks. Existing frameworks can only handle simplified cases with low-degree polynomials such as linear means classifier and linear discriminative analysis. OBJECTIVE: The goal of this study is to provide a practical support to the mainstream learning models (eg, logistic regression). METHODS: We adapted a novel homomorphic encryption scheme optimized for real numbers computation. We devised (1) the least squares approximation of the logistic function for accuracy and efficiency (ie, reduce computation cost) and (2) new packing and parallelization techniques. RESULTS: Using real-world datasets, we evaluated the performance of our model and demonstrated its feasibility in speed and memory consumption. For example, it took approximately 116 minutes to obtain the training model from the homomorphically encrypted Edinburgh dataset. In addition, it gives fairly accurate predictions on the testing dataset. CONCLUSIONS: We present the first homomorphically encrypted logistic regression outsourcing model based on the critical observation that the precision loss of classification models is sufficiently small so that the decision plan stays still."
+        },
+        {
+          "title": "Optimized homomorphic encryption solution for secure genome-wide association studies",
+          "url": "https://doi.org/10.1186/s12920-020-0719-9",
+          "source_type": "application_paper",
+          "authors": [
+            "Marcelo Blatt",
+            "Alexander Gusev",
+            "Yuriy Polyakov",
+            "Kurt Rohloff",
+            "Vinod Vaikuntanathan"
+          ],
+          "publication_date": "2020-7",
+          "citationKey": "blattOptimizedHomomorphicEncryption2020",
+          "abstract": "Background Genome-Wide Association Studies (GWAS) refer to observational studies of a genome-wide set of genetic variants across many individuals to see if any genetic variants are associated with a certain trait. A typical GWAS analysis of a disease phenotype involves iterative logistic regression of a case/control phenotype on a single-neuclotide polymorphism (SNP) with quantitative covariates. GWAS have been a highly successful approach for identifying genetic-variant associations with many poorly-understood diseases. However, a major limitation of GWAS is the dependence on individual-level genotype/phenotype data and the corresponding privacy concerns. Methods We present a solution for secure GWAS using homomorphic encryption (HE) that keeps all individual data encrypted throughout the association study. Our solution is based on an optimized semi-parallel GWAS compute model, a new Residue-Number-System (RNS) variant of the Cheon-Kim-Kim-Song (CKKS) HE scheme, novel techniques to switch between data encodings, and more than a dozen crypto-engineering optimizations. Results Our prototype can perform the full GWAS computation for 1,000 individuals, 131,071 SNPs, and 3 covariates in about 10 minutes on a modern server computing node (with 28 cores). Our solution for a smaller dataset was awarded co-first place in iDASH’18 Track 2: “Secure Parallel Genome Wide Association Studies using HE”. Conclusions Many of the HE optimizations presented in our paper are general-purpose, and can be used in solving challenging problems with large datasets in other application domains."
+        }
+      ],
+      "complexity_rating": 5,
+      "computational_cost_rating": 5,
+      "related_techniques": [
+        "federated-learning",
+        "zero-knowledge-proof-of-model-inference"
+      ],
+      "sample_claims": [
+        {
+          "text": "The cloud analysis service keeps the hospital's patient records encrypted at every step, including while it computes on them.",
+          "domain": "healthcare",
+          "assuranceGoal": "privacy"
+        },
+        {
+          "text": "The secret key that decrypts the bank's customer data is never present on the third-party hosting company's systems.",
+          "domain": "finance",
+          "assuranceGoal": "security"
+        },
+        {
+          "text": "The hosted model's predictions stay unreadable on the server that computes them, even to an administrator with full access to its memory and storage.",
+          "domain": "general",
+          "assuranceGoal": "security"
+        }
+      ]
+    },
+    {
       "slug": "embedding-bias-analysis",
       "name": "Embedding Bias Analysis",
-      "description": "Embedding bias analysis tests whether the numerical representations a model uses for words, images or documents link social groups to stereotyped attributes. An embedding places each item at a point in a many-dimensional space so that similar items sit close together. The best-known test, the Word Embedding Association Test (Caliskan et al., 2017), compares how close two sets of target words, such as engineering and nursing occupations, sit to two sets of attribute words, such as male and female terms, and reports an effect size and a significance level. Other analyses project embeddings onto a gender or ethnicity direction, or cluster them to see whether groups separate. The scores describe the representation itself, and any link to bias in an application built on it has to be tested separately.",
+      "description": "Embedding bias analysis tests whether the embeddings a model uses (lists of numbers that place similar words, images or documents close together in a many-dimensional space) link social groups to stereotyped attributes. The best-known test, the Word Embedding Association Test (Caliskan et al., 2017), compares how close two sets of target words, such as engineering and nursing occupations, sit to two sets of attribute words, such as male and female terms. It reports an effect size, the gap between the two target sets in standard deviations (0 means no gap, and the sign shows which set leans which way), and a significance level, which says how easily chance alone could produce such a gap. Other analyses project embeddings onto a gender or ethnicity direction, or cluster them to see whether groups separate. The scores describe the representation itself, and any link to bias in an application built on it has to be tested separately.",
       "assurance_goals": [
         "Fairness"
       ],
@@ -216,21 +374,22 @@
         "technique-type/testing",
         "evidence-type/fairness-metric",
         "evidence-type/visualisation",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/statistics"
+        "expertise-needed/statistics",
+        "expertise-needed/linguistics",
+        "evidence-type/statistical-test"
       ],
       "example_use_cases": [
         {
           "goal": "Fairness",
-          "description": "A team building a CV-screening tool must choose between two pretrained word embedding sets. It runs association tests on each, comparing how close male and female terms sit to career and family words, and drops or mitigates the set with the larger stereotyped association before building on it."
+          "description": "A team building a CV-screening tool is comparing two pretrained word embedding sets. It runs association tests on each, measuring how close male and female terms sit to career and family words, and decides which stereotyped associations to mitigate. It then builds a trial version of the tool on each set and compares how each version treats men's and women's CVs before choosing, because the embedding scores alone cannot show how the finished tool will behave."
         },
         {
           "goal": "Fairness",
-          "description": "Analysing clinical note embeddings in a medical diagnosis support system to detect whether disease associations cluster along demographic lines (for example, certain conditions being systematically closer to particular age or ethnic groups in the embedding space), which could lead to biased treatment recommendations."
+          "description": "A hospital's AI safety team tests the clinical note embeddings behind a diagnosis support tool, comparing how close terms for different ethnic and age groups sit to each condition. Clinicians review the strongest links and separate those that match known disease patterns from those with no medical basis. The team uses the second list to decide which conditions to examine first when it compares the tool's recommendations between patient groups."
         },
         {
           "goal": "Fairness",
-          "description": "Auditing loan application embeddings to detect whether protected characteristics (ethnicity, gender, age) cluster near creditworthiness concepts in ways that could enable indirect discrimination in lending decisions."
+          "description": "A lender's model risk team audits a credit model that reads the free-text parts of loan applications as embeddings. It tests whether terms for different ethnic, gender and age groups differ in how close they sit to creditworthiness words and to default-risk words. The team uses the result to decide whether the text input needs mitigation, and then compares lending decisions between groups before release."
         }
       ],
       "limitations": [
@@ -238,16 +397,16 @@
           "description": "Bias found in an embedding space does not reliably predict bias in the systems built on it. Goldfarb-Tarrant et al. (2021) found no consistent correlation between association-test scores and gaps between groups in downstream tasks, so a clean or a biased result here needs a separate test on the application itself."
         },
         {
-          "description": "Results depend on the word or sentence lists chosen to represent each group and attribute. Swapping one published list of pleasant words for another moved the effect size in the original study from 1.50 to 1.28, so a single list can overstate or understate bias, and lists written in one culture or language may not transfer."
+          "description": "Results depend on the word or sentence lists chosen to represent each group and attribute. In the original study, swapping one published list of pleasant and unpleasant words for another moved the effect size from 1.50 to 1.28 standard deviations. Both are large, but a change of that size could move a borderline result across a team's threshold. Lists written in one culture or language may not transfer to another."
         },
         {
           "description": "A passing score does not show that bias is absent. Tests and projections look only for the pattern they are built to find, and Gonen and Goldberg (2019) showed that gender information removed by projection could still be recovered from the distances between words."
         },
         {
-          "description": "There is no agreed threshold for an acceptable association. An effect size describes how strongly two groups of terms differ in closeness, not how much harm follows, so what counts as a pass depends on the application and has to be set and justified by the team."
+          "description": "There is no agreed threshold for an acceptable association. An effect size shows how strongly two groups of terms differ in closeness, not how much harm follows, nor whether the link is a stereotype or a fact. In the original study, a related test on the same embeddings closely tracked the real share of women in 50 occupations. What counts as a pass depends on the application, and the team has to set and justify it."
         },
         {
-          "description": "Needs the embedding vectors themselves, so it cannot be run on a system that exposes only final decisions or text. Pretrained vectors can be tested without the training data, as the original study did with published GloVe vectors."
+          "description": "Needs the embedding vectors, though not the training data, so it cannot be run on a system that exposes only decisions or text. The best-known test was built for embeddings that give each word one fixed vector. Language models such as BERT give a word a different vector in each sentence, and a sentence-level version of the test gave mixed results on such models (May et al., 2019), so a low score there is weak evidence that the model is free of bias."
         }
       ],
       "resources": [
@@ -261,7 +420,6 @@
           "title": "WEFE: The Word Embeddings Fairness Evaluation Framework",
           "url": "https://github.com/dccuchile/wefe",
           "source_type": "software_package",
-          "publication_date": "2026-10-06T08:53:00Z",
           "citationKey": "WEFEWordEmbeddings2026",
           "abstract": "WEFE: The Word Embeddings Fairness Evaluation Framework. WEFE is a framework that standardizes the bias measurement and mitigation in Word Embeddings models. Please feel welcome to open an issue in case you have any questions or a pull request if you want to contribute to the project!"
         },
@@ -333,22 +491,22 @@
       ],
       "sample_claims": [
         {
-          "text": "Association tests on the embeddings used by the CV-screening tool show no gender association between occupation terms and male or female terms above the effect size the team agreed to act on.",
+          "text": "In the CV-screening tool's embeddings, engineering job titles lean towards male rather than female terms by no more than 0.2 standard deviations more than nursing job titles do.",
           "domain": "general",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The clinical term embeddings in the diagnosis support model show no association between diagnosis terms and age or ethnicity terms above the agreed threshold, and the result holds with a second set of term lists.",
+          "text": "The diagnosis support model's clinical embeddings place no word on the project's list of stigmatising terms, such as 'drug-seeking', more than 0.05 closer in cosine similarity to terms for Black patients than to terms for White patients.",
           "domain": "healthcare",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "Protected-characteristic terms do not sit systematically closer to creditworthiness terms than to their opposites in the lending model's text embeddings, under the word lists documented in the audit.",
+          "text": "Divided into 20 clusters, the lending model's embedded application texts have in every cluster a share of women within 5 percentage points of their share among all applicants.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         }
       ]
     }
   ],
-  "count": 2
+  "count": 3
 }

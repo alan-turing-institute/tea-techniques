@@ -18,24 +18,23 @@
         "assurance-goal-category/explainability/attribution-methods/model-specific",
         "assurance-goal-category/explainability/explains/feature-importance",
         "assurance-goal-category/explainability/property/efficiency",
-        "assurance-goal-category/explainability/property/completeness",
         "data-requirements/no-special-requirements",
         "data-type/tabular",
         "evidence-type/quantitative-metric",
-        "expertise-needed/statistics",
         "explanatory-scope/global",
         "technique-type/algorithmic",
         "applicable-models/architecture/tree-based",
         "applicable-models/architecture/ensemble",
         "applicable-models/paradigm/supervised",
-        "applicable-models/requirements/white-box",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "Determining the most influential genetic markers in a decision tree model predicting disease susceptibility, by identifying which markers consistently lead to the purest splits between healthy and diseased patient groups."
+          "description": "A genetics research team trains a random forest to predict disease susceptibility from several hundred genetic markers, and ranks the markers by MDI to choose which to study further in the laboratory. Because closely related markers can hide one another's importance, they first group such markers and keep one from each group. They also confirm that the forest predicts well for patients it was not trained on before they act on the ranking."
         },
         {
           "goal": "Explainability",
@@ -57,10 +56,10 @@
           "description": "MDI gives only a non-negative score for each feature. It does not show whether higher values of a feature raise or lower the prediction, so it cannot support a claim about the direction of a feature's effect."
         },
         {
-          "description": "Scores vary from tree to tree, and the scikit-learn example plots this spread as error bars. A forest with few trees, or a small training set, can therefore give a ranking that shifts when the model is refitted."
+          "description": "Rankings can shift between refits and between tools. Scores vary from tree to tree (the scikit-learn example shows this as error bars), so a forest with few trees or a small training set can rank features differently each time it is refitted. Boosting libraries also report other measures as feature importance. In XGBoost, for example, 'gain' is the average gain per split, not the total that MDI uses. Check which measure the software reports before calling it MDI."
         },
         {
-          "description": "Correlated predictors compete for splits. One can mask another's importance, and changing the fitted ensemble or candidate-feature settings can change their relative ranks."
+          "description": "When two features are correlated and carry much the same information, they compete for the same splits. One can take most of the credit and leave the other near zero, even if it is almost as informative. A low score on its own therefore does not prove that a feature is irrelevant. The ranking can also change with a training setting: how many features the algorithm may choose between at each split."
         }
       ],
       "resources": [
@@ -107,6 +106,16 @@
           "abstract": "Despite growing interest and practical use in various scientific areas, variable importances derived from tree-based ensemble methods are not well understood from a theoretical point of view. In this work we characterize the Mean Decrease Impurity (MDI) variable importances as measured by an ensemble of totally randomized trees in asymptotic sample and ensemble size conditions. We derive a three-level decomposition of the  information jointly provided by all input variables about the output in terms of i) the MDI importance of each input variable, ii) the degree of interaction of a given input variable with the other input variables, iii) the different interaction terms of a given degree. We then show that this MDI importance of a variable is equal to zero if and only if the variable is irrelevant and that the MDI importance of a relevant variable is invariant with respect to the removal or the addition of irrelevant variables. We illustrate these properties on a simple example and discuss how they may change in the case of  non-totally randomized trees such as Random Forests and Extra-Trees."
         },
         {
+          "title": "Manual On Setting Up, Using, And Understanding Random Forests V3.1",
+          "url": "https://www.stat.berkeley.edu/~breiman/Using_random_forests_V3.1.pdf",
+          "source_type": "technical_paper",
+          "authors": [
+            "Leo Breiman"
+          ],
+          "publication_date": "2002",
+          "citationKey": "ManualSettingUsing"
+        },
+        {
           "title": "Feature importances with a forest of trees — scikit-learn",
           "url": "https://scikit-learn.org/stable/auto_examples/ensemble/plot_forest_importances.html",
           "source_type": "tutorial",
@@ -134,26 +143,27 @@
       "complexity_rating": 2,
       "computational_cost_rating": 1,
       "related_techniques": [
-        "permutation-importance"
+        "permutation-importance",
+        "shapley-additive-explanations"
       ],
       "sample_claims": [
         {
-          "text": "The five features with the highest mean decrease in impurity in the readmission-risk forest are the clinical risk factors that the clinical team documented as expected drivers.",
+          "text": "The five inputs that do most to separate high-risk from low-risk patients in the readmission forest's decision trees are all on the clinical team's list of risk factors.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "No identifier-like or many-valued field, such as customer ID or postcode, ranks in the top ten by mean decrease in impurity in the loan-default model.",
+          "text": "None of the loan-default model's decision trees splits customers by customer number, account number or any other field that only identifies them.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The mean-decrease-impurity ranking of the delivery-time forest is stable across 20 refits on bootstrap samples of the training data, with the same top five features each time.",
+          "text": "In each of the last 12 monthly retrainings of the delivery-time random forest, the same five inputs do most to separate slow from fast deliveries in its trees.",
           "domain": "transport",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Three meteorological variables account for over half of the total importance in the air-quality forecasting forest, and the model documentation names them.",
+          "text": "Wind speed, air temperature and rainfall together account for more of the variation that the air-quality model explains in its training data than all its other inputs combined.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         }
@@ -185,7 +195,8 @@
         "technique-type/algorithmic",
         "applicable-models/requirements/white-box",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/system-implementation"
+        "lifecycle-stage/system-deployment/system-implementation",
+        "applicable-models/architecture/neural-networks/convolutional"
       ],
       "example_use_cases": [
         {
@@ -194,7 +205,7 @@
         },
         {
           "goal": "Security",
-          "description": "A bank outsources credit scoring to a third-party cloud host. It encrypts customer financial data under a key that never leaves the bank, so an attacker who breaches the host, or an administrator there, can only copy ciphertexts. The bank checks that the host holds no decryption key and that the chosen parameters meet its required security level."
+          "description": "A bank outsources credit scoring to a third-party cloud host. It encrypts customer financial data under a key that never leaves the bank, so an attacker who breaches the host, or an administrator there, finds only ciphertexts (encrypted values) of that data. The bank checks that the host holds no decryption key and that the chosen parameters meet its required security level. It checks separately that scores are computed correctly, which encryption does not show."
         },
         {
           "goal": "Privacy",
@@ -203,7 +214,7 @@
       ],
       "limitations": [
         {
-          "description": "Computation is typically orders of magnitude slower than on unencrypted data and ciphertexts are much larger, so real-time use, large models and large datasets are often out of reach. A published encrypted logistic regression training run took about 116 minutes on a real-world dataset."
+          "description": "Computation is typically orders of magnitude slower than on unencrypted data and ciphertexts are much larger, so real-time use, large models and large datasets are often out of reach. In a study published in 2018, training a logistic regression model on about 1,000 encrypted records with 10 features took about 116 minutes on a 16-core server."
         },
         {
           "description": "Only some computations are practical. Circuit depth is limited by noise growth unless costly bootstrapping resets it, and comparisons and non-polynomial functions, such as most neural-network activations, must be approximated or quantised to integers, which can lower accuracy compared with the unencrypted model."
@@ -212,7 +223,7 @@
           "description": "The usual security model is an honest-but-curious server. Ciphertexts can be altered, so encryption alone gives no assurance that the server ran the intended computation correctly, and a malicious host could return a wrong result that still decrypts without error."
         },
         {
-          "description": "Encryption protects data during processing, not what the result reveals. Whoever decrypts the output can still learn about the model or the data behind it through attacks such as membership inference, and with the approximate CKKS scheme, sharing decrypted results can enable a key-recovery attack."
+          "description": "Encryption protects inputs and results during processing, not everything around them. A server scoring data with a trained model usually holds that model unencrypted, so the host can see it. Whoever decrypts the output can still learn about the model or its data through attacks such as membership inference (working out whether a person's record was in the training data). With the approximate CKKS scheme, sharing decrypted results can enable a key-recovery attack."
         },
         {
           "description": "Correct use needs cryptographic expertise. Choosing scheme parameters, encodings and noise budgets wrongly can leave the system insecure or stop results decrypting correctly, and the right choices differ by scheme and library."
@@ -297,27 +308,22 @@
       "complexity_rating": 5,
       "computational_cost_rating": 5,
       "related_techniques": [
-        "zero-knowledge-proof-of-model-inference",
-        "federated-learning"
+        "federated-learning",
+        "zero-knowledge-proof-of-model-inference"
       ],
       "sample_claims": [
         {
-          "text": "The cloud provider processes the hospital's patient records only in encrypted form and holds no key that can decrypt them",
+          "text": "The cloud analysis service keeps the hospital's patient records encrypted at every step, including while it computes on them.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "Individual-level genotype data stay encrypted at every stage on the analysis server, and only the aggregate association statistics are ever decrypted",
-          "domain": "healthcare",
-          "assuranceGoal": "privacy"
-        },
-        {
-          "text": "A breach of the third-party hosting environment exposes only ciphertexts of the bank's customer data, because the secret key never leaves the bank",
+          "text": "The secret key that decrypts the bank's customer data is never present on the third-party hosting company's systems.",
           "domain": "finance",
           "assuranceGoal": "security"
         },
         {
-          "text": "Encrypted queries sent to the hosted model reveal neither the client's inputs nor the predictions to the operator, even to an administrator with full access to the server's memory and storage",
+          "text": "The hosted model's predictions stay unreadable on the server that computes them, even to an administrator with full access to its memory and storage.",
           "domain": "general",
           "assuranceGoal": "security"
         }
@@ -335,31 +341,28 @@
         "applicable-models/architecture/neural-networks",
         "applicable-models/architecture/probabilistic/gaussian-processes",
         "applicable-models/architecture/tree-based",
-        "applicable-models/requirements/model-internals",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/reliability",
         "assurance-goal-category/reliability/behavioural-consistency",
         "assurance-goal-category/transparency",
         "assurance-goal-category/transparency/readable-by-design",
         "data-requirements/labelled-data",
         "data-type/tabular",
-        "evidence-type/documentation",
         "evidence-type/model-artefact",
-        "expertise-needed/domain-expertise",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/statistics",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "technique-type/algorithmic"
+        "technique-type/algorithmic",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/domain-expertise"
       ],
       "example_use_cases": [
         {
           "goal": "Transparency",
-          "description": "A mortgage lender constrains its approval model so that higher income, longer employment and a higher credit score can only raise the approval score. Loan officers can then tell an applicant that improving any of these factors can only help the application, and the lender can state each factor's direction to its regulator."
+          "description": "A mortgage lender constrains its approval model so that higher income, longer employment or a higher credit score never lowers the approval score when the other details stay the same. Loan officers can then tell an applicant that improving one of these factors alone will not count against them, though it may make no difference, and the lender can state each factor's direction to its regulator."
         },
         {
           "goal": "Transparency",
-          "description": "A water utility's pipe-burst risk model is constrained so that risk rises with pipe age and operating pressure and falls with the quality of recent maintenance. Asset managers can then explain the ranked inspection list to the regulator through three directional rules, instead of an opaque score."
+          "description": "A water utility's pipe-burst risk model is constrained so that, with other inputs fixed, risk never falls as pipe age or operating pressure rises and never rises as the quality of recent maintenance improves. Asset managers can then state these three rules to the regulator, with the number of violations found in testing. How much each factor counts in the ranked inspection list still needs a separate explanation."
         },
         {
           "goal": "Reliability",
@@ -381,10 +384,10 @@
           "description": "The rule covers one feature with the others held fixed, and says nothing about the size of the effect. A model can meet it by ignoring the feature, and when correlated inputs move together a person's overall score can still fall as one favourable input rises, so the constraint does not make the whole model easy to explain."
         },
         {
-          "description": "Support differs by model family. Tree-boosting libraries such as XGBoost accept constraints directly, while neural networks need a special architecture or a penalty term. With histogram-based tree methods, constraints can remove every candidate split and leave shallow trees that underfit."
+          "description": "Support varies. A constrained input must have an order, so unordered categories such as region cannot be constrained, and some libraries, including scikit-learn, do not support constraints when there are more than two classes. Tree-boosting libraries such as XGBoost accept constraints directly, while neural networks need a special architecture or a penalty term. With histogram-based tree methods, constraints can remove every candidate split and leave shallow trees that underfit."
         },
         {
-          "description": "A sweep or property-based test samples the input space. It can find a violation but cannot prove there is none, and a pass depends on how well the generated inputs cover realistic and rare combinations of features."
+          "description": "A sweep or property-based test samples the input space. It can find a violation but cannot prove there is none, and a pass depends on how well the generated inputs cover realistic and rare combinations of features. The check is still needed when a library applies the rule: a 2020 study found reversals in 2 of 10 models trained with LightGBM's constraint, and only one of the three testing methods it compared detected them."
         }
       ],
       "resources": [
@@ -401,7 +404,6 @@
           "title": "XGBoost (dmlc/xgboost)",
           "url": "https://github.com/dmlc/xgboost",
           "source_type": "software_package",
-          "publication_date": "2026-10-09T03:24:33Z",
           "citationKey": "XGBoostDmlcXgboost2026",
           "abstract": "Scalable, Portable and Distributed Gradient Boosting (GBDT, GBRT or GBM) Library,  for Python, R, Java, Scala, C and more. Runs on single machine, Hadoop, Spark, Dask, Flink and DataFlow"
         },
@@ -429,6 +431,17 @@
           "abstract": "Neural network techniques are widely used in solving pattern recognition or classification problems. However, when statistical data are used in supervised training of a neural network employing the back‐propagation least mean square algorithm, the behavior of the classification boundary during training is often unpredictable. This research suggests the application of monotonicity constraints to the back propagation learning algorithm. When the training sample set is preprocessed by a linear classification function, neural network performance and efficiency can be improved in classification applications where the feature vector is related monotonically to the pattern vector. Since most classification problems in business possess monotonic properties, this technique is useful in those problems where any assumptions about the properties of the data are inappropriate."
         },
         {
+          "title": "Higher income, larger loan? monotonicity testing of machine learning models",
+          "url": "https://doi.org/10.1145/3395363.3397352",
+          "source_type": "technical_paper",
+          "authors": [
+            "Arnab Sharma",
+            "Heike Wehrheim"
+          ],
+          "publication_date": "2020-07-18",
+          "citationKey": "sharmaHigherIncomeLarger2020"
+        },
+        {
           "title": "Monotonic Constraints — scikit-learn documentation (example gallery)",
           "url": "https://scikit-learn.org/stable/auto_examples/ensemble/plot_monotonic_constraints.html",
           "source_type": "tutorial",
@@ -453,59 +466,61 @@
       ],
       "complexity_rating": 3,
       "computational_cost_rating": 2,
-      "related_techniques": [],
+      "related_techniques": [
+        "conformal-prediction"
+      ],
       "sample_claims": [
         {
           "assuranceGoal": "transparency",
           "domain": "finance",
-          "text": "Every constrained input in the mortgage model has a documented direction of effect, so loan officers can tell an applicant that, other details being equal, higher income never lowers the approval score."
+          "text": "The mortgage model's approval score never moves against the direction that its customer guide gives for income, deposit or existing debt, other details being equal."
         },
         {
           "assuranceGoal": "transparency",
           "domain": "healthcare",
-          "text": "The clinical risk score is documented as never falling when a vital-sign measure worsens, other measures being equal, and clinicians are given that rule before they use the score."
+          "text": "The kidney-disease score's predicted risk never falls as a patient's urine albumin rises, whatever the patient's other results are."
         },
         {
           "assuranceGoal": "reliability",
           "domain": "healthcare",
-          "text": "In property-based testing over generated patient records, raising age or the number of chronic conditions on its own never lowered the cost model's prediction, and the test is rerun on every release"
+          "text": "For every patient, the care-cost model predicts a cost at least £100 higher when two chronic conditions are added and nothing else changes."
         },
         {
           "assuranceGoal": "reliability",
           "domain": "energy",
-          "text": "In sweeps of each constrained input across its full range, the building demand forecast recorded no case where predicted demand fell as occupancy rose."
+          "text": "The building demand model's average error is no more than 2% higher than it would be without the rule that forecast demand never falls as occupancy rises."
         },
         {
           "assuranceGoal": "reliability",
           "domain": "finance",
-          "text": "Across 100,000 generated applicant records, raising income alone never lowered the lending model's predicted approval probability."
+          "text": "The lending model never declines an applicant whose income and savings are at least as high as those of an otherwise identical applicant it approves."
         }
       ]
     },
     {
       "slug": "zero-knowledge-proof-of-model-inference",
       "name": "Zero-Knowledge Proof of Model Inference",
-      "description": "A zero-knowledge proof of model inference lets the owner of a model show an outside party that one specific model, fixed in advance, turns a particular input into a particular output, without revealing the model's weights. The owner publishes a commitment to the weights, a short cryptographic fingerprint such as a hash that binds them without disclosing them, together with a verification key that fixes the model's architecture. The model's arithmetic is converted to whole numbers (quantised) and written as a system of equations called a circuit, and for each input a proving system produces a proof, of a few kilobytes to a few hundred kilobytes, that this circuit, run with weights matching the commitment, turns that input into that output; the input can be public or committed in the same way. Anyone holding the verification key can check the proof in milliseconds to seconds: it shows that the committed model gives that output for that input, while keeping the weights hidden, and says nothing about whether that model is accurate, fair or safe. Unlike homomorphic encryption, which lets a server compute on data it cannot read but gives the caller no evidence of which computation was run, and unlike model signing, which lets someone who holds a model's files check who released them, it lets someone who never sees the weights check individual outputs against them.",
+      "description": "A zero-knowledge proof of model inference lets a model's owner show an outside party that one specific model, fixed in advance, turns a given input into a given output, without revealing the model's weights (the numbers it learned in training). The owner publishes a commitment to the weights, a short cryptographic fingerprint that binds them without disclosing them, and a verification key that fixes the model's architecture. The model's arithmetic is converted to whole numbers (quantised) and written as a system of equations called a circuit; for each input, which can be public or committed in the same way, software then produces a proof, from a few to a few hundred kilobytes, that this circuit with the committed weights gives that output. Anyone holding the verification key can check the proof in milliseconds to seconds, but a valid proof says nothing about whether the model is accurate, fair or safe. Homomorphic encryption hides data from a server but does not show which computation was run, and model signing shows who released a model's files; this method lets someone who never sees the weights check individual outputs against them.",
       "assurance_goals": [
         "Transparency"
       ],
       "tags": [
         "applicable-models/architecture/neural-networks",
         "applicable-models/architecture/tree-based",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/transparency",
         "assurance-goal-category/transparency/confidential-verification",
         "data-requirements/no-special-requirements",
         "data-type/any",
         "evidence-type/audit-record",
-        "expertise-needed/cryptography",
-        "expertise-needed/ml-engineering",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/system-deployment",
         "lifecycle-stage/system-deployment/system-implementation",
-        "lifecycle-stage/system-deployment/system-use-and-monitoring"
+        "lifecycle-stage/system-deployment/system-use-and-monitoring",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/cryptography",
+        "expertise-needed/ml-engineering"
       ],
       "example_use_cases": [
         {
@@ -529,31 +544,16 @@
           "description": "Proving costs far more than running the model. Published figures: 88 seconds per prediction of a 15-million-parameter VGG16 on CIFAR-10 images (zkCNN), about 41 minutes for an ImageNet-scale MobileNet on a large cloud server (Kang et al.), and about 13 minutes for one 2,048-token pass of a 13-billion-parameter language model on a data-centre GPU, after a one-off 16-minute commitment (zkLLM). Proving every output of a busy service is impractical, so protocols prove sampled or disputed outputs."
         },
         {
-          "description": "The proof covers a quantised, whole-number version of the model, not the floating-point model that was trained and perhaps audited, and the two can give slightly different outputs. Published attacks plant backdoors that stay dormant at full precision and activate only after quantisation, which EZKL's security notes flag. Audits and accuracy tests must therefore be run on the quantised model that is actually proved, or the commitment and the audit describe different models."
+          "description": "The proof covers a quantised, whole-number version of the model, not the floating-point model that was trained and perhaps audited, and the two can give slightly different outputs. Published attacks plant backdoors that stay dormant at full precision and activate only after quantisation, as the security notes of EZKL, a proving tool, warn. Audits and accuracy tests must therefore be run on the quantised model that is actually proved, or the commitment and the audit describe different models."
         },
         {
           "description": "The guarantee depends on configuration. If the weights are private inputs with no published commitment, a proof shows only that some weights for the stated architecture give the output. Hashing the weights inside the proof keeps them hidden but costs about as much again as proving the inference. EZKL's cheaper settings, including its Python default, bind the weights without fully hiding them, and its notes warn they can be recovered from enough proofs. The architecture is normally disclosed."
         },
         {
-          "description": "Soundness rests on the software as well as the mathematics. A compiler error that leaves the equations under-constrained can let a false proof verify, a risk EZKL's documentation names, and EZKL's proofs rely on public parameters from a multi-party set-up ceremony. Audits cover specific releases (EZKL's covered version 21), so verifiers should fix which tool versions and parameters they accept. EZKL, the most used tool, has had no open-source licence since January 2024."
+          "description": "A proof is only as sound as its cryptography and software. In December 2026 the Ethereum Foundation warned that BN254, an elliptic curve many proof systems rely on, should be treated as insecure. EZKL's makers then deprecated its public version, which has no open-source licence, and said not to use it for security-critical work. A compiler error that leaves the equations too loose can also let a false proof verify. Verifiers should fix which curve, tool version and public parameters they accept."
         }
       ],
       "resources": [
-        {
-          "title": "EZKL Documentation: Getting Started",
-          "url": "https://docs.ezkl.xyz/getting-started/",
-          "source_type": "documentation",
-          "citationKey": "EZKLDocumentationGetting",
-          "abstract": "Let's briefly preview the steps to generate and verify a model:"
-        },
-        {
-          "title": "ezkl",
-          "url": "https://github.com/zkonduit/ezkl",
-          "source_type": "software_package",
-          "publication_date": "2026-10-10T13:13:26Z",
-          "citationKey": "Ezkl2026",
-          "abstract": "Compiles a model exported to ONNX into a Halo2 circuit and proves and verifies its inference from a command line or Python. Source-available, not open source: the Apache-2.0 licence file was removed on 7 January 2024 and the repository now states only \"Copyright (c) 2026 Zkonduit Inc.\", with contributions taken under a contributor licence agreement."
-        },
         {
           "title": "Zero Knowledge Proofs for Decision Tree Predictions and Accuracy",
           "url": "https://doi.org/10.1145/3372297.3417278",
@@ -568,13 +568,6 @@
           "citationKey": "zhangZeroKnowledgeProofs2020"
         },
         {
-          "title": "hashed-ezkl: hashing the model inputs and parameters inside the circuit (EZKL example notebook)",
-          "url": "https://github.com/zkonduit/ezkl/blob/main/examples/notebooks/hashed_vis.ipynb",
-          "source_type": "tutorial",
-          "citationKey": "HashedezklHashingModel",
-          "abstract": "ezkl is an engine for doing inference for deep learning models and other computational graphs in a zk-snark (ZKML). Use it from Python, Javascript, or the command line.  - zkonduit/ezkl"
-        },
-        {
           "title": "zkCNN: Zero Knowledge Proofs for Convolutional Neural Network Predictions and Accuracy",
           "url": "https://doi.org/10.1145/3460120.3485379",
           "source_type": "technical_paper",
@@ -585,6 +578,13 @@
           ],
           "publication_date": "2021-11-12",
           "citationKey": "liuZkCNNZeroKnowledge2021"
+        },
+        {
+          "title": "hashed-ezkl: hashing the model inputs and parameters inside the circuit (EZKL example notebook; illustrates the method with a tool deprecated in December 2026)",
+          "url": "https://github.com/zkonduit/ezkl/blob/main/examples/notebooks/hashed_vis.ipynb",
+          "source_type": "tutorial",
+          "citationKey": "HashedezklHashingModel",
+          "abstract": "ezkl is an engine for doing inference for deep learning models and other computational graphs in a zk-snark (ZKML). Use it from Python, Javascript, or the command line.  - zkonduit/ezkl"
         }
       ],
       "complexity_rating": 4,
@@ -595,22 +595,22 @@
       ],
       "sample_claims": [
         {
-          "text": "Every credit decision referred to the complaints process was accompanied by a proof, checked by the complaints team, that the model whose weight commitment appears in the independent audit report gives that decision on the applicant's data.",
+          "text": "For every disputed credit decision, the model described in the published audit report gives the same decision on that applicant's data.",
           "assuranceGoal": "transparency",
           "domain": "finance"
         },
         {
-          "text": "The accuracy and bias figures in the audit report were computed from outputs proven against the same weight commitment that is used in production.",
+          "text": "The model version registered for live credit decisions reproduces every prediction used to calculate the accuracy figures in the audit report.",
           "assuranceGoal": "transparency",
           "domain": "finance"
         },
         {
-          "text": "Every triage result sampled for challenge in the reporting period was supported by a proof that verified against the commitment to the validated model.",
+          "text": "Within 24 hours of the hospital challenging a result, the triage service supplies a cryptographic proof that the model version the hospital bought produces that result from that patient's data.",
           "assuranceGoal": "transparency",
           "domain": "healthcare"
         },
         {
-          "text": "For every test image submitted by the regulator's inspectors, the age-estimation service returned a proof that verified against the certified model's commitment.",
+          "text": "For any answer the regulator selects, the age-estimation service can prove, without disclosing the model's weights, that the model version it registered in advance gives that answer.",
           "assuranceGoal": "transparency",
           "domain": "online safety"
         }

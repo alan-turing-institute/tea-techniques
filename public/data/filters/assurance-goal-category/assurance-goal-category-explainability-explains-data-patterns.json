@@ -2,14 +2,14 @@
   "tag": {
     "name": "assurance-goal-category/explainability/explains/data-patterns",
     "slug": "assurance-goal-category-explainability-explains-data-patterns",
-    "count": 11,
+    "count": 10,
     "category": "assurance-goal-category"
   },
   "techniques": [
     {
       "slug": "partial-dependence-plots",
       "name": "Partial Dependence Plots",
-      "description": "Partial Dependence Plots show how changing one or two features affects a model's predictions on average. The technique works by varying the selected feature(s) across their full range whilst keeping all other features fixed at their original values, then averaging the predictions. This creates a clear visualisation of whether increasing or decreasing a feature tends to increase or decrease predictions, and reveals patterns like linear trends, plateaus, or threshold effects that help explain model behaviour.",
+      "description": "Partial Dependence Plots show how changing one or two features (inputs) affects a model's predictions on average. The method needs only a trained model that can be queried and a dataset. It sets the chosen feature, or pair of features, to one value for every row, keeps all other features at their original values, averages the model's predictions, and repeats this for a series of values. Plotting the averages shows whether predictions tend to rise or fall with the feature, level off, or change sharply at a certain value. The curve covers only the values chosen, and software may leave out the extremes (for a feature with many distinct values, scikit-learn by default plots only the range between its lowest and highest 5 per cent, though it still averages over every row), so the range has to be widened before making a claim about extreme values.",
       "assurance_goals": [
         "Explainability"
       ],
@@ -19,7 +19,6 @@
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/attribution-methods/perturbation-based",
         "assurance-goal-category/explainability/explains/data-patterns",
-        "assurance-goal-category/explainability/explains/feature-importance",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/explainability/property/fidelity",
         "assurance-goal-category/explainability/visualization-methods/feature-relationships",
@@ -34,15 +33,15 @@
       ],
       "example_use_cases": [
         {
-          "description": "Analysing how house prices change with property size in a real estate prediction model, revealing whether the relationship is linear or if there are diminishing returns for very large properties.",
+          "description": "A property valuation team reviews a house-price model before release. It plots the average predicted price across the full range of floor areas to see whether predictions rise steadily and level off for very large homes, as its valuers expect. Because floor area and number of rooms rise together, the ends of the curve partly reflect unrealistic homes, so the team also checks prediction errors on real sales of very large homes before deciding whether to use the model for them.",
           "goal": "Explainability"
         },
         {
-          "description": "Examining how customer age affects predicted loan default probability in a credit scoring model, showing whether risk increases steadily with age or has specific age ranges with higher risk.",
+          "description": "A lender's model validation team plots the average predicted default probability against applicant age to see whether predicted risk changes steadily or jumps at certain ages, and decides whether the model's use of age needs further review before approval. It also draws a separate curve for each of a sample of applicants, because opposite effects in different groups can cancel out in the average.",
           "goal": "Explainability"
         },
         {
-          "description": "Visualising how temperature affects crop yield predictions in agricultural models, identifying optimal temperature ranges and potential threshold effects.",
+          "description": "An agronomy team reviewing a crop-yield model plots its average predicted yield against growing-season temperature to see where predictions peak and where they fall sharply. It compares that range with what its agronomists know about the crop to decide whether the model is credible enough to support planning advice. The curve shows how the model behaves, so the team does not read it as the best temperature for the crop.",
           "goal": "Explainability"
         }
       ],
@@ -57,7 +56,10 @@
           "description": "Limited to one or two features at a time, because higher-dimensional plots cannot be read. Effects that depend on three or more features together cannot be shown."
         },
         {
-          "description": "The basic method needs a pass over the whole dataset for every grid value, so cost grows with dataset size, the number of grid points and the time the model takes to predict."
+          "description": "The basic method needs a pass over the whole dataset for every value plotted, so cost grows with dataset size, the number of values and the time the model takes to predict."
+        },
+        {
+          "description": "The curve shows how the model's predictions respond to a feature, not how the real outcome would respond. A model that has learned a misleading pattern can give an equally convincing curve. A plot alone therefore cannot support a claim that changing the feature would change the outcome, or that the model is right."
         }
       ],
       "resources": [
@@ -136,26 +138,27 @@
       "acronym": "PDP",
       "related_techniques": [
         "individual-conditional-expectation-plots",
-        "permutation-importance"
+        "permutation-importance",
+        "ridge-regression-surrogates"
       ],
       "sample_claims": [
         {
-          "text": "The readmission model's average predicted risk rises with the number of prior admissions and does not fall at any point, as clinical guidance would expect.",
+          "text": "Setting every patient's prior admissions to three instead of none, with all else unchanged, raises the readmission model's average predicted risk by at least 5 percentage points.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The credit model's average predicted default probability falls as income rises, with no unexplained reversal at any income level.",
+          "text": "At every level of existing debt up to £50,000, the credit model's average predicted chance of default is lower at an income of £60,000 than at £20,000.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The crop-yield model's average predicted yield peaks within the agronomically plausible temperature range and declines on either side.",
+          "text": "The crop-yield model's average predicted wheat yield is highest at a mean growing-season temperature between 14 and 20 degrees Celsius.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The driving model's average predicted safe speed falls as visibility worsens across the full range of visibility values seen in testing.",
+          "text": "On motorways, the driving model's average predicted safe speed falls with every 10-metre loss of visibility between 100 metres and 20 metres.",
           "domain": "autonomous systems",
           "assuranceGoal": "explainability"
         }
@@ -164,7 +167,7 @@
     {
       "slug": "individual-conditional-expectation-plots",
       "name": "Individual Conditional Expectation Plots",
-      "description": "Individual Conditional Expectation (ICE) plots display the predicted output for individual instances as a function of a feature, with all other features held fixed for each instance. Each line on an ICE plot represents one instance's prediction trajectory as the feature of interest changes, revealing whether different instances are affected differently by that feature. This complements Partial Dependence Plots by showing heterogeneous effects across individual instances rather than just the average trend.",
+      "description": "An Individual Conditional Expectation (ICE) plot shows how a model's prediction for each single case changes as one input feature is varied and that case's other features stay fixed. To draw it, the case's value for the chosen feature is replaced in turn by a range of values, usually those seen in the dataset, and the model makes a new prediction each time. Joining these predictions gives one line per case, and averaging all the lines gives the partial dependence plot, which shows only the average effect. Parallel lines mean the feature has the same effect in the model for every case, while lines of different shapes mean its effect depends on the case's other features. The method works with any model that returns a numerical prediction, such as a price or a probability, and it describes the model, not cause and effect in the world.",
       "assurance_goals": [
         "Explainability"
       ],
@@ -173,7 +176,6 @@
         "applicable-models/requirements/black-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/explains/data-patterns",
-        "assurance-goal-category/explainability/explains/feature-importance",
         "assurance-goal-category/explainability/property/fidelity",
         "assurance-goal-category/explainability/visualization-methods/feature-relationships",
         "data-requirements/no-special-requirements",
@@ -189,7 +191,7 @@
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "A valuation team checks a house-price model before using it for automated estimates. ICE lines for property age show most homes losing value as they age, but a group of pre-1900 homes gaining value. The team asks whether the model has learned a real heritage premium or is reacting to a handful of unusual sales."
+          "description": "A valuation team checks a house-price model before using it for automated estimates. ICE lines for property age show the predicted price falling with age for most homes, but rising for a smaller group. Colouring the lines by location shows that the group is mostly homes in conservation areas. The team asks whether the model has learned a real premium for older homes there or is reacting to a handful of unusual sales."
         },
         {
           "goal": "Explainability",
@@ -205,13 +207,13 @@
           "description": "With hundreds or thousands of cases the lines overlap into a dense band that hides individual behaviour. Plotting a sample of lines, shifting them to start at the same point, or colouring them by a second feature is usually needed before the plot can be read."
         },
         {
-          "description": "Each line changes one feature while holding the case's other features fixed. Where features are correlated, parts of a line describe combinations that never occur in the data, so the model is extrapolating there. Marking each case's actual feature value on its line shows which part of the line the data supports."
+          "description": "Each line changes one feature while holding the case's other features fixed. Where features are correlated, parts of a line describe combinations that never occur in the data, so the model is extrapolating there. Marking each case's actual feature value on its line helps to spot this: a stretch where no similar case has a mark has little or no data behind it."
         },
         {
           "description": "Lines that are not parallel show that the feature's effect depends on other features, but not which ones. Finding out means colouring the lines by candidate features one at a time, so the search is by trial and error."
         },
         {
-          "description": "Judging whether lines differ by more than chance is done by eye, and a model can produce uneven lines from noise alone. The authors' formal check hides the real plot among plots made from additive fits, which needs the model to be refitted many times."
+          "description": "Lines of different shapes show how this model behaves, not that the same pattern exists in the world, because a model can learn uneven lines from noise. A check by the method's authors refits the same kind of model many times to simulated data in which the feature's effect does not depend on other features, then hides the real plot among the resulting plots. If a viewer can pick out the real one, chance is an unlikely explanation. This is slow, and the judgement is made by eye."
         },
         {
           "description": "In its basic form the plot needs a model prediction for every case at every observed value of the feature, so the number of predictions grows with the square of the dataset size. Large datasets or slow models call for sampling."
@@ -287,26 +289,27 @@
       "acronym": "ICE",
       "related_techniques": [
         "partial-dependence-plots",
+        "explanation-infidelity",
         "permutation-importance"
       ],
       "sample_claims": [
         {
-          "text": "The model's feature-response relationship varies across individual patient subgroups in clinically interpretable ways",
+          "text": "For at least 95% of patients, the diabetes model's predicted risk is higher at a body mass index of 35 than at 25, other details unchanged.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The prediction trajectories for individual samples reveal heterogeneous effects that differ from the population-average trend",
+          "text": "Going from five to six years of experience raises the salary model's prediction by the same amount, to within £200, for every applicant.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The flood model shows distinct response patterns to rainfall intensity across different watershed characteristics",
+          "text": "For an extra 10 millimetres of rain, the flood model's predicted peak flow per square kilometre rises more, on average, in urban catchments than in wooded ones.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The loan pricing model's sensitivity to income varies across applicant profiles without averaging over these differences",
+          "text": "Within the income range of its training data, the loan pricing model never changes an applicant's rate by more than 0.25 percentage points for a £1,000 difference in income.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         }
@@ -315,43 +318,42 @@
     {
       "slug": "factor-analysis",
       "name": "Factor Analysis",
-      "description": "Factor analysis looks for a small number of hidden factors that explain why a larger set of measured variables, such as a model's input features, tend to move together. Each variable is modelled as a weighted mix of the shared factors plus a part that is unique to it, including measurement error. The weights are called loadings, and they show which variables each factor is built from; for example, several credit-history features might all load on one 'repayment behaviour' factor. Unlike principal component analysis, which summarises as much of the total variation as it can, factor analysis models only the variation that variables share. Analysts usually rotate the factors afterwards, using varimax (factors stay uncorrelated) or oblimin (factors may correlate), so that each variable loads mainly on one factor and the factors are easier to name.",
+      "description": "Factor analysis looks for a small number of hidden factors that explain why a larger set of measured variables, such as a model's input features, tend to move together. Each variable is modelled as a weighted mix of the shared factors plus a part that is unique to it, including measurement error. The weights, called loadings, show which variables each factor is built from (several credit-history features might all load on one 'repayment behaviour' factor), and each case, such as a loan, can be given a factor score, its estimated value on each factor. Unlike principal component analysis, which summarises as much of the total variation as it can, factor analysis models only the variation that variables share. Analysts usually rotate the factors, which redistributes the loadings without changing how well the factors fit the data, so that each variable loads mainly on one factor and the factors are easier to name; varimax rotation keeps the factors uncorrelated, and oblimin lets them correlate.",
       "assurance_goals": [
         "Explainability"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
         "applicable-models/paradigm/unsupervised",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/explains/data-patterns",
-        "assurance-goal-category/explainability/explains/internal-mechanisms",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/explainability/representation-analysis/dimensionality-reduction",
         "data-requirements/no-special-requirements",
         "data-type/tabular",
         "evidence-type/quantitative-metric",
-        "expertise-needed/statistics",
         "explanatory-scope/global",
         "technique-type/algorithmic",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/data-analysis",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/preprocessing-and-feature-engineering"
+        "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "A bank's model validation team finds that forty macroeconomic and credit-bureau inputs to a default-risk model are heavily correlated. Exploratory factor analysis groups them into four factors the team can name, such as growth, inflation, household debt and credit conditions, and the model is rebuilt on the factor scores so its drivers can be explained to the risk committee in four terms instead of forty."
+          "description": "A bank's model validation team finds that forty macroeconomic and credit-bureau inputs to a default-risk model are heavily correlated. Exploratory factor analysis groups them into four factors the team can name, such as growth, inflation, household debt and credit conditions. The model is rebuilt on the factor scores (each loan's value on each factor), so its drivers can be explained to the risk committee in four terms instead of forty."
         },
         {
           "goal": "Explainability",
-          "description": "A flood-forecasting team with sixty correlated gauge, soil-moisture and satellite inputs runs factor analysis on the training data to find a few underlying drivers, such as rainfall intensity, catchment wetness and river level. Forecast explanations are then reported per driver, which operators can relate to what they see on the ground."
+          "description": "A flood-forecasting team with sixty correlated gauge, soil-moisture and satellite inputs runs factor analysis on the training data to find a few underlying drivers, such as rainfall intensity, catchment wetness and river level. It retrains the forecasting model on the factor scores and compares its accuracy with the original. If the loss is acceptable, forecasts are explained per driver, which operators can relate to what they see on the ground."
         }
       ],
       "limitations": [
         {
-          "description": "The standard model is linear, with each variable a weighted sum of factors plus noise. Maximum-likelihood extraction also assumes roughly normal data, so skewed, binary or strongly non-linear variables can distort the loadings. Check distributions first, or choose an extraction method that does not require normality."
+          "description": "The standard model is linear, with each variable a weighted sum of factors plus noise. Maximum-likelihood extraction, a common way of estimating the loadings, also assumes roughly normal data (values spread in a bell-shaped curve), so skewed, binary or strongly non-linear variables can distort the loadings. Check distributions first, or choose an extraction method that does not require normality."
         },
         {
           "description": "Factors are statistical summaries of correlation, not discovered causes. A factor labelled 'economic confidence' is the analyst's reading of which variables load together, and a different rotation or sample may support a different label."
@@ -360,7 +362,7 @@
           "description": "Sensitive to the choice of number of factors and rotation method, which have no single correct answer and can change both which variables group together and how readable the factors are. Report the choices made and check that the structure is stable."
         },
         {
-          "description": "Requires a sample that is large relative to the number of variables. With small samples the loadings are unstable and change when a few cases are added or removed."
+          "description": "Small samples can give unstable loadings that change when a few cases are added or removed. No fixed ratio of cases to variables guarantees a stable result (MacCallum et al., 1999). The sample needed is larger when the variables share little variance with one another, or when only a few variables define each factor. Check stability by repeating the analysis on resampled or separate data."
         },
         {
           "description": "Describes the structure of the data fed into it, not how a trained model uses that data. Factors of a model's inputs say nothing about which factors the model relies on, unless the model is also built on or analysed with the factor scores."
@@ -389,6 +391,14 @@
           "abstract": "A Python module to perform exploratory & confirmatory factor analyses."
         },
         {
+          "title": "psych: Procedures for Psychological, Psychometric, and Personality Research",
+          "url": "https://cran.r-project.org/web/packages/psych/index.html",
+          "source_type": "software_package",
+          "publication_date": "2026-09-30",
+          "citationKey": "revellePsychProceduresPsychological2026",
+          "abstract": "A general purpose toolbox developed originally for personality, psychometric theory and experimental psychology. Functions are primarily for multivariate analysis and scale construction using factor analysis, principal component analysis, cluster analysis and reliability analysis, although others provide basic descriptive statistics. Item Response Theory is done using factor analysis of tetrachoric and polychoric correlations. Functions for analyzing data at multiple levels include within and between group statistics, including correlations and factor analysis. Validation and cross validation of scales developed using basic machine learning algorithms are provided, as are functions for simulating and testing particular item and test structures. Several functions serve as a useful front end for structural equation modeling. Graphical displays of path diagrams, including mediation models, factor analysis and structural equation models are created using basic graphics. Some of the functions are written to support a book on psychometric theory as well as publications in personality research. For more information, see the <https://personality-project.org/r/> web page."
+        },
+        {
           "title": "\"General Intelligence,\" Objectively Determined and Measured",
           "url": "https://doi.org/10.2307/1412107",
           "source_type": "technical_paper",
@@ -406,10 +416,10 @@
           "abstract": "Investigating the Iris dataset, we see that sepal length, petal length and petal width are highly correlated. Sepal width is less redundant. Matrix decomposition techniques can uncover these latent..."
         },
         {
-          "title": "A CFA example – lavaan tutorial",
-          "url": "https://lavaan.ugent.be/tutorial/cfa.html",
+          "title": "ESEM and EFA — lavaan tutorial",
+          "url": "https://lavaan.ugent.be/tutorial/efa.html",
           "source_type": "tutorial",
-          "citationKey": "CFAExampleLavaan"
+          "citationKey": "ESEMEFALavaan"
         },
         {
           "title": "Overview and confirmatory and exploratory factor analysis of AI literacy scale",
@@ -434,17 +444,17 @@
       ],
       "sample_claims": [
         {
-          "text": "The default-risk model's correlated inputs reduce to a small number of named factors that account for most of their shared variance, so its drivers can be explained at factor level.",
+          "text": "Four underlying factors account for at least 60% of the total variation in the default-risk model's 25 credit-history inputs.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The flood-forecasting inputs group into a few factors whose loadings domain experts recognise as physically meaningful drivers.",
+          "text": "In the flood-forecasting model's inputs, the factor that the rain gauges have in common explains no more than 10% of the variation in any soil-moisture or river-level reading.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The number of factors retained, the extraction method and the rotation are documented, and the factor structure is stable when the analysis is repeated on a separate sample.",
+          "text": "The churn model's inputs fall into the same four groups of related measures for new customers as they do for existing ones.",
           "domain": "general",
           "assuranceGoal": "explainability"
         }
@@ -460,22 +470,23 @@
       "tags": [
         "applicable-models/architecture/model-agnostic",
         "applicable-models/paradigm/unsupervised",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/explains/data-patterns",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/explainability/representation-analysis/dimensionality-reduction",
         "data-requirements/no-special-requirements",
-        "data-type/any",
         "evidence-type/quantitative-metric",
         "evidence-type/visualisation",
-        "expertise-needed/statistics",
         "explanatory-scope/global",
         "technique-type/algorithmic",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/data-analysis",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/preprocessing-and-feature-engineering"
+        "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/statistics",
+        "data-type/tabular",
+        "data-type/image"
       ],
       "example_use_cases": [
         {
@@ -488,7 +499,7 @@
         },
         {
           "goal": "Explainability",
-          "description": "A researcher auditing a word embedding takes the difference vectors for ten gendered word pairs, such as he and she, and runs PCA. The first component explains far more variance than the rest and far more than for random vectors, which suggests the embedding encodes gender mostly along one direction (Bolukbasi et al., 2016)."
+          "description": "A researcher audits a word embedding, which represents each word as a list of numbers. For ten gendered word pairs, such as she and he, the researcher subtracts one word's list from the other's and runs PCA on the ten differences. The first component explains far more of the variation than the rest, and far more than for random vectors, which suggests the embedding encodes gender mostly along one direction (Bolukbasi et al., 2016)."
         }
       ],
       "limitations": [
@@ -496,10 +507,10 @@
           "description": "Each component mixes many original features, so it often has no clear real-world meaning, and the weights are hard to read when there are many features."
         },
         {
-          "description": "PCA captures only linear structure, so it can miss curved or clustered patterns in the data and interactions between features."
+          "description": "PCA captures only linear structure, meaning straight-line relationships between features. It can miss curved patterns and interactions between features. For example, when one group of points forms a ring around another, no single component separates the two groups. A plot that shows no pattern is therefore not evidence that the data has none."
         },
         {
-          "description": "Results depend on feature scaling. PCA centres the data but does not rescale it, so a feature measured in large units can dominate the leading components. Standardise features first, or the components may reflect units and not structure."
+          "description": "Results depend on feature scaling and on outliers. PCA centres the data but does not rescale it, so a feature with a large numeric range can dominate the leading components unless features are standardised first (rescaled to a common spread). A single badly corrupted value can also pull the components far from the real structure, so check for recording errors before reading the weights."
         },
         {
           "description": "PCA ranks directions by how much the data varies, not by how much they matter for an outcome. A high-variance component may be noise or irrelevant to a decision, and a low-variance one may carry the signal that separates classes, so leading components are not a guide to what a model needs."
@@ -582,22 +593,22 @@
       ],
       "sample_claims": [
         {
-          "text": "The first three principal components of the sensor network readings account for 90 per cent or more of the variance, so a three-dimensional summary does not discard a material part of the data's structure.",
+          "text": "With every sensor put on the same scale, three weighted sums of the monitoring network's readings capture at least 90% of the variation in those readings.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Once the clinical measurements are standardised, no single measurement dominates the leading component, so the main pattern of variation in the patient data does not depend on a measurement's units.",
+          "text": "With all measurements on a common scale, no single clinical measurement supplies more than a quarter of the main pattern of variation in the risk model's training data.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The leading component of the portfolio's risk indicators loads on a recognisable group of related measures, so the main source of variation in the indicators can be named and discussed with the risk committee.",
+          "text": "In the pattern that explains most movement in the portfolio's risk indicators, interest-rate measures carry, on average, at least twice the weight of any other kind of measure.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The training images' leading principal components have been inspected and are not dominated by capture artefacts such as lighting or sensor noise.",
+          "text": "Differences in lighting explain no more than 10% of any of the ten main patterns of variation in how the perception model represents images.",
           "domain": "autonomous systems",
           "assuranceGoal": "explainability"
         }
@@ -606,46 +617,47 @@
     {
       "slug": "t-sne",
       "name": "t-SNE",
-      "description": "t-SNE (t-distributed Stochastic Neighbour Embedding) turns high-dimensional data into a two- or three-dimensional map that can be plotted and inspected. It is a non-linear dimensionality reduction method, so it can unfold curved structure that linear methods such as principal component analysis, which find only straight-line directions of greatest variation, would flatten. For each pair of points it works out how likely they are to be neighbours in the original space. It then moves the points around on the map until the same neighbour probabilities hold there as closely as possible. Because it concentrates on keeping near neighbours together, clusters of similar items usually appear as visible groups, whether the points are raw data or a model's internal representations such as embeddings.",
+      "description": "t-SNE (t-distributed Stochastic Neighbour Embedding) turns high-dimensional data, in which each item is described by many numbers, into a two- or three-dimensional map that can be plotted and inspected. The items can be raw data, such as the activity of thousands of genes in each sample, or a model's internal representations, such as embeddings (the lists of numbers a model uses to stand for its inputs). It is a non-linear dimensionality reduction method, so it can unfold curved structure that linear methods such as principal component analysis, which find only straight-line directions of greatest variation, would flatten. For each pair of points it works out how likely they are to be neighbours in the original space, then moves the points around on the map until the same neighbour probabilities hold there as closely as possible. Because it concentrates on keeping near neighbours together, clusters of similar items usually appear as visible groups.",
       "assurance_goals": [
         "Explainability"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/explains/data-patterns",
         "assurance-goal-category/explainability/explains/internal-mechanisms",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/explainability/representation-analysis/dimensionality-reduction",
-        "assurance-goal-category/explainability/visualization-methods/feature-relationships",
         "data-requirements/no-special-requirements",
         "data-type/any",
         "evidence-type/visualisation",
-        "expertise-needed/statistics",
         "explanatory-scope/global",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "technique-type/algorithmic",
-        "technique-type/visualisation"
+        "technique-type/visualisation",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/statistics",
+        "lifecycle-stage/project-design",
+        "lifecycle-stage/project-design/data-analysis"
       ],
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "A genomics group maps the gene-expression profiles of several thousand tumour samples with t-SNE and checks whether samples of the same clinical subtype form groups before training a subtype classifier. Subtypes that overlap on the map tell the team where the classifier is likely to confuse them."
+          "description": "A genomics group maps the gene-expression profiles of several thousand tumour samples with t-SNE and checks whether samples of the same clinical subtype form groups before training a subtype classifier. Subtypes that overlap on the map are listed as possible confusions to check once the classifier is trained, because classes that overlap in two dimensions can still be separable in the full data."
         },
         {
           "goal": "Explainability",
-          "description": "An image-classification team maps the final hidden-layer activations of a trained network with t-SNE, colouring points by predicted class. It checks whether cars, animals and furniture fall into separate regions and which classes the network places close together, before reviewing misclassifications."
+          "description": "An image-classification team uses t-SNE to map the final hidden-layer activations of a trained network (the numbers it computes for each image just before its prediction), colouring points by predicted class. It checks whether cars, animals and furniture form separate groups, and reviews images that sit inside another class's group. It does not read the gaps between groups as a measure of how similar the network finds the classes."
         },
         {
           "goal": "Explainability",
-          "description": "A trust-and-safety team maps the sentence embeddings used by a content-moderation model, colouring each post by the moderators' label. It checks whether flagged posts form their own group or sit among harmless posts on the same topic, and so decides whether the embedding needs retraining."
+          "description": "A trust-and-safety team maps the sentence embeddings used by a content-moderation model, colouring each post by the moderators' label. It checks, at several settings, whether flagged posts form their own group or sit among harmless posts on the same topic. Where they mix, it measures how well a simple classifier separates the two in the full embedding before deciding whether to retrain."
         }
       ],
       "limitations": [
         {
-          "description": "Results depend on random initialisation and a non-convex optimisation, so separate runs can lay clusters out differently. Fix the random seed, or start from a principal component analysis, and compare several runs before drawing conclusions."
+          "description": "Results depend on where the points start, so separate runs can lay clusters out differently. Compare several runs from different random starting points before drawing conclusions. Fixing the random seed (the setting that makes a random process repeat exactly) only makes one result repeatable. Starting from a principal component analysis also does this, and often keeps the broad arrangement closer to the original data, but neither proves that the layout is reliable."
         },
         {
           "description": "Only local neighbourhoods are reliably preserved. Cluster sizes and the gaps between clusters carry no dependable meaning, so reading distance between groups as similarity will mislead a reviewer."
@@ -655,6 +667,9 @@
         },
         {
           "description": "Standard t-SNE needs time and memory that grow with the square of the number of points, so datasets beyond roughly 10,000 points need an approximate variant or a subsample."
+        },
+        {
+          "description": "Two or three dimensions cannot hold all the structure of complex data, so classes that overlap on the map may still be separable in the original space. In one study a classifier reached about 93% accuracy on data whose t-SNE map showed poor separation, although one class made up almost 60% of that data (Rauber et al. 2018). Treat overlap as a prompt to test separation on the full data, not as a finding."
         }
       ],
       "resources": [
@@ -751,17 +766,17 @@
       ],
       "sample_claims": [
         {
-          "text": "The image model's specified hidden-layer representations have been mapped to show local neighbourhoods and mixed-label regions for inspection.",
+          "text": "For at least 90% of animals photographed against an unusual background for their species, the picture that the wildlife model treats as most similar shows the same species.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The tumour expression map supports inspection of local groupings alongside recorded subtype labels, without treating plotted separation as treatment-response evidence.",
+          "text": "For at least 95% of the tumour samples in the training data, at least three of the five closest gene-expression matches have the same recorded subtype.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The customer-profile map documents exploratory neighbourhoods for the specified features, distance measure and perplexity.",
+          "text": "For at least 45% of accounts in training data drawn equally from the bank's two computer systems, the most similar account comes from the other system.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         }
@@ -770,26 +785,27 @@
     {
       "slug": "umap",
       "name": "UMAP",
-      "description": "UMAP (Uniform Manifold Approximation and Projection) is a non-linear dimensionality reduction method that turns high-dimensional data into a two- or three-dimensional map for plotting. It assumes the data lie on a lower-dimensional curved surface, called a manifold, and links each point to its nearest neighbours, giving each link a strength that says how likely the two points are to be neighbours. It then arranges the points on the map so that the link strengths there match those in the original space as closely as possible. Like t-SNE, it concentrates on keeping near neighbours together, so groups of similar items appear as clusters, whether the points are raw data or a model's embeddings. Its authors argue that it keeps more of the large-scale layout than t-SNE and runs faster, but gaps between clusters and cluster sizes should not be read as exact.",
+      "description": "UMAP (Uniform Manifold Approximation and Projection) is a non-linear dimensionality reduction method that turns high-dimensional data into a two- or three-dimensional map for plotting. It assumes the data lie on a lower-dimensional curved surface, called a manifold, and links each point to its nearest neighbours, giving each link a strength that says how likely the two points are to be neighbours. It then arranges the points on the map so that the link strengths there match those in the original space as closely as possible. Like t-SNE, a similar mapping method, it concentrates on keeping near neighbours together, so groups of similar items appear as clusters, whether the points are raw data or a model's embeddings (the lists of numbers a model uses internally to represent its inputs). Its authors argue that it runs faster than t-SNE and keeps more of the large-scale layout, but add that part of the layout advantage comes from the starting positions and that other methods may suit better when large-scale structure matters most.",
       "assurance_goals": [
         "Explainability"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/explains/data-patterns",
-        "assurance-goal-category/explainability/property/fidelity",
         "assurance-goal-category/explainability/representation-analysis/dimensionality-reduction",
         "data-requirements/no-special-requirements",
         "data-type/any",
         "evidence-type/visualisation",
-        "expertise-needed/statistics",
         "explanatory-scope/global",
         "technique-type/algorithmic",
         "technique-type/visualisation",
         "lifecycle-stage/project-design",
-        "lifecycle-stage/project-design/data-analysis"
+        "lifecycle-stage/project-design/data-analysis",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/statistics",
+        "lifecycle-stage/model-development",
+        "lifecycle-stage/model-development/model-testing-and-validation"
       ],
       "example_use_cases": [
         {
@@ -807,7 +823,7 @@
       ],
       "limitations": [
         {
-          "description": "The number of neighbours sets the scale at which structure is detected. Small values show fine detail but fragment the data and read noise as structure, and large values blur small groups, so the same dataset can tell different stories. Report the settings used."
+          "description": "Two settings shape the map, so the same dataset can tell different stories. The number of neighbours sets the scale of structure: small values show fine detail but fragment the data and read noise as structure, and large values blur small groups. The minimum distance sets how tightly points may be packed, so low values make clusters look tighter than high ones on the same data. Check that a pattern holds across several values of both, and report the settings used."
         },
         {
           "description": "UMAP preserves neighbourhood topology, not distances or densities. Gaps between clusters and cluster sizes should not be read as quantities, and the map's axes have no meaning, so it cannot show which features separate the groups."
@@ -819,7 +835,7 @@
           "description": "Results vary between runs and under subsampling because neighbour search and optimisation are stochastic. Fix the random seed and check that the conclusion survives a rerun on a subsample."
         },
         {
-          "description": "It rests on a chosen distance measure and on the data forming a connected, locally smooth manifold. Where the distance suits the data badly, for example mixed numeric and categorical features, the neighbour graph and so the map may mislead."
+          "description": "It rests on a chosen distance measure and on the assumption that the points lie on a manifold, possibly in separate pieces, with no point isolated from all others. UMAP also treats the data as evenly spread, adjusting distances around each point to make it so. This puts dense and sparse regions on a similar footing, which is why the map is a poor guide to density. Where the distance suits the data badly, for example with mixed numeric and categorical features, the map may mislead."
         }
       ],
       "resources": [
@@ -926,22 +942,22 @@
       ],
       "sample_claims": [
         {
-          "text": "Cell populations annotated by the biology team form distinct, separable groups in a UMAP projection of the expression data, and the grouping holds across three settings of the neighbour count.",
+          "text": "For every cell type in the model's training data, at least 90% of cells have a closest gene-expression match of the same laboratory-confirmed type.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The fraud model's hidden-layer representations place flagged and unflagged transactions in largely separate regions of a UMAP projection, and the pattern repeats across five random seeds.",
+          "text": "For no more than 5% of the frauds it misses, the case that the fraud model treats as most similar is another missed fraud.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The perception model's embeddings of pedestrian and cyclist images form separate groups in a UMAP projection, and the overlapping region has been listed for review.",
+          "text": "For at least 90% of cyclists filmed at night, the closest daytime image in the perception model's embeddings also shows a cyclist.",
           "domain": "autonomous systems",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Cases that the triage model assigns to different priority bands occupy separable regions in a UMAP projection of the case features, and cases lying between regions have been reviewed by a caseworker.",
+          "text": "At least 95% of this year's council cases have a case from the triage model's training data among their ten closest matches.",
           "domain": "public sector",
           "assuranceGoal": "explainability"
         }
@@ -950,7 +966,7 @@
     {
       "slug": "prototype-and-criticism-models",
       "name": "Prototype and Criticism Models",
-      "description": "Prototype and criticism methods summarise a dataset with a small set of real examples. Prototypes are instances chosen to represent the bulk of the data, so that together they match its overall distribution as closely as possible. Criticisms are the instances the prototypes represent worst, which shows what the summary leaves out. In a set of customer transactions, prototypes might be the usual buying patterns and criticisms might be bulk buyers or one-off high-value customers. A reviewer can read a few dozen examples instead of the whole dataset, but the method describes the data only, so how a model performs on the unusual cases needs a separate check.",
+      "description": "Prototype and criticism methods summarise a dataset with two small sets of real examples: prototypes, which are typical of it, and criticisms, which the prototypes represent badly. MMD-critic (Kim, Khanna and Koyejo, 2016), the method that introduced criticisms, needs a measure of how similar two examples are. It picks prototypes one at a time so that together they match the overall distribution of the data as closely as possible (judged by a statistic called maximum mean discrepancy, the MMD in the name), then picks a varied set of criticisms from the places where that match is worst. In a set of customer transactions, prototypes might be the usual buying patterns and criticisms might be bulk buyers or one-off high-value customers. A reviewer can read a few dozen examples instead of the whole dataset, but the method describes the data only, so how a model performs on the criticisms needs a separate check.",
       "assurance_goals": [
         "Explainability"
       ],
@@ -958,46 +974,47 @@
         "applicable-models/architecture/model-agnostic",
         "applicable-models/paradigm/supervised",
         "applicable-models/paradigm/unsupervised",
-        "applicable-models/requirements/black-box",
         "data-requirements/access-to-training-data",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/explains/data-patterns",
-        "assurance-goal-category/explainability/explains/decision-boundaries",
         "assurance-goal-category/explainability/instance-based/prototypes",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/explainability/property/sparsity",
         "data-type/any",
         "evidence-type/dataset-analysis",
         "evidence-type/structured-output",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/global",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "technique-type/algorithmic"
+        "technique-type/algorithmic",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/statistics",
+        "lifecycle-stage/project-design",
+        "lifecycle-stage/project-design/data-analysis"
       ],
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "A radiology team summarises a medical imaging dataset with prototypes and criticisms. The prototypes show the typical scans that dominate the data, and the criticisms show rare presentations the data covers thinly. The team uses the criticisms to choose cases for a separate check of how accurate the model is on rare presentations."
+          "description": "A radiology team summarises a medical imaging dataset with prototypes and criticisms. The prototypes show the typical scans that dominate the data, and the criticisms show scans the prototypes represent poorly. Radiologists review the criticisms to separate rare presentations from common cases and faulty images. The team then uses the rare ones to choose cases for a separate check of how accurate the model is on them."
         },
         {
           "goal": "Explainability",
-          "description": "A credit risk team summarises its borrower records with prototypes (typical low-risk profiles) and criticisms (unusual but legitimate patterns, such as irregular self-employed income). It passes the criticism cases to a separate accuracy check, to see whether the scoring model handles them as well as typical borrowers."
+          "description": "A credit risk team summarises its borrower records with prototypes (typical low-risk profiles) and criticisms (profiles the prototypes represent poorly, such as irregular self-employed income). Staff confirm that the criticism cases are genuine records, then pass them to a separate accuracy check, to see whether the scoring model handles them as well as typical borrowers."
         },
         {
           "goal": "Explainability",
-          "description": "An engineer preparing a visual inspection model for a production line computes prototypes and criticisms for each defect class on the model's image embeddings. The criticisms show unusual captures, such as odd lighting or partial views, which the team adds to the test set so the model is checked on them."
+          "description": "An engineer preparing a visual inspection model for a production line computes prototypes and criticisms for each defect class on the model's image embeddings. The criticisms show captures the prototypes represent poorly, such as odd lighting or partial views, which the team adds to the test set so the model is checked on them."
         }
       ],
       "limitations": [
         {
-          "description": "Which examples are chosen depends on the similarity measure and its settings, so different reasonable choices give different prototypes and criticisms. The original paper lists the effect of the kernel choice as future work, so there is no settled guidance."
+          "description": "Which examples are chosen depends on the similarity measure (the kernel) and its settings, so different reasonable choices give different prototypes and criticisms. With labelled data the settings can be tuned by how well the prototypes classify the other examples, as the original paper did. Without labels there is no settled way to choose, so repeat the selection with other settings and report how much it changes."
         },
         {
           "description": "The method needs a similarity score between every pair of examples, so memory and time grow with the square of the dataset size. Large datasets may need to be sampled before the method is run."
         },
         {
-          "description": "The user sets the number of prototypes and criticisms. Too few leaves large parts of the data unrepresented, and too many defeats the purpose of a summary short enough for a person to read."
+          "description": "The user sets the number of prototypes and criticisms, and the criticisms depend on that choice. With too few prototypes, common cases that no prototype covers can be picked as criticisms, so a criticism is not proof that a case is rare. Too many examples defeat the purpose of a summary short enough for a person to read."
         },
         {
           "description": "It describes the data, not the model. Criticisms are the examples the prototypes represent worst, which is not the same as the examples the model gets wrong, so a separate evaluation is needed to learn how the model performs on them."
@@ -1008,26 +1025,25 @@
       ],
       "resources": [
         {
-          "title": "Alibi Explain Documentation",
-          "url": "https://docs.seldon.ai/alibi-explain/prototypes/methods",
+          "title": "mmd-critic package page",
+          "url": "https://pypi.org/project/mmd-critic/",
           "source_type": "documentation",
-          "publication_date": "2019",
-          "citationKey": "AlibiExplainDocumentation2019"
-        },
-        {
-          "title": "alibi",
-          "url": "https://github.com/SeldonIO/alibi",
-          "source_type": "software_package",
-          "publication_date": "2019-02-26",
-          "citationKey": "seldonioAlibi2019",
-          "abstract": "Algorithms for explaining machine learning models"
+          "publication_date": "2025-01-02",
+          "citationKey": "MmdcriticPackagePage2025",
+          "abstract": "Python package for the MMD Critic method"
         },
         {
           "title": "MMD-Critic (BeenKim/MMD-Critic)",
           "url": "https://github.com/BeenKim/MMD-Critic",
           "source_type": "software_package",
-          "publication_date": "2026-02-27T10:02:29Z",
           "citationKey": "kimMMDCriticBeenKimMMDCritic2026"
+        },
+        {
+          "title": "mmd-critic (PhysBoom/mmd_critic)",
+          "url": "https://github.com/PhysBoom/mmd_critic",
+          "source_type": "software_package",
+          "citationKey": "chakMmdcriticPhysBoomMmd_critic2026",
+          "abstract": "Python package for the MMD Critic method"
         },
         {
           "title": "Examples are not Enough, Learn to Criticize! Criticism for Interpretability",
@@ -1061,11 +1077,11 @@
           "citationKey": "PrototypesCriticismsInterpretable"
         },
         {
-          "title": "ProtoSelect on Adult Census and CIFAR10 — Alibi Explain",
-          "url": "https://docs.seldon.ai/alibi-explain/prototypes/examples/protoselect_adult_cifar10",
+          "title": "mmd-critic worked example: handwritten digits (notebook)",
+          "url": "https://github.com/PhysBoom/mmd_critic/blob/main/examples/mnist.ipynb",
           "source_type": "tutorial",
-          "publication_date": "2024-07-08",
-          "citationKey": "ProtoSelectAdultCensus2024"
+          "citationKey": "MmdcriticWorkedExample",
+          "abstract": "Python package for the MMD Critic method. Contribute to PhysBoom/mmd_critic development by creating an account on GitHub."
         },
         {
           "title": "A Novel MMD-Critic-XAI-Based Intrusion Detection System for Cyber-Physical Microgrids",
@@ -1085,22 +1101,22 @@
       "related_techniques": [],
       "sample_claims": [
         {
-          "text": "The training scans have been summarised by a reviewed set of prototypes and criticisms, and radiologists have confirmed that the criticisms are genuine rare presentations and not artefacts or mislabelled cases.",
+          "text": "At least 40 of the 50 scans listed as atypical in the training-data summary stay on the list when the similarity setting used to choose them is doubled or halved.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Every borrower profile flagged as a criticism has been reviewed by credit risk staff and either documented as legitimate or corrected, so the scoring model's evaluation can include atypical applicants.",
+          "text": "The share of self-employed applicants among the 20 borrower profiles published to represent the scoring model's training data is within 5 percentage points of their share of that data.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The monitoring system's training data covers the common measurement conditions shown by its prototypes, and the unusual conditions shown by its criticisms are reflected in the test set.",
+          "text": "No single station in the 60-station monitoring network supplies more than three of the 40 records that the training-data summary lists as atypical.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "A short, reviewable summary of the training data (the prototypes) represents its typical contents, and what the summary leaves out (the criticisms) has been listed alongside it.",
+          "text": "For every label in the training data, at least 80% of the records with that label are closer to a published summary example with the same label than to one with any other label.",
           "domain": "general",
           "assuranceGoal": "explainability"
         }
@@ -1109,7 +1125,7 @@
     {
       "slug": "influence-functions",
       "name": "Influence Functions",
-      "description": "Influence functions estimate which training examples most affected a model's prediction on a particular test example. For each training example, they estimate how much the model's loss on the test example would change if that example counted slightly more or slightly less, which approximates removing it and retraining without actually doing so. The estimate combines the gradient of the loss at the test and training points with the Hessian (the matrix of second derivatives, which describes the curvature of the training loss). The output ranks training examples as helpful or harmful for that prediction; because the theory assumes a smooth, convex loss, for deep networks the ranking is approximate, pointing to examples worth inspecting for mislabelled or unrepresentative cases rather than proving why the model erred. In a bias-diagnosis use, the rejections of a group already known from a separate check to be rejected more often are explained one by one, to find the training records that drive them.",
+      "description": "Influence functions estimate which training examples most affected a model's prediction on a particular test example, without retraining the model. For each training example, they estimate how much the model's loss (its measure of error) on the test example would change if that training example counted slightly more or slightly less, which approximates the effect of removing it. The estimate combines the gradient (slope) of the loss at the test and training points with the Hessian (the matrix of second derivatives, which describes the curvature of the training loss), and the output ranks training examples as helpful or harmful for that prediction. The theory assumes a smooth, bowl-shaped ('convex') loss with a single lowest point, as in logistic regression but not in deep networks, where the ranking is less certain; in either case it points to examples worth inspecting, such as mislabelled or unrepresentative ones, and does not prove why the model erred. In a bias-diagnosis use, the rejections of a group already known from a separate check to be rejected more often are explained one by one, to find the training records that drive them.",
       "assurance_goals": [
         "Explainability",
         "Fairness"
@@ -1122,10 +1138,7 @@
         "applicable-models/requirements/differentiable",
         "applicable-models/requirements/gradient-access",
         "data-requirements/access-to-training-data",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
-        "assurance-goal-category/explainability/attribution-methods/gradient-based",
-        "assurance-goal-category/explainability/explains/causal-pathways",
         "assurance-goal-category/explainability/explains/data-patterns",
         "assurance-goal-category/explainability/instance-based/influence-analysis",
         "assurance-goal-category/explainability/property/causality",
@@ -1134,11 +1147,13 @@
         "assurance-goal-category/fairness/bias-diagnosis",
         "data-type/any",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/local",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/deep-learning",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
@@ -1159,13 +1174,16 @@
           "description": "Exact influence needs the inverse of the Hessian, which is out of reach for networks with millions of parameters. Implementations approximate it with Hessian-vector products or block-diagonal and low-rank forms, which still costs extra passes over the training data for every prediction explained and adds error. Plan to explain a sample of decisions, not all of them."
         },
         {
-          "description": "Needs the full training set, the loss function and parameters at or near a minimum of the training loss. A model delivered as an API or a finished file, or trained on data the assessor cannot see, cannot be examined. For models that are early-stopped or not trained to a minimum, the paper adds a damping term to the Hessian, one more setting that can change the ranking."
+          "description": "Needs the full training set, the loss function, and a model trained until its error on the training data had all but stopped falling (parameters at or near a minimum of the training loss). A model available only through an API, or supplied without its training data, cannot be examined. If training stopped earlier, the original paper adds a stabilising 'damping' term to the Hessian, one more setting that can change the ranking."
         },
         {
-          "description": "The derivation assumes a convex, twice-differentiable loss. On a non-convex CNN the paper still found a 0.86 correlation with actual retraining, but a larger study found estimates often erroneous for deeper networks and dependent on architecture, weight decay and the test point (Basu et al., 2020). Check the estimates against real retraining on a few examples before relying on them."
+          "description": "The derivation assumes a convex, twice-differentiable loss. On a very small non-convex image network (a CNN with 2,616 parameters) the paper still found a 0.86 correlation with actual retraining, but a larger study found estimates often erroneous for deeper networks and dependent on architecture, weight decay and the test point (Basu et al., 2020). Check the estimates against real retraining on a few examples before relying on them."
         },
         {
           "description": "Losses with kinks, such as the hinge loss of a support vector machine, break the method. In the paper, influence computed on the unsmoothed hinge loss considerably overestimated the effect of removal, and a smooth approximation of the loss was needed. Check that the loss is smooth for the model in hand, or smooth it for the calculation."
+        },
+        {
+          "description": "Each score estimates the effect of changing one training record slightly, but removing a whole group of records can change the model far more. In tests on logistic regression, a simple type of classifier, Koh et al. (2019) found that predicted group effects mostly ranked groups in the right order but had large errors and tended to understate the real effect. Retrain without the group before claiming that its removal fixes a problem."
         }
       ],
       "resources": [
@@ -1180,14 +1198,12 @@
           "title": "influence-release (kohpangwei/influence-release)",
           "url": "https://github.com/kohpangwei/influence-release",
           "source_type": "software_package",
-          "publication_date": "2026-08-29T16:45:24Z",
           "citationKey": "kohpangweiInfluencereleaseKohpangweiInfluencerelease2026"
         },
         {
           "title": "Kronfluence (pomonam/kronfluence)",
           "url": "https://github.com/pomonam/kronfluence",
           "source_type": "software_package",
-          "publication_date": "2026-10-01T19:38:07Z",
           "citationKey": "baeKronfluencePomonamKronfluence2026",
           "abstract": "Influence Functions with (Eigenvalue-corrected) Kronecker-Factored Approximate Curvature"
         },
@@ -1227,26 +1243,27 @@
       "complexity_rating": 5,
       "computational_cost_rating": 5,
       "related_techniques": [
-        "integrated-gradients"
+        "integrated-gradients",
+        "shapley-additive-explanations"
       ],
       "sample_claims": [
         {
-          "text": "The training records most influential for the readmission model's errors on paediatric patients have been identified with influence functions and reviewed by a clinical data steward",
+          "text": "For at least 90% of the readmission model's predictions for children, most of the ten training records with the most influence are records of children.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "No training record among the ten most influential for any audited declined application is a known data-entry or labelling error",
+          "text": "For at least 95% of the loan applications declined this year, all ten training records with the most influence on the decision match the original loan files.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "For each false positive in the spam filter's audit sample, the ten most influential training emails were reviewed and the cause of the error, mislabelled or unrepresentative training data, was recorded",
+          "text": "For at least 95% of the spam filter's decisions, no single sender's emails make up more than three of the ten training emails with the most influence.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The training records most influential for the audited protected-group rejections were reviewed, and none comes from underwriting rules since withdrawn or from branches with a documented bias",
+          "text": "For at least 99% of the lending model's rejections, none of the 100 training records with the most influence is a past decision that the lender's audit found to be discriminatory.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         }
@@ -1255,7 +1272,7 @@
     {
       "slug": "permutation-tests",
       "name": "Permutation Tests",
-      "description": "A permutation test asks how likely an observed result would be if there were no real relationship in the data. The tester shuffles the data many times in a way that breaks the relationship under test, recalculates the metric each time, and takes the p-value as the share of shuffled results at least as extreme as the real one. Shuffling the outcome labels and retraining tests whether a classifier's accuracy beats chance, and shuffling group membership tests whether a gap between groups in the rate of decisions, such as approvals, is larger than chance would produce. A restricted variant, Ojala and Garriga's second test, shuffles each feature's values separately within each class, which keeps every feature's own spread but breaks the relationships between features, so a classifier that makes significantly fewer errors on the real data than on the shuffled copies is using those relationships. The test needs no assumption about the shape of the data's distribution, but a small p-value does not show that an effect is large, important or causal.",
+      "description": "A permutation test asks how likely an observed result would be if there were no relationship in the data. The tester repeatedly shuffles the data so as to break the relationship under test, recalculates the metric each time, and takes the p-value as the share of all results, counting the real one, that are at least as extreme as the real one. Shuffling the outcome labels and retraining tests whether a classifier's accuracy beats chance, and shuffling group membership tests whether a gap between groups in decision rates, such as approvals, exceeds chance. Swapping two models' right-or-wrong marks case by case tests whether their accuracy gap could be chance. Trying every combination of swaps gives McNemar's exact test, which needs only how many cases each model alone got right. Ojala and Garriga's second test shuffles each feature's values separately within each class and retrains. This keeps each feature's spread but breaks relationships between features, so a classifier with significantly fewer errors on the real data than on the copies uses some of them. The test needs no assumption about the shape of the data's distribution, but a small p-value does not show that an effect is large, important or causal.",
       "assurance_goals": [
         "Explainability",
         "Fairness",
@@ -1267,7 +1284,6 @@
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/attribution-methods/perturbation-based",
         "assurance-goal-category/explainability/explains/data-patterns",
-        "assurance-goal-category/explainability/property/consistency",
         "assurance-goal-category/explainability/property/fidelity",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/bias-measurement",
@@ -1298,7 +1314,7 @@
         },
         {
           "goal": "Explainability",
-          "description": "A cardiology team using a gradient-boosted model to flag high blood pressure expects height and weight to matter together, not only alone. It shuffles each feature within each outcome class 1,000 times and tests at the 5% level whether the model errs less on the real data, to decide if a simpler model treating features separately would do. A non-significant result means either the features are unrelated within classes or the model ignores the relationship."
+          "description": "A cardiology team flags high blood pressure with a gradient-boosted model using only height and weight, and expects the two to matter together. It shuffles each feature within each outcome class 1,000 times, retraining each time, and tests at the 5% level whether the model errs less on the real data. If it does not, and there were enough patients to detect an effect, the features may be unrelated within classes or the model may ignore the relationship, so a simpler model could do as well."
         }
       ],
       "limitations": [
@@ -1306,16 +1322,16 @@
           "description": "Each permutation needs the metric recalculated, and a model may need retraining every time, so thousands of permutations of a large model can be expensive. Stricter thresholds need more permutations, because the smallest possible p-value is 1 divided by the number of permutations plus one, and repeated runs can disagree near the threshold."
         },
         {
-          "description": "Assumes exchangeability of observations under the null hypothesis, which may be violated in time series or hierarchical data structures, where simple shuffling gives p-values that are too small or too large."
+          "description": "The test assumes that, if there were no real effect, every shuffled order would be as likely as the real one (statisticians call this exchangeability). That can fail when records are linked, such as repeated readings from one patient, pupils in the same school or values over time. Simple shuffling then gives p-values that are too small or large. The shuffling must respect the links, for example by shuffling only within each group, or by moving whole groups if values never vary within them."
         },
         {
-          "description": "A significant result shows that the data are unlikely under the stated null, such as 'features and labels are independent'. It does not show that the effect is large, important or causal, and shuffling cannot rule out a confounder or an artefact of how the data were collected."
+          "description": "A significant result shows that the data would be unusual if there were no relationship, such as none between features and labels. It does not show that the effect is large, important or causal, and shuffling cannot rule out a confounder or an artefact of how the data were collected. A non-significant result does not show that there is no effect: with few records the test often misses real ones, so it cannot support a claim that a gap between groups is absent."
         },
         {
           "description": "Testing many features or groups at once produces some false positives by chance, so the p-values need correcting, for example with a false discovery rate procedure. Without that, a feature-by-feature test over many features will flag some that are only noise."
         },
         {
-          "description": "What is shuffled defines the question answered. Shuffling labels tests whether features and labels are related at all, while shuffling features within classes tests whether a classifier uses dependencies between features. The wrong scheme answers a different question from the one the assurance claim needs."
+          "description": "What is shuffled defines the question answered. Shuffling labels tests whether features and labels are related at all, while shuffling features within classes tests whether a classifier uses dependencies between features. The wrong scheme answers a different question from the one the assurance claim needs. Swapping two trained models' marks compares those two models only. It does not show that one way of training is better, since another training run could give a different result."
         }
       ],
       "resources": [
@@ -1329,7 +1345,6 @@
           "title": "scipy/scipy: SciPy library main repository",
           "url": "https://github.com/scipy/scipy",
           "source_type": "software_package",
-          "publication_date": "2026-10-09T01:20:17Z",
           "citationKey": "ScipyScipySciPy2026",
           "abstract": "SciPy library main repository"
         },
@@ -1356,6 +1371,16 @@
           "abstract": "We explore the framework of permutation-based p-values for assessing the behavior of the classification error. In this paper we study two simple permutation tests. The first test estimates the null distribution by permuting the labels in the data; this has been used extensively in classification problems in computational biology. The second test produces permutations of the features within classes, inspired by restricted randomization techniques traditionally used in statistics. We study the properties of these tests and present an extensive empirical evaluation on real and synthetic data. Our analysis shows that studying the classification error via permutation tests is effective; in particular, the restricted permutation test clearly reveals whether the classifier exploits the interdependency between the features in the data."
         },
         {
+          "title": "Approximate Statistical Tests for Comparing Supervised Classification Learning Algorithms",
+          "url": "https://doi.org/10.1162/089976698300017197",
+          "source_type": "technical_paper",
+          "authors": [
+            "Thomas G. Dietterich"
+          ],
+          "publication_date": "1998-10-01",
+          "citationKey": "dietterichApproximateStatisticalTests1998"
+        },
+        {
           "title": "Test with permutations the significance of a classification score - scikit-learn",
           "url": "https://scikit-learn.org/stable/auto_examples/model_selection/plot_permutation_tests_for_classification.html",
           "source_type": "tutorial",
@@ -1379,27 +1404,26 @@
       "computational_cost_rating": 4,
       "related_techniques": [
         "permutation-importance",
-        "shapley-additive-explanations",
         "bootstrap-confidence-intervals-for-evaluation-metrics"
       ],
       "sample_claims": [
         {
-          "text": "The classifier's accuracy on the patient cohort exceeds what label-shuffled copies of the same data produce, at the 1% significance level",
+          "text": "Among patients of the same age band and sex, the heart-disease classifier gives those who have the disease a higher average risk score than those who do not.",
           "domain": "healthcare",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "The new case-prioritisation model's accuracy advantage over the current model is larger than random swapping of their predictions produces, at the 5% significance level",
+          "text": "The new case-prioritisation model puts more cases in the right priority band than the current model does.",
           "domain": "public sector",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "The gap in approval rates between the two applicant groups is larger than random reassignment of group membership produces, at the 5% significance level, and is reported as a disparity to investigate, not as evidence of discrimination",
+          "text": "Given the same applications, the retrained lending model has a smaller gap in approval rates between women and men than the model it replaced.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "On the validation dataset, the blood-pressure model's accuracy depends on the relationship between height and weight, not only on each taken alone, at the 5% significance level",
+          "text": "At least 3 percentage points of the high-blood-pressure classifier's accuracy come from how a patient's measurements combine, not from each measurement taken separately.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         }
@@ -1408,7 +1432,7 @@
     {
       "slug": "generalized-additive-models",
       "name": "Generalised Additive Models",
-      "description": "A generalised additive model (GAM) builds its prediction by adding a baseline and one smooth curve for each input feature. It extends linear and logistic regression by letting each feature's effect bend, so the model can follow patterns such as risk that climbs steeply after a certain age. Each curve is learned from the data with a smoothing method, such as splines (flexible curves built from joined polynomial pieces). Plotting the curves shows how each feature moves the prediction across its range, so the model can be read directly without a separate explanation method. Because the curves are added together, the model does not capture the joint effect of two features unless a combined term is added by hand.",
+      "description": "A generalised additive model (GAM) computes a score by adding a baseline and one smooth curve for each input feature; the score is either the prediction itself or is converted to one, for example to a probability for a yes/no outcome. It extends linear and logistic regression by letting each feature's effect bend, so the model can follow patterns such as risk that climbs steeply after a certain age. Each curve is learned from the data with a smoothing method, such as splines (flexible curves built from joined polynomial pieces). Plotting the curves shows how each feature moves the score across its range, so the model can be read directly without a separate explanation method. Because the curves are added together, the model does not capture the joint effect of two features unless a combined term is added, either by hand or by a variant that searches for useful pairs.",
       "assurance_goals": [
         "Transparency",
         "Explainability"
@@ -1423,7 +1447,6 @@
         "assurance-goal-category/explainability/explains/feature-importance",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/explainability/property/fidelity",
-        "assurance-goal-category/explainability/property/sparsity",
         "assurance-goal-category/explainability/surrogate-models/global-surrogates",
         "assurance-goal-category/explainability/visualization-methods/feature-relationships",
         "assurance-goal-category/transparency",
@@ -1435,7 +1458,8 @@
         "explanatory-scope/global",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-selection-and-training"
+        "lifecycle-stage/model-development/model-selection-and-training",
+        "explanatory-scope/local"
       ],
       "example_use_cases": [
         {
@@ -1453,19 +1477,19 @@
       ],
       "limitations": [
         {
-          "description": "Each feature acts separately, so the model cannot represent effects that depend on two features together, such as the impact of a dose varying with age. Product terms can be added by hand, but each must be thought of in advance and adds a surface that is harder to read than a curve."
+          "description": "A basic GAM gives each feature its own curve, so it cannot represent effects that depend on two features together, such as the impact of a dose varying with age. Two-feature terms can be added by hand, and some variants, such as GA2M (a GAM with added pairs), search for useful pairs automatically. Each such term is a surface or heat map, which is harder to read than a curve."
         },
         {
-          "description": "The smoothness of each curve is a modelling choice. Cross-validation or penalised fitting selects it automatically, but too little smoothing gives wiggly curves that look like real effects and too much hides genuine bends, so each curve should be read with its confidence band."
+          "description": "The smoothness of each curve is a modelling choice. Some software selects it from the data by default; other software uses a fixed setting unless the user runs a search. Too little smoothing gives wiggly curves that look like real effects and too much hides genuine bends. Each curve should be read with its confidence band (the range showing how uncertain the curve is), though the band often takes the chosen smoothness as given."
         },
         {
-          "description": "When features are strongly related, such as income and age, a nonlinear form of collinearity called concurvity lets one curve absorb part of another's effect. The individual curves can then misstate how much each feature influences the prediction."
+          "description": "When features are strongly related, such as income and age, a nonlinear form of collinearity called concurvity lets one curve absorb part of another's effect. Each curve still shows exactly what its feature adds to the model's score, but it may not show the feature's own relationship with the outcome, and the curves can change when a related feature is added or removed and the model is refitted."
         },
         {
           "description": "A model with dozens of smooth terms produces dozens of curves. Reading them all is slow, so reviewers tend to inspect only the largest effects, and the transparency benefit shrinks as the number of terms grows."
         },
         {
-          "description": "Terms add on the chosen link scale. In a logistic GAM they are contributions to log-odds, not independent additions to readmission probability or guaranteed causal feature effects."
+          "description": "The curves add up to a score, which is not always the prediction itself. For a yes/no outcome the score is usually the logarithm of the odds, so the same rise on a curve changes the predicted probability by different amounts for different people. Read a curve for the direction and relative size of an effect, not as a change in probability. The curves also show association in the data, not proof that changing a feature would change the outcome."
         }
       ],
       "resources": [
@@ -1503,17 +1527,6 @@
           "abstract": "Likelihood-based regression models such as the normal linear regression model and the linear logistic model, assume a linear (or some other parametric) form for the covariates X1, X2, …, Xp. We introduce the class of generalized additive models which replaces the linear form Σ βjXj by a sum of smooth functions Σ sj(Xj). The sj(·)'s are unspecified functions that are estimated using a scatterplot smoother, in an iterative procedure we call the local scoring algorithm. The technique is applicable to any likelihood-based regression model: the class of generalized linear models contains many of these. In this class the linear predictor η = Σ βjXj is replaced by the additive predictor Σ sj(Xj); hence, the name generalized additive models. We illustrate the technique with binary response and survival data. In both cases, the method proves to be useful in uncovering nonlinear covariate effects. It has the advantage of being completely automatic, i.e., no \"detective work\" is needed on the part of the statistician. As a theoretical underpinning, the technique is viewed as an empirical method of maximizing the expected log likelihood, or equivalently, of minimizing the Kullback-Leibler distance to the true model."
         },
         {
-          "title": "Fast Stable Restricted Maximum Likelihood and Marginal Likelihood Estimation of Semiparametric Generalized Linear Models",
-          "url": "https://doi.org/10.1111/j.1467-9868.2010.00749.x",
-          "source_type": "technical_paper",
-          "authors": [
-            "Simon N. Wood"
-          ],
-          "publication_date": "2010-9-14",
-          "citationKey": "woodFastStableRestricted2010",
-          "abstract": "Recent work by Reiss and Ogden provides a theoretical basis for sometimes preferring restricted maximum likelihood (REML) to generalized cross-validation (GCV) for smoothing parameter selection in semiparametric regression. However, existing REML or marginal likelihood (ML) based methods for semiparametric generalized linear models (GLMs) use iterative REML or ML estimation of the smoothing parameters of working linear approximations to the GLM. Such indirect schemes need not converge and fail to do so in a non-negligible proportion of practical analyses. By contrast, very reliable prediction error criteria smoothing parameter selection methods are available, based on direct optimization of GCV, or related criteria, for the GLM itself. Since such methods directly optimize properly defined functions of the smoothing parameters, they have much more reliable convergence properties. The paper develops the first such method for REML or ML estimation of smoothing parameters. A Laplace approximation is used to obtain an approximate REML or ML for any GLM, which is suitable for efficient direct optimization. This REML or ML criterion requires that Newton–Raphson iteration, rather than Fisher scoring, be used for GLM fitting, and a computationally stable approach to this is proposed. The REML or ML criterion itself is optimized by a Newton method, with the derivatives required obtained by a mixture of implicit differentiation and direct methods. The method will cope with numerical rank deficiency in the fitted model and in fact provides a slight improvement in numerical robustness on the earlier method of Wood for prediction error criteria based smoothness selection. Simulation results suggest that the new REML and ML methods offer some improvement in mean-square error performance relative to GCV or Akaike’s information criterion in most cases, without the small number of severe undersmoothing failures to which Akaike’s information criterion and GCV are prone. This is achieved at the same computational cost as GCV or Akaike’s information criterion. The new approach also eliminates the convergence failures of previous REML- or ML-based approaches for penalized GLMs and usually has lower computational cost than these alternatives. Example applications are presented in adaptive smoothing, scalar on function regression and generalized additive model selection."
-        },
-        {
           "title": "A Tour of pyGAM — pyGAM documentation",
           "url": "https://pygam.readthedocs.io/en/latest/notebooks/tour_of_pygam.html",
           "source_type": "tutorial",
@@ -1545,210 +1558,32 @@
       "acronym": "GAMs",
       "related_techniques": [
         "rulefit",
-        "partial-dependence-plots",
+        "ridge-regression-surrogates",
         "coefficient-magnitudes-in-linear-models"
       ],
       "sample_claims": [
         {
-          "text": "Every input to the readmission risk model acts through a single plotted curve, so a clinician can read off how predicted risk changes with each input without running a separate explanation method.",
+          "text": "Every input to the readmission risk model affects predicted risk only through its own plotted curve.",
           "domain": "healthcare",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The direction of each applicant attribute's effect in the credit model, as plotted with its confidence band, matches what credit risk specialists expect, and any departure has been explained.",
+          "text": "The credit model has no applicant attribute whose effect on the score, at any point in its range, runs against the direction stated in the lender's credit policy.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The resource allocation model's score for any case is a baseline plus one contribution per policy factor, so each factor's share of a decision can be stated and audited.",
+          "text": "The resource allocation model's published baseline and factor curves add up to its actual score for every past case, to within 0.1 points out of 100.",
           "domain": "public sector",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "Each nonlinear effect the model reports departs from a straight line by more than the width of its confidence band, so the bend is not an artefact of over-flexible smoothing.",
+          "text": "Each of the model's feature curves keeps the same number of peaks and troughs when the smoothing penalty is cut or raised tenfold.",
           "domain": "general",
-          "assuranceGoal": "explainability"
-        }
-      ]
-    },
-    {
-      "slug": "neuron-activation-analysis",
-      "name": "Neuron Activation Analysis",
-      "description": "Neuron activation analysis examines when individual neurons in a neural network respond strongly. The analyst runs a set of inputs through the model, finds the inputs that activate a chosen neuron most and least, and looks for the concept that separates them, such as buildings in an image classifier or French text in a language model. Some methods test the match automatically, for example by scoring how closely a neuron's activation lines up with labelled examples of a concept. The result is a list of neurons with candidate meanings and the evidence behind each. These meanings are correlations between inputs and activations, so they show what a neuron responds to, not what it does to the model's output.",
-      "assurance_goals": [
-        "Explainability"
-      ],
-      "tags": [
-        "applicable-models/architecture/neural-networks",
-        "applicable-models/requirements/model-internals",
-        "applicable-models/requirements/white-box",
-        "assurance-goal-category/explainability",
-        "assurance-goal-category/explainability/explains/data-patterns",
-        "assurance-goal-category/explainability/explains/internal-mechanisms",
-        "assurance-goal-category/explainability/property/comprehensibility",
-        "assurance-goal-category/explainability/representation-analysis/concept-identification",
-        "data-type/image",
-        "data-type/text",
-        "evidence-type/quantitative-metric",
-        "evidence-type/visualisation",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/deep-learning",
-        "explanatory-scope/global",
-        "technique-type/algorithmic",
-        "data-requirements/labelled-data",
-        "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
-      ],
-      "example_use_cases": [
-        {
-          "goal": "Explainability",
-          "description": "An ML team inspects a scene classifier trained to sort building and street images. For each neuron in a late layer they compare the images that activate it most with those that do not, using object labels from the dataset. Some neurons line up with a clear concept such as a building and others only weakly, which tells the team how much of the layer can be read."
-        },
-        {
-          "goal": "Explainability",
-          "description": "A hospital assurance team examines a clinical language model and finds neurons whose strongest activations come from text about a particular drug class or condition. A clinician reviews whether the concepts are the expected ones. The finding shows which clinical concepts the model represents internally, not that these neurons cause any particular suggestion."
-        }
-      ],
-      "limitations": [
-        {
-          "description": "Many neurons respond to several unrelated concepts, or play different roles depending on the surrounding input. A single label such as 'toxic language' can then be wrong or only part of the story, and consistent interpretation across scenarios is hard."
-        },
-        {
-          "description": "Behaviour is often spread across many neurons instead of held in one, so a neuron-by-neuron view can miss it. Checking combinations of neurons is much harder than checking single ones, and the number of combinations grows quickly."
-        },
-        {
-          "description": "The analysis shows which inputs make a neuron fire, not what the neuron contributes to the output. Showing that a neuron matters needs a separate experiment that switches it off or alters it and measures the effect."
-        },
-        {
-          "description": "A neuron can only be matched to concepts the analyst has examples for. In image models this means a densely labelled dataset, and a neuron whose concept is missing from it goes unexplained or is mislabelled."
-        },
-        {
-          "description": "The method needs access to the model's internal activations, so it cannot be used on a model reached only through an API. Large language models have hundreds of thousands of neurons or more, so in practice only a chosen subset can be examined and labelled with care."
-        }
-      ],
-      "resources": [
-        {
-          "title": "Ecco",
-          "url": "https://ecco.readthedocs.io",
-          "source_type": "documentation",
-          "authors": [
-            "Ecco Developers"
-          ],
-          "publication_date": "2020",
-          "citationKey": "eccodevelopersEcco2020"
-        },
-        {
-          "title": "ecco",
-          "url": "https://github.com/jalammar/ecco",
-          "source_type": "software_package",
-          "publication_date": "2020-11-07",
-          "citationKey": "jalammarEcco2020",
-          "abstract": "Explain, analyze, and visualize NLP language models. Ecco creates interactive visualizations directly in Jupyter notebooks explaining the behavior of Transformer-based language models (like GPT2, BERT, RoBERTA, T5, and T0)."
-        },
-        {
-          "title": "TransformerLens",
-          "url": "https://github.com/TransformerLensOrg/TransformerLens",
-          "source_type": "software_package",
-          "publication_date": "2026-10-09T06:56:05Z",
-          "citationKey": "TransformerLens2026",
-          "abstract": "A library for mechanistic interpretability of GPT-style language models"
-        },
-        {
-          "title": "On the Value of Labeled Data and Symbolic Methods for Hidden Neuron Activation Analysis",
-          "url": "https://doi.org/10.1007/978-3-031-71170-1_12",
-          "source_type": "technical_paper",
-          "authors": [
-            "Abhilekha Dalal",
-            "Rushrukh Rayan",
-            "Adrita Barua",
-            "Eugene Y. Vasserman",
-            "Md Kamruzzaman Sarker",
-            "Pascal Hitzler"
-          ],
-          "publication_date": "2024-04-21",
-          "citationKey": "dalalValueLabeledData2024",
-          "abstract": "A major challenge in Explainable AI is in correctly interpreting activations of hidden neurons: accurate interpretations would help answer the question of what a deep learning system internally detects as relevant in the input, demystifying the otherwise black-box nature of deep learning systems. The state of the art indicates that hidden node activations can, in some cases, be interpretable in a way that makes sense to humans, but systematic automated methods that would be able to hypothesize and verify interpretations of hidden neuron activations are underexplored. This is particularly the case for approaches that can both draw explanations from substantial background knowledge, and that are based on inherently explainable (symbolic) methods.   In this paper, we introduce a novel model-agnostic post-hoc Explainable AI method demonstrating that it provides meaningful interpretations. Our approach is based on using a Wikipedia-derived concept hierarchy with approximately 2 million classes as background knowledge, and utilizes OWL-reasoning-based Concept Induction for explanation generation. Additionally, we explore and compare the capabilities of off-the-shelf pre-trained multimodal-based explainable methods.   Our results indicate that our approach can automatically attach meaningful class expressions as explanations to individual neurons in the dense layer of a Convolutional Neural Network. Evaluation through statistical analysis and degree of concept activation in the hidden layer show that our method provides a competitive edge in both quantitative and qualitative aspects compared to prior work."
-        },
-        {
-          "title": "Network Dissection: Quantifying Interpretability of Deep Visual Representations",
-          "url": "https://doi.org/10.1109/cvpr.2017.354",
-          "source_type": "technical_paper",
-          "authors": [
-            "David Bau",
-            "Bolei Zhou",
-            "Aditya Khosla",
-            "Aude Oliva",
-            "Antonio Torralba"
-          ],
-          "publication_date": "2017-7",
-          "citationKey": "bauNetworkDissectionQuantifying2017",
-          "abstract": "We propose a general framework called Network Dissection for quantifying the interpretability of latent representations of CNNs by evaluating the alignment between individual hidden units and a set of semantic concepts. Given any CNN model, the proposed method draws on a data set of concepts to score the semantics of hidden units at each intermediate convolutional layer. The units with semantics are labeled across a broad range of visual concepts including objects, parts, scenes, textures, materials, and colors. We use the proposed method to test the hypothesis that interpretability is an axis-independent property of the representation space, then we apply the method to compare the latent representations of various networks when trained to solve different classification problems. We further analyze the effect of training iterations, compare networks trained with different initializations, and measure the effect of dropout and batch normalization on the interpretability of deep visual representations. We demonstrate that the proposed method can shed light on characteristics of CNN models and training methods that go beyond measurements of their discriminative power."
-        },
-        {
-          "title": "Neuron Activation Analysis with Ecco (Ecco_Neuron_Factors notebook)",
-          "url": "https://colab.research.google.com/github/jalammar/ecco/blob/main/notebooks/Ecco_Neuron_Factors.ipynb",
-          "source_type": "tutorial",
-          "citationKey": "NeuronActivationAnalysis"
-        },
-        {
-          "title": "Multimodal Neurons in Artificial Neural Networks",
-          "url": "https://doi.org/10.23915/distill.00030",
-          "source_type": "application_paper",
-          "authors": [
-            "Gabriel Goh",
-            "Nick Cammarata",
-            "Chelsea Voss",
-            "Shan Carter",
-            "Michael Petrov",
-            "Ludwig Schubert",
-            "Alec Radford",
-            "Chris Olah"
-          ],
-          "publication_date": "2021-3-4",
-          "citationKey": "gohMultimodalNeuronsArtificial2021"
-        },
-        {
-          "title": "Finding Neurons in a Haystack: Case Studies with Sparse Probing",
-          "url": "https://doi.org/10.48550/arXiv.2305.01610",
-          "source_type": "application_paper",
-          "authors": [
-            "Wes Gurnee",
-            "Neel Nanda",
-            "Matthew Pauly",
-            "Katherine Harvey",
-            "Dmitrii Troitskii",
-            "Dimitris Bertsimas"
-          ],
-          "publication_date": "2023-06-02",
-          "citationKey": "gurneeFindingNeuronsHaystack2023",
-          "abstract": "Despite rapid adoption and deployment of large language models (LLMs), the internal computations of these models remain opaque and poorly understood. In this work, we seek to understand how high-level human-interpretable features are represented within the internal neuron activations of LLMs. We train $k$-sparse linear classifiers (probes) on these internal activations to predict the presence of features in the input; by varying the value of $k$ we study the sparsity of learned representations and how this varies with model scale. With $k=1$, we localize individual neurons which are highly relevant for a particular feature, and perform a number of case studies to illustrate general properties of LLMs. In particular, we show that early layers make use of sparse combinations of neurons to represent many features in superposition, that middle layers have seemingly dedicated neurons to represent higher-level contextual features, and that increasing scale causes representational sparsity to increase on average, but there are multiple types of scaling dynamics. In all, we probe for over 100 unique features comprising 10 different categories in 7 different models spanning 70 million to 6.9 billion parameters."
-        }
-      ],
-      "complexity_rating": 5,
-      "computational_cost_rating": 4,
-      "related_techniques": [
-        "sparse-autoencoder-feature-analysis",
-        "concept-activation-vectors",
-        "attention-weight-analysis"
-      ],
-      "sample_claims": [
-        {
-          "text": "For each sampled neuron in the clinical language model, the concept that best explains its strongest activations is recorded with a match score, and neurons below the agreed score are reported as not interpreted.",
-          "domain": "healthcare",
-          "assuranceGoal": "explainability"
-        },
-        {
-          "text": "The concept labels assigned to the classifier's late-layer neurons hold on held-out images: the labelled neurons activate far more strongly on images of the concept than on images without it.",
-          "domain": "general",
-          "assuranceGoal": "explainability"
-        },
-        {
-          "text": "The language-model analysis documents the contexts producing high and low activation for each selected unit.",
-          "domain": "language processing",
           "assuranceGoal": "explainability"
         }
       ]
     }
   ],
-  "count": 11
+  "count": 10
 }

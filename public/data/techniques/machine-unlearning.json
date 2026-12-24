@@ -1,33 +1,27 @@
 {
   "slug": "machine-unlearning",
-  "name": "Machine Unlearning",
-  "description": "Machine unlearning removes the influence of specific training records from a trained model, so that the model behaves as if it had never seen them. It is used when someone withdraws consent or asks for deletion, for example under the right to erasure (the 'right to be forgotten') in data protection law, and retraining from scratch would be too slow or costly. Exact methods, such as sharded training, split the data into parts that each train their own sub-model, so a deletion means retraining only the sub-model that used those records, which gives a result statistically the same as retraining without them. Approximate methods instead edit the trained model directly to reduce the records' influence, which is faster but gives weaker assurance, and certified methods add a formal bound on how much influence can remain.",
+  "name": "Sharded Training for Machine Unlearning",
+  "description": "Sharded training, known as SISA (sharded, isolated, sliced and aggregated), is a machine unlearning method: it lets a chosen training record's influence be removed from a model without retraining all of it. It is used when someone withdraws consent or asks for deletion, for example under the right to erasure (the 'right to be forgotten') in data protection law, and retraining the whole model each time would be too slow or costly. It has to be set up before any request arrives. The training data is split into separate parts, called shards, and each shard trains its own sub-model, which shares nothing with the others. Each sub-model receives its shard in slices, added one at a time, and a checkpoint (a saved copy) is kept before each slice is added. The system combines the sub-models' answers, for example by majority vote. When a record must go, only the sub-model that used it is retrained without it, starting from the last checkpoint made before that record was first used. The result is statistically the same as if this sharded training had never included the record, whereas many methods that edit a trained model directly can only approximate this.",
   "assurance_goals": [
-    "Privacy",
-    "Transparency"
+    "Privacy"
   ],
   "tags": [
     "applicable-models/architecture/model-agnostic",
     "applicable-models/architecture/neural-networks",
-    "applicable-models/requirements/white-box",
-    "applicable-models/requirements/model-internals",
     "assurance-goal-category/privacy",
-    "assurance-goal-category/privacy/exposure-reduction",
-    "assurance-goal-category/transparency",
-    "assurance-goal-category/transparency/audit-trail",
+    "assurance-goal-category/privacy/formal-guarantee",
     "data-requirements/access-to-training-data",
     "data-type/any",
     "evidence-type/quantitative-metric",
     "evidence-type/model-artefact",
-    "expertise-needed/ml-engineering",
-    "expertise-needed/regulatory-compliance",
-    "expertise-needed/statistics",
-    "expertise-needed/privacy-engineering",
     "lifecycle-stage/model-development",
-    "lifecycle-stage/model-development/model-testing-and-validation",
     "lifecycle-stage/system-deployment",
     "technique-type/algorithmic",
-    "lifecycle-stage/system-deployment/model-updating-or-deprovisioning"
+    "lifecycle-stage/system-deployment/model-updating-or-deprovisioning",
+    "applicable-models/requirements/white-box",
+    "expertise-needed/ml-engineering",
+    "expertise-needed/privacy-engineering",
+    "lifecycle-stage/model-development/model-selection-and-training"
   ],
   "example_use_cases": [
     {
@@ -36,85 +30,36 @@
     },
     {
       "goal": "Privacy",
-      "description": "A hospital withdraws a patient's records from a readmission-risk model after the patient withdraws consent for research use, retraining only the shard that contained them. The research governance board uses the retraining log to decide whether the model can stay in use."
+      "description": "A hospital that keeps each patient's records in a single shard withdraws one patient's records from a readmission-risk model after the patient withdraws consent for research use, retraining only the sub-model that had used them. The research governance board uses the retraining log to decide whether the model can stay in use."
     },
     {
       "goal": "Privacy",
-      "description": "A lender removes a former customer's transaction history from its credit-risk model after the customer withdraws consent for analytics use. The model risk team decides whether a faster approximate update is acceptable or whether the affected shard must be retrained exactly."
-    },
-    {
-      "goal": "Transparency",
-      "description": "A financial institution records the withdrawn transaction-record identifiers, affected constituent models and retraining checkpoints in its SISA workflow. Reviewers use this update history to inspect the scope of the completed unlearning operation."
+      "description": "A lender that keeps each customer's records in a single shard removes a former customer's transaction history from its credit-risk model after the customer withdraws consent for analytics use, retraining the one sub-model that used it. After each round of deletions the model risk team compares accuracy with the agreed minimum, and decides whether to keep going or to split the data again and retrain every sub-model."
     }
   ],
   "limitations": [
     {
-      "description": "Exact unlearning for deep neural networks gives limited savings over full retraining: sharded training sped unlearning up by only 1.36 times on ImageNet-scale classification in the SISA paper. For very large foundation models, even storing the checkpoints needed for partial retraining can be infeasible, which limits exact methods to smaller models."
+      "description": "Sharded training trades speed against accuracy, as each sub-model sees only part of the data. In the paper that introduced it, deletions were 4.63 times faster than full retraining on purchase data, but 1.36 times on ImageNet images, where top-five accuracy fell by 19.45 percentage points; starting from a pre-trained model kept the loss under 1 point on another task. The gain ends once a batch of deletions exceeds about three times the number of shards. Recheck accuracy after deletions."
     },
     {
-      "description": "Approximate methods can leave residual influence from the removed data in the model, and their guarantees are weaker or only probabilistic. That matters when a regulator or the data subject expects genuine erasure, because the result cannot be shown to match a model retrained without the data."
+      "description": "The guarantee covers only what each sub-model learned from its own shard. Values worked out from the whole dataset, such as averages used to scale the inputs, carry a trace of the record into every sub-model, so each shard needs its own. A second copy of the record, or a combining step trained on the data, must be dealt with too. The guarantee can also fail when deletion requests are prompted by what the published model showed (Gupta et al., 2021)."
     },
     {
       "description": "Unlearning is hard to verify from outside. There is no direct way to measure one record's influence on a model's weights, so the data subject must largely trust the provider's procedure, and membership inference tests can detect leakage but cannot prove removal."
     },
     {
-      "description": "Removing many records, or records the model relies on, can lower accuracy, and sharded exact methods lose accuracy because each sub-model sees only part of the data, most on complex tasks. Teams with frequent deletion requests need to monitor accuracy after each round."
+      "description": "Removing a record can expose it. Somebody who can use both the old and the new model can compare them. Chen et al. (2021) could often tell from this whether a given record had been removed, though less well with sharded training, and Bertran et al. (2024) recovered removed records almost perfectly from linear regression models. Delete the old model, do not give both to the same people, and consider differential privacy."
     },
     {
-      "description": "Exact approaches such as sharded training must be built into the training pipeline before the model is first trained, and most methods need white-box access to weights and training data. A model already trained without them, or a third-party model, can only be retrained or approximately edited."
+      "description": "Sharded training must be built into the training pipeline before the model is first trained. It also needs the training data, a record of which shard and slice used each item, and storage for every checkpoint. A model already trained without it, or a third-party model, must usually be retrained in full or edited by approximate methods, which may leave some of the record's influence behind."
     }
   ],
   "resources": [
     {
-      "title": "OpenUnlearning documentation: running experiments",
-      "url": "https://github.com/locuslab/open-unlearning/blob/main/docs/experiments.md",
-      "source_type": "documentation",
-      "citationKey": "OpenUnlearningDocumentationRunning",
-      "abstract": "[NeurIPS D&B '25] The one-stop repository for LLM unlearning - locuslab/open-unlearning"
-    },
-    {
-      "title": "OpenUnlearning (locuslab/open-unlearning)",
-      "url": "https://github.com/locuslab/open-unlearning",
+      "title": "Machine Unlearning with SISA (cleverhans-lab/machine-unlearning)",
+      "url": "https://github.com/cleverhans-lab/machine-unlearning",
       "source_type": "software_package",
-      "publication_date": "2026-10-07T11:43:26Z",
-      "citationKey": "OpenUnlearningLocuslabOpenunlearning2026",
-      "abstract": "[NeurIPS D&B '25] The one-stop repository for LLM unlearning"
-    },
-    {
-      "title": "Digital forgetting in large language models: A survey of unlearning methods",
-      "url": "https://doi.org/10.1007/s10462-024-11078-6",
-      "source_type": "technical_paper",
-      "authors": [
-        "Alberto Blanco-Justicia",
-        "Najeeb Jebreel",
-        "Benet Manzanares-Salor",
-        "David Sánchez",
-        "Josep Domingo-Ferrer",
-        "Guillem Collell",
-        "Kuan Eeik Tan",
-        "Alberto Blanco-Justicia",
-        "Najeeb Jebreel",
-        "Benet Manzanares-Salor",
-        "David Sánchez",
-        "Josep Domingo-Ferrer",
-        "Guillem Collell",
-        "Kuan Eeik Tan"
-      ],
-      "publication_date": "2025-01-13",
-      "citationKey": "blanco-justiciaDigitalForgettingLarge2025",
-      "abstract": "Large language models (LLMs) have become the state of the art in natural language processing. The massive adoption of generative LLMs and the capabilities they have shown have prompted public concerns regarding their impact on the labor market, privacy, the use of copyrighted work, and how these models align with human ethics and the rule of law. As a response, new regulations are being pushed, which require developers and service providers to evaluate, monitor, and forestall or at least mitigate the risks posed by their models. One mitigation strategy is digital forgetting: given a model with undesirable knowledge or behavior, the goal is to obtain a new model where the detected issues are no longer present. Digital forgetting is usually enforced via machine unlearning techniques, which modify trained machine learning models for them to behave as models trained on a subset of the original training data. In this work, we describe the motivations and desirable properties of digital forgetting when applied to LLMs, and we survey recent works on machine unlearning. Specifically, we propose a taxonomy of unlearning methods based on the reach and depth of the modifications done on the models, we discuss and compare the effectiveness of machine unlearning methods for LLMs proposed so far, and we survey their evaluation. Finally, we describe open problems of machine unlearning applied to LLMs and we put forward recommendations for developers and practitioners."
-    },
-    {
-      "title": "Towards Making Systems Forget with Machine Unlearning",
-      "url": "https://doi.org/10.1109/sp.2015.35",
-      "source_type": "technical_paper",
-      "authors": [
-        "Yinzhi Cao",
-        "Junfeng Yang"
-      ],
-      "publication_date": "2015-5",
-      "citationKey": "caoMakingSystemsForget2015",
-      "abstract": "Today's systems produce a rapidly exploding amount of data, and the data further derives more data, forming a complex data propagation network that we call the data's lineage. There are many reasons that users want systems to forget certain data including its lineage. From a privacy perspective, users who become concerned with new privacy risks of a system often want the system to forget their data and lineage. From a security perspective, if an attacker pollutes an anomaly detector by injecting manually crafted data into the training data set, the detector must forget the injected data to regain security. From a usability perspective, a user can remove noise and incorrect entries so that a recommendation engine gives useful recommendations. Therefore, we envision forgetting systems, capable of forgetting certain data and their lineages, completely and quickly. This paper focuses on making learning systems forget, the process of which we call machine unlearning, or simply unlearning. We present a general, efficient unlearning approach by transforming learning algorithms used by a system into a summation form. To forget a training data sample, our approach simply updates a small number of summations -- asymptotically faster than retraining from scratch. Our approach is general, because the summation form is from the statistical query learning in which many machine learning algorithms can be implemented. Our approach also applies to all stages of machine learning, including feature selection and modeling. Our evaluation, on four diverse learning systems and real-world workloads, shows that our approach is general, effective, fast, and easy to use."
+      "citationKey": "MachineUnlearningSISA2026"
     },
     {
       "title": "Machine Unlearning",
@@ -135,11 +80,35 @@
       "abstract": "Once users have shared their data online, it is generally difficult for them to revoke access and ask for the data to be deleted. Machine learning (ML) exacerbates this problem because any model trained with said data may have memorized it, putting users at risk of a successful privacy attack exposing their information. Yet, having models unlearn is notoriously difficult.We introduce SISA training, a framework that expedites the unlearning process by strategically limiting the influence of a data point in the training procedure. While our framework is applicable to any learning algorithm, it is designed to achieve the largest improvements for stateful algorithms like stochastic gradient descent for deep neural networks. SISA training reduces the computational overhead associated with unlearning, even in the worst-case setting where unlearning requests are made uniformly across the training set. In some cases, the service provider may have a prior on the distribution of unlearning requests that will be issued by users. We may take this prior into account to partition and order data accordingly, and further decrease overhead from unlearning.Our evaluation spans several datasets from different domains, with corresponding motivations for unlearning. Under no distributional assumptions, for simple learning tasks, we observe that SISA training improves time to unlearn points from the Purchase dataset by 4.63×, and 2.45× for the SVHN dataset, over retraining from scratch. SISA training also provides a speed-up of 1.36× in retraining for complex learning tasks such as ImageNet classification; aided by transfer learning, this results in a small degradation in accuracy. Our work contributes to practical data governance in machine unlearning."
     },
     {
-      "title": "NeurIPS 2023 Machine Unlearning Challenge: starting kit (CIFAR-10 notebook)",
-      "url": "https://github.com/unlearning-challenge/starting-kit/blob/main/unlearning-CIFAR10.ipynb",
-      "source_type": "tutorial",
-      "citationKey": "NeurIPS2023Machine",
-      "abstract": "Starting kit for the NeurIPS 2023 unlearning challenge - unlearning-challenge/starting-kit"
+      "title": "When Machine Unlearning Jeopardizes Privacy",
+      "url": "https://doi.org/10.1145/3460120.3484756",
+      "source_type": "technical_paper",
+      "authors": [
+        "Min Chen",
+        "Zhikun Zhang",
+        "Tianhao Wang",
+        "Michael Backes",
+        "Mathias Humbert",
+        "Yang Zhang"
+      ],
+      "publication_date": "2021-11-12",
+      "citationKey": "chenWhenMachineUnlearning2021"
+    },
+    {
+      "title": "Reconstruction Attacks on Machine Unlearning: Simple Models are Vulnerable",
+      "url": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/bd996108ed57d388866ca6deb7acf6cb-Abstract-Conference.html",
+      "source_type": "technical_paper",
+      "authors": [
+        "Martin Bertran",
+        "Shuai Tang",
+        "Michael Kearns",
+        "Jamie Morgenstern",
+        "Aaron Roth",
+        "Zhiwei Steven Wu"
+      ],
+      "publication_date": "2024",
+      "citationKey": "bertranReconstructionAttacksMachine2024",
+      "abstract": "Machine unlearning is motivated by principles of data autonomy. The premise is that a person can request to have their data's influence removed from deployed models, and those models should be updated as if they were retrained without the person's data. We show that these updates expose individuals to high-accuracy reconstruction attacks which allow the attacker to recover their data in its entirety, even when the original models are so simple that privacy risk might not otherwise have been a concern. We show how to mount a near-perfect attack on the deleted data point from linear regression models. We then generalize our attack to other loss functions and architectures,  and empirically demonstrate the effectiveness of our attacks across a wide range of datasets (capturing both tabular and image data). Our work highlights that privacy risk is significant even for extremely simple model classes when individuals can request deletion of their data from the model."
     },
     {
       "title": "Recommendation Unlearning",
@@ -156,29 +125,25 @@
       "abstract": "Recommender systems provide essential web services by learning users’ personal preferences from collected data. However, in many cases, systems also need to forget some training data. From the perspective of privacy, users desire a tool to erase the impacts of their sensitive data from the trained models. From the perspective of utility, if a system’s utility is damaged by some bad data, the system needs to forget such data to regain utility. While unlearning is very important, it has not been well-considered in existing recommender systems. Although there are some researches have studied the problem of machine unlearning, existing methods can not be directly applied to recommendation as they are unable to consider the collaborative information."
     }
   ],
+  "acronym": "SISA",
   "related_techniques": [
     "federated-learning"
   ],
   "sample_claims": [
     {
-      "text": "After patient withdrawals, the risk model was updated by retraining only the data shards that contained the withdrawn records, so it is equivalent to a model never trained on them",
+      "text": "No part of the patient risk model now in use was trained on the records of a patient who withdrew consent more than 28 days ago.",
       "domain": "healthcare",
       "assuranceGoal": "privacy"
     },
     {
-      "text": "Each deletion request was handled by retraining the model components that used the user's data, and the processing log records which components were retrained and when",
+      "text": "For any user, the project's training register identifies every sub-model and saved checkpoint that has used their data.",
       "domain": "general",
       "assuranceGoal": "privacy"
     },
     {
-      "text": "The production model can honour a deletion request within the legal deadline without a full retrain, at an accuracy cost inside the agreed tolerance",
+      "text": "No sub-model of the production model uses any value, such as a scaling average, worked out from another sub-model's training data.",
       "domain": "general",
       "assuranceGoal": "privacy"
-    },
-    {
-      "text": "The financial model's update history identifies the withdrawn record set, affected constituents, checkpoint scope and completed retraining operations.",
-      "domain": "finance",
-      "assuranceGoal": "transparency"
     }
   ]
 }

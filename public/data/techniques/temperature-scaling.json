@@ -1,7 +1,7 @@
 {
   "slug": "temperature-scaling",
   "name": "Temperature Scaling",
-  "description": "Temperature scaling is a correction applied after training to a classifier that is more confident than it is accurate, a common problem in modern neural networks. It divides the model's raw scores (logits) by a single number, the temperature, before they are turned into probabilities, so a temperature above one lowers confidence and one below one raises it. The temperature is fitted on a labelled validation set kept apart from training by minimising negative log-likelihood, a measure that penalises confident wrong answers, and the model's own weights are not changed. Because dividing by one positive number never changes which class scores highest, predictions and accuracy stay the same. Stated confidence usually moves much closer to observed accuracy on data like the validation set, which a reliability diagram (a chart of stated confidence against how often the model was right) can show, but some miscalibration remains.",
+  "description": "Temperature scaling is a correction applied after training to a classifier that is more confident than it is accurate, a common problem in modern neural networks. It divides the model's raw scores (logits) by a single number, the temperature, before they are turned into probabilities, so a temperature above one lowers confidence and one below one raises it. The temperature is fitted on a labelled validation set kept apart from training by minimising negative log-likelihood, a measure that penalises confident wrong answers, and the model's own weights are not changed. Because dividing by one positive number never changes which class scores highest, the predicted class and accuracy stay the same. Stated confidence usually moves much closer to observed accuracy on data like the validation set, which a reliability diagram (a chart of stated confidence against how often the model was right) can show, but some miscalibration remains.",
   "assurance_goals": [
     "Reliability",
     "Transparency"
@@ -11,21 +11,20 @@
     "applicable-models/paradigm/discriminative",
     "applicable-models/paradigm/supervised",
     "applicable-models/requirements/probabilistic-output",
-    "applicable-models/requirements/white-box",
     "assurance-goal-category/reliability",
     "assurance-goal-category/reliability/calibration",
     "assurance-goal-category/transparency",
     "assurance-goal-category/transparency/confidence-and-limits",
-    "applicable-models/requirements/model-internals",
     "data-requirements/calibration-set",
     "data-type/any",
     "evidence-type/quantitative-metric",
     "evidence-type/model-artefact",
-    "expertise-needed/statistics",
-    "explanatory-scope/global",
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/model-testing-and-validation",
-    "technique-type/algorithmic"
+    "technique-type/algorithmic",
+    "applicable-models/requirements/black-box",
+    "expertise-needed/statistics",
+    "data-requirements/labelled-data"
   ],
   "example_use_cases": [
     {
@@ -38,7 +37,7 @@
     },
     {
       "goal": "Transparency",
-      "description": "A hospital radiology department displays the model's confidence beside each chest X-ray finding. Before display, the team fits a temperature on held-out scans from its own hospital and reports expected calibration error on a test set, so that clinicians can read a displayed 70% as roughly 70 correct findings in 100 similar cases."
+      "description": "A hospital radiology department displays the model's confidence beside each chest X-ray finding. Before display, the team fits a temperature on held-out scans from its own hospital. On a separate test set it then compares stated confidence with observed accuracy in each confidence band, so that clinicians can be told that, of all findings shown at about 70%, roughly 70 in 100 are correct."
     }
   ],
   "limitations": [
@@ -46,7 +45,7 @@
       "description": "A single temperature is fitted for the whole dataset, so it corrects average overconfidence but not differences between groups or regions of the input space. A minority group can stay overconfident while overall calibration looks good, and only a per-group calibration check shows it."
     },
     {
-      "description": "It leaves predicted classes unchanged, so accuracy and the model's mistakes stay as they were. A weak model remains weak and only becomes more honest about it, so calibration cannot substitute for improving the model."
+      "description": "It leaves the highest-scoring class unchanged, so accuracy and the model's mistakes stay as they were. A weak model only becomes more honest about being weak, so calibration cannot substitute for improving it. Decisions that compare confidence with a fixed cut-off, such as 'act above 95%', can still change, because the confidence itself moves. Any such cut-off has to be re-checked after scaling."
     },
     {
       "description": "The temperature is fitted on data resembling the training distribution, and calibration can degrade when deployment data shifts. In one large benchmark, error in stated confidence rose significantly as shift increased, even though it was low on unshifted data."
@@ -55,7 +54,7 @@
       "description": "It needs labelled held-out data that resembles deployment, separate from the training data, and a further separate set to measure the result, because scoring calibration on the data used to fit the temperature flatters it. Small datasets may not leave enough for both."
     },
     {
-      "description": "Calibration is judged on the confidence of the predicted class only. The probabilities given to the other classes are not checked by that measure, so uses that read the whole probability list, such as ranking several likely diagnoses, need separate testing."
+      "description": "Calibration is usually judged on the confidence of the predicted class only. The probabilities given to the other classes are not checked by that measure, so uses that read the whole probability list, such as ranking several likely diagnoses, need separate testing."
     }
   ],
   "resources": [
@@ -66,12 +65,11 @@
       "citationKey": "TemperatureScalerTorchUncertaintyDocs"
     },
     {
-      "title": "temperature_scaling",
-      "url": "https://github.com/gpleiss/temperature_scaling",
+      "title": "torch-uncertainty",
+      "url": "https://github.com/torch-uncertainty/torch-uncertainty",
       "source_type": "software_package",
-      "publication_date": "2017-08-03",
-      "citationKey": "gpleissTemperature_scaling2017",
-      "abstract": "A simple way to calibrate your neural network."
+      "citationKey": "Torchuncertainty",
+      "abstract": "Open-source framework for uncertainty and deep learning models in PyTorch 🌱  - torch-uncertainty/torch-uncertainty"
     },
     {
       "title": "On Calibration of Modern Neural Networks",
@@ -97,29 +95,29 @@
   "complexity_rating": 1,
   "computational_cost_rating": 1,
   "related_techniques": [
-    "isotonic-regression-calibration",
-    "platt-scaling"
+    "platt-scaling",
+    "isotonic-regression-calibration"
   ],
   "sample_claims": [
     {
       "assuranceGoal": "reliability",
       "domain": "healthcare",
-      "text": "On a test set not used to fit the temperature, the diagnostic model's expected calibration error is below the agreed threshold, and observed accuracy in each confidence band is within tolerance of its stated confidence."
+      "text": "In each 10-point band of stated confidence, the diagnostic model's accuracy is within 5 percentage points of its average stated confidence."
     },
     {
       "assuranceGoal": "reliability",
       "domain": "finance",
-      "text": "Calibrating the credit risk model with a single temperature left its predicted classes, and therefore its accuracy, unchanged, while its default probabilities now track the observed default rates on held-out data."
+      "text": "The credit risk model's recalibrated default probabilities rank applicants from lowest to highest risk in the same order as its original ones."
     },
     {
       "assuranceGoal": "transparency",
       "domain": "general",
-      "text": "A displayed confidence of 80% corresponds to about 80 correct predictions in 100, as shown by a reliability diagram on data not used to fit the temperature."
+      "text": "The confidence figure shown to users beside every prediction is the model's recalibrated one, not its original one."
     },
     {
       "assuranceGoal": "reliability",
       "domain": "environmental",
-      "text": "After refitting the temperature on a labelled sample from the new region, the land-cover classifier's calibration error on that region's test data is no worse than on the original region."
+      "text": "Recalibrating the land-cover classifier for the new region at least halves the average gap between its stated confidence and its accuracy there."
     }
   ]
 }

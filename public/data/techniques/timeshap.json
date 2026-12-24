@@ -1,7 +1,7 @@
 {
   "slug": "timeshap",
   "name": "TimeSHAP",
-  "description": "TimeSHAP explains one prediction of a model that reads a sequence of events, such as a recurrent neural network that scores a bank transaction using the account's history, by giving each past event, each input feature and selected event-feature cells a Shapley value: a share of the score, taken from cooperative game theory, such that all the shares add up to the difference between the model's score and its score with every event and feature removed. It adapts KernelSHAP, the sampling estimator in SHAP, which explains a single input vector and so, applied to the latest event of a recurrent model, gives earlier events no credit; TimeSHAP instead switches off whole rows or columns of the event-by-feature input matrix, replacing them with a background value (the training-data average in the original paper), queries the model on many such perturbed sequences, and fits a weighted linear model whose coefficients are the attributions. Because the number of event combinations doubles with every event, a pruning step first walks back from the most recent event and merges all older events into a single player once their combined attribution falls below a chosen tolerance, and cell-level values are computed only where the most important events and features intersect, with the other cells grouped. The model is treated as a black box that takes a batch of sequences and returns one score per sequence, and the output is event, feature and cell attributions for each explained sequence, plus plots that aggregate them across many sequences into a global view.",
+  "description": "TimeSHAP explains one prediction of a model that reads a sequence of events and returns one score, such as a recurrent neural network (one that carries memory from event to event) scoring a bank transaction from the account's history. It gives attributions, shares of the score calculated as Shapley values from cooperative game theory, for events, input features and event-feature cells; within each of these levels, the shares add up to the difference between the model's score and its score with everything removed. It adapts KernelSHAP, which explains a single input and so, applied to the latest event, gives earlier events no credit: TimeSHAP replaces whole events or features with a background value (the training-data average in the original paper), queries the model on many such sequences, and fits a weighted linear model whose coefficients are the attributions. Because event combinations double with every event, optional pruning merges all events before a cut-off once their combined attribution falls below a chosen tolerance, and only cells where the most important events and features meet are valued singly, the rest being grouped. The output is attributions for each sequence, plus plots that aggregate them across many.",
   "assurance_goals": [
     "Explainability"
   ],
@@ -45,7 +45,7 @@
       "description": "Every attribution is measured against the background chosen to stand for a removed event or feature, the training-data average in the original paper. A sequence containing averaged events may be unlike anything the model has seen, and another background gives other attributions; the original authors note that a feature scoring zero for every sequence may reflect the background rather than the model. Report the background with the results."
     },
     {
-      "description": "Exact values need every combination of events, which doubles with each event. On the original fraud data (median sequence about 138 events), exact values were possible for only 10% of sequences with 32,000 sampled combinations, and repeated runs disagreed (relative standard deviation 1.71 without pruning, 0.98 at the chosen tolerance). With tens of thousands of model calls per explanation, explaining every scored event in real time is impractical; the alerts people review are the usual scope."
+      "description": "Exact values need every combination of events, which doubles with each event. On the original fraud data (median about 138 events), 32,000 sampled combinations gave exact values for 10% of unpruned sequences. Over ten runs the relative standard deviation (spread divided by mean) was 1.71 without pruning and 0.98 at the chosen tolerance, about as large as the values. One explanation can take tens of thousands of model calls, so it suits alerts under review, not every event scored in real time."
     },
     {
       "description": "Pruning trades detail on older events for speed and stability. All events before the cut-off share one attribution. The cut-off test compares the older block's net, signed attribution with a user-set tolerance, so by construction an early event that pushed the score up can pass unseen if others pushed it down; the original paper does not measure how often this happens. Results change with the tolerance, so fix it in advance and report it."
@@ -69,7 +69,6 @@
       "title": "TimeSHAP (feedzai/timeshap)",
       "url": "https://github.com/feedzai/timeshap",
       "source_type": "software_package",
-      "publication_date": "2026-09-30T19:07:11Z",
       "citationKey": "TimeSHAPFeedzaiTimeshap2026",
       "abstract": "TimeSHAP explains Recurrent Neural Network predictions."
     },
@@ -368,27 +367,26 @@
   "computational_cost_rating": 4,
   "related_techniques": [
     "shapley-additive-explanations",
-    "gnnexplainer",
-    "local-interpretable-model-agnostic-explanations"
+    "gnnexplainer"
   ],
   "sample_claims": [
     {
-      "text": "On a sample of 1,000 alerts from the account-takeover model, the five features with the largest mean absolute TimeSHAP attribution are all on the fraud team's list of recognised account-takeover indicators.",
+      "text": "Averaged over the payments it flags, the five inputs that raise the account-takeover model's score most are all on the fraud team's list of takeover signs.",
       "assuranceGoal": "explainability",
       "domain": "finance"
     },
     {
-      "text": "Clinicians reviewing the event- and feature-level attributions for 200 test-set patients judged the leading drivers of the escalation model clinically plausible in at least 90% of cases, and each implausible case was traced to a documented data or model issue.",
+      "text": "In at least 90% of the patients it escalates, the single reading that raises the escalation model's score most is outside the hospital's reference range.",
       "assuranceGoal": "explainability",
       "domain": "healthcare"
     },
     {
-      "text": "For 95% of the fog warnings explained in validation, observations more than 12 hours before the forecast time carry less than 10% of the summed absolute event attribution.",
+      "text": "For at least 95% of its warnings, none of the five observations that move the fog model's score most is more than 12 hours old.",
       "assuranceGoal": "explainability",
       "domain": "aviation"
     },
     {
-      "text": "With the background and pruning tolerance fixed in the validation plan, ten repeated TimeSHAP runs on the validation sample give event attributions whose relative standard deviation is below 0.5.",
+      "text": "For at least 95% of its alerts, the sequence model's explanation names the same event as the main reason when it is generated again from a different random start.",
       "assuranceGoal": "explainability",
       "domain": "general"
     }
