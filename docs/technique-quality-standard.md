@@ -182,8 +182,22 @@ scoring like those of any other goal. Nobody hand-edits the field.
   when a scale with a stated basis exists.
 - `sample_claims` holds three to five assurance claims the technique can
   support, each tagged with a goal. The techniques server uses these to match a
-  claim to a technique, so each reads as a practitioner would write a claim in
-  an assurance case, not as a restatement of the description.
+  claim to a technique, so each reads as a practitioner would write a property
+  claim in an assurance case, not as a restatement of the description. Each
+  claim:
+  - is one sentence of at most 40 words that states one property;
+  - has the system, a part of it, its data, or the project that runs it as its
+    subject, not a user or a regulator;
+  - can be checked, through a number, a comparison or a plain yes-or-no fact.
+    "Within the agreed tolerance" leaves the limit open and does not pass;
+  - states the property and leaves out how it was shown: sample sizes,
+    confidence intervals, who judged the results, or that they were reported;
+  - names a technique or its score only when the property cannot be said without
+    it, as with "satisfies differential privacy with epsilon 2";
+  - is one that the technique's result could support and could also count
+    against, within the limitations the record states.
+
+  Figures in sample claims are examples. They are not recommended limits.
 
 ## 9. How a record is checked
 
