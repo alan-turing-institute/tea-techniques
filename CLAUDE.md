@@ -19,6 +19,9 @@ pnpm lint
 # Format
 pnpm format
 
+# Write the public Zotero export from tmp/zotero-resources.json
+pnpm clean-zotero
+
 # Data Generation (runs automatically in prebuild)
 pnpm generate-data
 pnpm generate-sitemap
