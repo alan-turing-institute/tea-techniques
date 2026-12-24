@@ -36,10 +36,12 @@ interface ZoteroItem {
   attachments?: Array<{
     itemType: string;
     title: string;
-    path?: string;
     url?: string;
   }>;
 }
+
+const PDF_TITLE = /\bpdf\b/i;
+const PDF_URL = /\.pdf($|[?#])|arxiv\.org\/pdf\//i;
 
 interface ZoteroExport {
   items: ZoteroItem[];
@@ -115,7 +117,11 @@ function formatResource(item: ZoteroItem): string {
     );
   }
 
-  const pdfAttachment = item.attachments?.find((a) => a.path?.endsWith('.pdf'));
+  // The export holds no file paths: Zotero names most PDF attachments as
+  // such, and the rest are recognised by their address.
+  const pdfAttachment = item.attachments?.find(
+    (a) => PDF_TITLE.test(a.title) || PDF_URL.test(a.url ?? '')
+  );
   if (pdfAttachment) {
     lines.push('');
     lines.push(`**PDF Available:** ${pdfAttachment.title}`);

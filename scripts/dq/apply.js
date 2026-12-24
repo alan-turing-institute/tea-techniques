@@ -43,8 +43,9 @@
  * writer retags or corrects the item in Zotero before the export refreshes.
  *
  * "add" citekeys must already resolve in public/data/zotero-resources.json:
- * the writer adds items to the Zotero group first, the auto-export refreshes
- * the file, then this script runs. A proposal whose adds do not resolve is
+ * the writer adds items to the Zotero group first, Zotero exports to
+ * tmp/zotero-resources.json (ignored by git), `pnpm clean-zotero` writes the
+ * public copy, then this script runs. A proposal whose adds do not resolve is
  * skipped and reported, never half-applied.
  *
  * Empty-slot records are appended to scripts/dq/empty-slots.json so the next
