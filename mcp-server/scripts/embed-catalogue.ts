@@ -49,11 +49,13 @@ function referenceProbes(
 ): Float32Array[] {
   if (
     reference.modelId !== spec.modelId ||
+    reference.modelRevision !== spec.revision ||
+    reference.dtype !== spec.dtype ||
     reference.dimensions !== spec.dimensions ||
     reference.queryPrefix !== spec.queryPrefix
   ) {
     throw new Error(
-      `The reference file must be for ${spec.modelId}, ${spec.dimensions} dimensions and the same query prefix`
+      `The reference file must be for ${spec.modelId} at revision ${spec.revision}, ${spec.dtype}, ${spec.dimensions} dimensions and the same query prefix`
     );
   }
   return probeTexts.map((text, i) => {
@@ -74,7 +76,11 @@ export async function embedCatalogue(options: {
   reference: EmbeddingsFile;
 }): Promise<{
   documents: Float32Array[];
-  /** Probe vectors made in this run, by probe text. */
+  /**
+   * The reference's probe vectors, by probe text. The output carries these, not
+   * the hosted ones, so that a file made from an earlier hosted output is still
+   * checked against the original vectors.
+   */
   probes: Map<string, Float32Array>;
   cost: number;
   lowestCosine: number;
@@ -89,7 +95,6 @@ export async function embedCatalogue(options: {
     probeTexts.length
   );
   const vectors: Float32Array[] = [];
-  const probes = new Map<string, Float32Array>();
   let cost = 0;
   let lowestCosine = 1;
   for (let i = 0; i < requests; i++) {
@@ -117,11 +122,9 @@ export async function embedCatalogue(options: {
       );
     }
     vectors.push(...made.slice(0, -1));
-    if (!probes.has(probeTexts[probe])) {
-      probes.set(probeTexts[probe], probeVector);
-    }
     cost += result.cost;
     lowestCosine = Math.min(lowestCosine, score);
   }
+  const probes = new Map(probeTexts.map((text, i) => [text, expected[i]]));
   return { documents: vectors, probes, cost, lowestCosine };
 }

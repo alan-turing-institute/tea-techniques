@@ -11,6 +11,8 @@ const documentVector = (i: number) => [i + 1, 1, 0];
 
 const reference: EmbeddingsFile = {
   modelId: spec.modelId,
+  modelRevision: spec.revision,
+  dtype: spec.dtype,
   dimensions: spec.dimensions,
   queryPrefix: spec.queryPrefix,
   corpusSize: 0,
@@ -77,17 +79,28 @@ describe('embedCatalogue', () => {
     ).toEqual(documents);
   });
 
-  it('returns unit vectors for documents in order, and the probes it made', async () => {
+  it('returns unit vectors for documents in order', async () => {
     const result = await embed();
 
     expect(result.documents.map((v) => Array.from(v))).toEqual(
       documents.map((_, i) => unit(documentVector(i)))
     );
-    expect(Array.from(result.probes.get('fourth') ?? [])).toEqual(
-      unit(probeVector(3))
-    );
     expect(result.cost).toBe(2);
     expect(result.lowestCosine).toBeCloseTo(1, 6);
+  });
+
+  it("returns the reference's probe vectors, not the host's", async () => {
+    override = (text) => {
+      const i = probeTexts.indexOf(text.slice(spec.queryPrefix.length));
+      return text.startsWith(spec.queryPrefix) ? [1, i, 0.01] : null;
+    };
+
+    const result = await embed();
+
+    expect(result.lowestCosine).toBeLessThan(1);
+    expect(
+      probeTexts.map((t) => Array.from(result.probes.get(t) ?? []))
+    ).toEqual(probeTexts.map((_, i) => probeVector(i)));
   });
 
   it('rejects when a probe in the second request is below the threshold', async () => {
@@ -107,6 +120,8 @@ describe('embedCatalogue', () => {
   it.each([
     ['a missing probe', { probes: reference.probes?.slice(0, 3) }, 'probe 4'],
     ['another model', { modelId: 'other' }, 'reference file must be for'],
+    ['another revision', { modelRevision: 'other' }, 'must be for'],
+    ['another precision', { dtype: 'fp16' }, 'must be for'],
   ])(
     'rejects a reference with %s before any request',
     async (_, change, message) => {

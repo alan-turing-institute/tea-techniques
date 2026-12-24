@@ -13,8 +13,10 @@
  *                   Transformers.js. Vectors are stored as plain number arrays, which
  *                   earlier releases of the package can also read.
  *
- * The probe sentences are embedded as queries in the same run, so the published probe
- * vectors come from the same model, revision and precision. The file records the model,
+ * In a local run the probe sentences are embedded as queries in the same run, so the
+ * published probe vectors come from the same model, revision and precision. A hosted
+ * run writes the reference's probe vectors instead, so that remaking the file from its
+ * own output cannot move the check away from the local run. The file records the model,
  * its prefixes, the data commit and a hash of the corpus texts.
  */
 import fs from 'node:fs/promises';
@@ -105,12 +107,12 @@ async function hosted(): Promise<Embedder> {
       });
       return run.documents;
     },
-    // The probes travel with the documents, so their vectors are already made.
+    // The reference's vector, so that later runs are checked against the same one.
     query: (text) => {
       const vector = run?.probes.get(text);
       return vector
         ? Promise.resolve(vector)
-        : Promise.reject(new Error('Probe sentence was not embedded'));
+        : Promise.reject(new Error('No reference vector for probe sentence'));
     },
     encode: (vector) => encodeVector(vector),
     summary: () =>
