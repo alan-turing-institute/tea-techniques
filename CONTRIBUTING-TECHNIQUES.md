@@ -82,7 +82,7 @@ A comprehensive explanation of what the technique does and how it works.
 **Guidelines:**
 - **Write for a broad audience**: Avoid jargon and technical terms without explanation; assume readers have general AI knowledge but may not be domain experts
 - **Use British English**: Employ British spelling and grammar conventions (e.g., "categorise" not "categorize", "behaviour" not "behavior")
-- **Structure clearly**: Begin with a concise overview (1-2 sentences), then elaborate on the mechanism and outputs; aim for 3-5 sentences total
+- **Structure clearly**: Begin with a concise overview (1-2 sentences), then elaborate on the mechanism and outputs; aim for 3-8 sentences and at most 200 words in total, and prefer two short sentences to one long one
 
 **Example:**
 > Permutation Importance quantifies a feature's contribution to a model's performance by randomly shuffling its values and measuring the resulting drop in predictive accuracy. If shuffling a feature significantly degrades the model's performance, that feature is considered important. This model-agnostic technique helps identify which inputs are genuinely driving predictions, rather than just being correlated with the outcome.

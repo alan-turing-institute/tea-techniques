@@ -52,8 +52,9 @@ Records that failed the test (all retired in February 2026):
 
 - Accurate. It describes the mechanism correctly, gets the scope right, and
   claims nothing the technique does not do.
-- Three to five sentences. One or two give an overview. The rest explain the
-  mechanism and what it produces.
+- Three to eight sentences, at most 200 words. One or two give an overview. The
+  rest explain the mechanism and what it produces. Two short sentences are
+  better than one long one.
 - Written for a reader with general AI assurance literacy and no specialist
   background (e.g. statistics, behavioural science). It explains any term beyond
   that the first time it uses it.
