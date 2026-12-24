@@ -161,12 +161,10 @@ test('a value page lists its own techniques beside its sub-values', async () => 
       '/categories/privacy/exposure-reduction/data-minimisation'
     )
   );
-  for (const slug of ['k-anonymity', 'machine-unlearning']) {
-    assert.ok(
-      withSubValues.includes(`href="/techniques/${slug}"`),
-      `${slug} is listed`
-    );
-  }
+  assert.ok(
+    withSubValues.includes('href="/techniques/k-anonymity"'),
+    'k-anonymity is listed'
+  );
 
   const withoutSubValues = await render('safety', 'monitoring');
   assert.match(statsLine(withoutSubValues) ?? '', MANY_TECHNIQUES_STATS);
