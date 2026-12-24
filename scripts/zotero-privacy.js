@@ -3,9 +3,12 @@
  * script (clean-zotero-export.js) and by `pnpm validate`:
  *
  *   - tags starting `added-by-`, which record who added a source;
- *   - `path` keys, and any text holding a path on someone's computer;
- *   - the export's own `exportDir` and `exportPath`;
- *   - the content of `notes` lists.
+ *   - `path` keys;
+ *   - any text holding a home or removable-media folder (under /home, /Users,
+ *     /media or /run/media), a Windows `Users` folder or a file:// address;
+ *   - the export's own `exportDir`, `exportPath` and `baseAttachmentPath`;
+ *   - notes: the content of `notes` lists and `note` keys, and items that are
+ *     themselves a note or an annotation.
  *
  * Nothing here returns or prints a private value: findings carry only their
  * kind and the citation key of the item that holds them.
@@ -15,15 +18,19 @@ import fs from 'node:fs/promises';
 
 const PRIVATE_TAG = /^added-by-/i;
 const EXPORT_LOCATION_KEYS = new Set(['exportDir', 'exportPath']);
+// Zotero's base folder for linked files; an empty string when unset.
+const BASE_FOLDER_KEY = 'baseAttachmentPath';
+const NOTE_ITEM_TYPES = new Set(['note', 'annotation']);
 // Web addresses are removed from a string before it is searched, so that a
 // page under /home/ on a website is not mistaken for a home folder.
 const WEB_ADDRESS = /\bhttps?:\/\/[^\s"'<>]+/gi;
 const LOCAL_PATHS = [
-  // Home folders on Linux and macOS. A preceding word character or dot means
-  // the text is part of a longer address, such as a domain without a scheme.
-  /(?<![\w.-])\/(?:home|Users)\/[^/\s]/,
-  // Windows drive paths.
-  /(?<![A-Za-z0-9_])[A-Za-z]:(?:\\|\/(?!\/))[^\\/\s]/,
+  // Home and removable-media folders on Linux and macOS. A preceding word
+  // character or dot means the text is part of a longer address, such as a
+  // domain without a scheme.
+  /(?<![\w.-])\/(?:home|Users|media|run\/media)\/[^/\s]/,
+  // Windows user folders. Any drive letter and colon would also match maths.
+  /(?<![A-Za-z0-9_])[A-Za-z]:[\\/]+Users[\\/]/i,
   /(?<![A-Za-z])file:\/\//i,
 ];
 const KINDS = {
@@ -44,14 +51,38 @@ function isPrivateTag(entry) {
   return typeof name === 'string' && PRIVATE_TAG.test(name);
 }
 
+function isNoteItem(item) {
+  return NOTE_ITEM_TYPES.has(item?.itemType);
+}
+
+function hasContent(value) {
+  if (value && typeof value === 'object') {
+    return Object.keys(value).length > 0;
+  }
+  return Boolean(value);
+}
+
+/** The kind of detail a key is by itself, whatever text its value holds. */
+function privateKeyKind(key, value) {
+  if (key === 'path') {
+    return 'path';
+  }
+  if (EXPORT_LOCATION_KEYS.has(key)) {
+    return 'export';
+  }
+  if (key === BASE_FOLDER_KEY && hasContent(value)) {
+    return 'export';
+  }
+  return key === 'note' && hasContent(value) ? 'note' : null;
+}
+
 function scanEntry(key, value, where, found) {
   if (holdsLocalPath(key)) {
     found.push({ kind: 'path', where });
   }
-  if (key === 'path') {
-    found.push({ kind: 'path', where });
-  } else if (EXPORT_LOCATION_KEYS.has(key)) {
-    found.push({ kind: 'export', where });
+  const kind = privateKeyKind(key, value);
+  if (kind) {
+    found.push({ kind, where });
   } else if (key === 'notes' && Array.isArray(value)) {
     found.push(...value.map(() => ({ kind: 'note', where })));
   } else if (key === 'tags' && Array.isArray(value)) {
@@ -91,7 +122,14 @@ export function findPrivateDetails(data) {
   if (Array.isArray(items)) {
     for (const [index, item] of items.entries()) {
       const where = item?.citationKey || `item ${index + 1} (no citation key)`;
-      scan(item, where, found);
+      if (isNoteItem(item)) {
+        // Reported once for its type, so its own `note` is not counted again.
+        const { note: _note, ...others } = item;
+        found.push({ kind: 'note', where });
+        scan(others, where, found);
+      } else {
+        scan(item, where, found);
+      }
     }
   } else {
     scan(items, 'the item list', found);
@@ -138,6 +176,9 @@ function cleanRecord(record, isAttachment, removed) {
  */
 export function removePrivateDetails(data) {
   const removed = { paths: 0, tags: 0, notes: 0 };
+  const kept = data.items.filter((item) => !isNoteItem(item));
+  removed.notes += data.items.length - kept.length;
+  data.items = kept;
   for (const item of data.items) {
     cleanRecord(item, item.itemType === 'attachment', removed);
     for (const attachment of item.attachments ?? []) {
@@ -150,6 +191,11 @@ export function removePrivateDetails(data) {
       Reflect.deleteProperty(options, key);
       removed.paths += 1;
     }
+  }
+  const preferences = data.config?.preferences;
+  if (hasContent(preferences?.[BASE_FOLDER_KEY])) {
+    preferences[BASE_FOLDER_KEY] = '';
+    removed.paths += 1;
   }
   return removed;
 }
@@ -180,7 +226,8 @@ export async function checkZoteroFile(filePath) {
       describeFindings(found),
       'Run `pnpm clean-zotero` to write a clean copy of the Zotero export (add',
       '`--from public/data/zotero-resources.json` to clean this file as it is).',
-      'Anything still reported after that has to be corrected in Zotero.',
+      'Anything still reported after that has to be corrected in Zotero, or in',
+      'the rules in `scripts/zotero-privacy.js` if it is a false alarm.',
     ].join('\n'),
   };
 }

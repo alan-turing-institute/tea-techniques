@@ -91,10 +91,15 @@ export async function cleanZoteroExport({
 } = {}) {
   const { raw, data } = await readExport(from);
   const removed = removePrivateDetails(data);
+  if (data.items.length === 0) {
+    throw new Error(
+      `Nothing written: ${shown(from)} holds only notes and annotations. Check that the export is of the whole library with "Items" ticked, then export again.`
+    );
+  }
   const left = findPrivateDetails(data);
   if (left.length > 0) {
     throw new Error(
-      `Nothing written: private details remain that this script does not remove.\n${describeFindings(left)}\nCorrect those items in Zotero, export again, then rerun.`
+      `Nothing written: private details remain that this script does not remove.\n${describeFindings(left)}\nAnything still reported has to be corrected in Zotero (then export again and rerun), or in the rules in scripts/zotero-privacy.js if it is a false alarm.`
     );
   }
   const items = data.items.length;

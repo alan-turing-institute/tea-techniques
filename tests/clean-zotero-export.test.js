@@ -10,31 +10,49 @@ import {
   cleanZoteroExport,
   summarise,
 } from '../scripts/clean-zotero-export.js';
-import { checkZoteroFile, holdsLocalPath } from '../scripts/zotero-privacy.js';
+import {
+  checkZoteroFile,
+  findPrivateDetails,
+  holdsLocalPath,
+} from '../scripts/zotero-privacy.js';
 
 const HOME_FILE = '/home/sample-person/Zotero/storage/AAAA/paper.pdf';
 const PRIVATE_VALUE = /sample-person/;
-const CITATION_KEY = /sample2020/;
+const PLACE = /sample2020|the export settings/;
 const COMMAND = /pnpm clean-zotero/;
 const UNREADABLE = /Cannot read/;
 const NOT_JSON = /not valid JSON/;
 const NO_ITEMS = /no items/;
+const ONLY_NOTES = /only notes/;
 const NOT_WRITTEN = /Nothing written/;
 const ONE_FEWER = /1 fewer items/;
 const PASSED = /zotero-resources\.json: no private details/;
+const FAILED = /holds details that must not be published/;
+const UNPARSED = 'zotero-resources.json is missing or is not valid JSON';
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const execute = promisify(execFile);
 const TAGS = [{ tag: 'technique:example' }, { tag: 'type:tutorial' }];
+const NOTE_ITEM = {
+  itemType: 'note',
+  citationKey: 'sample2020',
+  note: 'by sample-person',
+};
 
 function cleanData() {
   return {
-    config: { options: { exportNotes: false, keepUpdated: true } },
+    config: {
+      preferences: { baseAttachmentPath: '' },
+      options: { exportNotes: false, keepUpdated: true },
+    },
     items: [
       {
         itemType: 'journalArticle',
         citationKey: 'sample2020',
         url: 'https://example.org/home/sample/page',
         tags: [...TAGS],
-        attachments: [{ itemType: 'attachment', title: 'PDF', tags: [] }],
+        attachments: [
+          { itemType: 'attachment', title: 'PDF', tags: [], note: '' },
+        ],
         notes: [],
       },
     ],
@@ -44,13 +62,18 @@ function cleanData() {
 function privateData() {
   const data = cleanData();
   const [item] = data.items;
+  data.config.preferences.baseAttachmentPath = '/srv/sample-person';
   data.config.options.exportDir = '/home/sample-person/export';
   data.config.options.exportPath = '/home/sample-person/export/file.json';
   item.tags.push({ tag: 'added-by-sample-person' });
   item.notes.push({ note: 'a sample note' });
   item.attachments[0].path = HOME_FILE;
   item.attachments[0].tags.push({ tag: 'added-by-sample-person' });
-  data.items.push({ itemType: 'attachment', path: HOME_FILE, tags: [] });
+  data.items.push(
+    { itemType: 'attachment', path: HOME_FILE, tags: [] },
+    NOTE_ITEM,
+    { itemType: 'annotation', annotationText: 'by sample-person' }
+  );
   return data;
 }
 
@@ -71,7 +94,8 @@ test('cleaning removes each private detail and keeps everything else in place', 
   withDir(async ({ from, to }) => {
     await write(from, privateData());
     const result = await cleanZoteroExport({ from, to });
-    assert.deepEqual(result.removed, { paths: 4, tags: 2, notes: 1 });
+    assert.deepEqual(result.removed, { paths: 5, tags: 2, notes: 3 });
+    assert.equal(result.items, 2);
     const expected = cleanData();
     expected.items.push({ itemType: 'attachment', tags: [] });
     assert.equal(
@@ -89,38 +113,117 @@ test('each private detail on its own fails the check without being printed', () 
       (item) => Object.assign(item.attachments[0], { path: 'sample-person' }),
       (item) => Object.assign(item, { extra: `see ${HOME_FILE}` }),
       (item) => Object.assign(item, { extra: '/Users/sample-person/a.pdf' }),
-      (item) => Object.assign(item, { extra: 'D:\\sample-person\\a.pdf' }),
+      (item) => Object.assign(item, { extra: '/media/sample-person/a.pdf' }),
+      (item) =>
+        Object.assign(item, { extra: '/run/media/sample-person/a.pdf' }),
+      (item) => Object.assign(item, { extra: 'D:\\Users\\sample-person\\a' }),
       (item) => Object.assign(item, { extra: 'file:///srv/sample-person' }),
-      (item) => Object.assign(item, { exportDir: 'sample-person' }),
-      (item) => Object.assign(item, { exportPath: 'sample-person' }),
+      (_, { config }) =>
+        Object.assign(config.options, { exportDir: 'sample-person' }),
+      (_, { config }) =>
+        Object.assign(config.options, { exportPath: 'sample-person' }),
+      (_, { config }) =>
+        Object.assign(config.preferences, {
+          baseAttachmentPath: 'sample-person',
+        }),
       (item) => item.notes.push({ note: 'by sample-person' }),
+      (item) =>
+        Object.assign(item.attachments[0], { note: 'by sample-person' }),
+      (_, { items }) => items.push(NOTE_ITEM),
+      (_, { items }) =>
+        items.push({
+          itemType: 'annotation',
+          citationKey: 'sample2020',
+          annotationText: 'by sample-person',
+        }),
     ];
     for (const add of cases) {
       const data = cleanData();
-      add(data.items[0]);
+      add(data.items[0], data);
       // biome-ignore lint/nursery/noAwaitInLoop: the cases share one file
       await write(from, data);
       const { ok, message } = await checkZoteroFile(from);
       assert.equal(ok, false, add.toString());
-      assert.match(message, CITATION_KEY);
+      assert.match(message, PLACE);
       assert.match(message, COMMAND);
       assert.doesNotMatch(message, PRIVATE_VALUE, add.toString());
     }
+    assert.deepEqual(findPrivateDetails({ items: [NOTE_ITEM] }), [
+      { kind: 'note', where: 'sample2020' },
+    ]);
+  }));
+
+test('a file that cannot be parsed fails the check without quoting it', () =>
+  withDir(async ({ from }) => {
+    const failed = { ok: false, message: UNPARSED };
+    assert.deepEqual(await checkZoteroFile(from), failed);
+    await fs.writeFile(from, '{"a": sample-person}');
+    assert.deepEqual(await checkZoteroFile(from), failed);
   }));
 
 test('validate runs the check when the public export is the file named', async () => {
   const { stdout } = await execute(
     process.execPath,
     ['scripts/validate-data.js', 'public/data/zotero-resources.json'],
-    { cwd: fileURLToPath(new URL('..', import.meta.url)) }
+    { cwd: ROOT }
   );
   assert.match(stdout, PASSED);
 });
 
-test('web addresses containing /home/ are not local paths', () => {
-  assert.equal(holdsLocalPath('https://example.org/home/sample/page'), false);
-  assert.equal(holdsLocalPath('See http://example.org/Users/a/b.'), false);
-  assert.equal(holdsLocalPath('www.example.org/home/sample/page'), false);
+// The validator reads fixed paths beside itself, so it runs here from a copy
+// with empty data, leaving the repository's own public files alone.
+test('validate with no file named fails on a private detail', () =>
+  withDir(async ({ dir }) => {
+    for (const part of [
+      'package.json',
+      'schemas',
+      'scripts/validate-data.js',
+      'scripts/zotero-privacy.js',
+    ]) {
+      // biome-ignore lint/nursery/noAwaitInLoop: a handful of small copies
+      await fs.cp(path.join(ROOT, part), path.join(dir, part), {
+        recursive: true,
+      });
+    }
+    await fs.symlink(
+      path.join(ROOT, 'node_modules'),
+      path.join(dir, 'node_modules')
+    );
+    const data = path.join(dir, 'public', 'data');
+    await fs.mkdir(path.join(data, 'techniques'), { recursive: true });
+    await fs.mkdir(path.join(dir, 'lib', 'data'), { recursive: true });
+    await fs.writeFile(path.join(dir, 'lib/data/tag-definitions.ts'), '');
+    for (const name of ['techniques', 'assurance-goals', 'tags']) {
+      // biome-ignore lint/nursery/noAwaitInLoop: three small files
+      await write(path.join(data, `${name}.json`), []);
+    }
+    const zotero = path.join(data, 'zotero-resources.json');
+    const validate = () =>
+      execute(process.execPath, ['scripts/validate-data.js'], { cwd: dir });
+
+    await write(zotero, cleanData());
+    assert.match((await validate()).stdout, PASSED);
+    await write(zotero, privateData());
+    await assert.rejects(validate(), (error) => {
+      assert.equal(error.code, 1);
+      assert.match(error.stdout, FAILED);
+      assert.doesNotMatch(error.stdout + error.stderr, PRIVATE_VALUE);
+      return true;
+    });
+  }));
+
+test('web addresses and maths are not taken for local paths', () => {
+  for (const text of [
+    'https://example.org/home/sample/page',
+    'See http://example.org/Users/a/b.',
+    'https://example.org/view?dir=/home/sample/page',
+    'www.example.org/home/sample/page',
+    '$f:\\mathbb{R}^d \\to \\mathbb{R}$',
+    'f:\\{0,1\\}',
+    'Q:/A:',
+  ]) {
+    assert.equal(holdsLocalPath(text), false, text);
+  }
   assert.equal(holdsLocalPath(`https://example.org/ and ${HOME_FILE}`), true);
 });
 
@@ -140,10 +243,12 @@ test('a bad input is refused and leaves the public file untouched', () =>
     await assert.rejects(cleanZoteroExport({ from, to }), UNREADABLE);
     const stillPrivate = cleanData();
     stillPrivate.items[0].abstractNote = HOME_FILE;
+    // Short enough that the parser's own message would quote all of it.
     const inputs = [
-      [`{"a": ${HOME_FILE}`, NOT_JSON],
+      ['{"a": sample-person}', NOT_JSON],
       ['{}', NO_ITEMS],
       ['{"items": []}', NO_ITEMS],
+      [JSON.stringify({ items: [NOTE_ITEM] }), ONLY_NOTES],
       [JSON.stringify(stillPrivate), NOT_WRITTEN],
     ];
     for (const [content, expected] of inputs) {
@@ -162,12 +267,28 @@ test('a bad input is refused and leaves the public file untouched', () =>
     ]);
   }));
 
+test('a failed rename leaves no temporary file behind', () =>
+  withDir(async ({ dir, from, to }) => {
+    await write(from, cleanData());
+    // A folder in the target's place cannot be renamed over.
+    await fs.mkdir(to);
+    await assert.rejects(cleanZoteroExport({ from, to }), {
+      syscall: 'rename',
+    });
+    assert.deepEqual((await fs.readdir(dir)).sort(), [
+      'export.json',
+      'public.json',
+    ]);
+  }));
+
 test('a drop in the number of items is reported but not refused', () =>
   withDir(async ({ from, to }) => {
     const larger = cleanData();
     larger.items.push(larger.items[0]);
     await write(to, larger);
-    await write(from, cleanData());
+    const withNote = cleanData();
+    withNote.items.push(NOTE_ITEM);
+    await write(from, withNote);
     const result = await cleanZoteroExport({ from, to });
     assert.match(summarise(result), ONE_FEWER);
     assert.equal(JSON.parse(await fs.readFile(to, 'utf8')).items.length, 1);
