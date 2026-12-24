@@ -1,7 +1,7 @@
 {
   "slug": "sanity-checks-for-saliency-maps",
   "name": "Sanity Checks for Saliency Maps",
-  "description": "Sanity checks for saliency maps are two randomisation tests that show whether an explanation method's output depends on what a neural network has learned, or would look much the same for a network that had learned nothing. In the model parameter randomisation test, the evaluator recomputes explanations for a fixed set of inputs after replacing the trained weights with random ones, either cumulatively from the output layer down towards the input (cascading randomisation) or one layer at a time with the others left trained (independent randomisation). In the data randomisation test, the evaluator trains a copy of the same architecture on the training data with the labels shuffled, until it has memorised them, and compares its explanations with those of the model trained on the true labels. Similarity between original and randomised explanations is measured with rank correlation, with and without absolute values, and with image similarity scores such as the structural similarity index; a method whose maps stay similar fails, because its output cannot reflect the learned weights or the relationship between inputs and labels, as Guided Backpropagation and Guided GradCAM failed in the original study when the upper layers were randomised, while plain gradients and GradCAM passed. Passing is a necessary condition, not proof of a good explanation: it shows a method responds to the model, not that its explanations are faithful or useful.",
+  "description": "Sanity checks for saliency maps are two tests of whether a saliency map, which scores how much each part of an input (such as a pixel or a data field) mattered to a neural network's prediction, depends on what the network has learned. In the model parameter randomisation test, the evaluator replaces trained weights with random ones and recomputes the maps for the same inputs, working cumulatively from the output layer towards the input (cascading randomisation) or one layer at a time with the others left trained (independent randomisation). In the data randomisation test, the same network design is trained on shuffled labels until it has memorised them, and its maps are compared with those of the model trained on true labels. Similarity is measured with rank correlation, which compares the order of the scores either with their signs or as absolute values, or with image measures such as the structural similarity index. A method whose maps stay similar fails, a warning that it is insensitive to what was randomised; a pass shows only that it responds to the model, not that its explanations are faithful or useful.",
   "assurance_goals": [
     "Explainability"
   ],
@@ -12,8 +12,6 @@
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/model-testing-and-validation",
     "applicable-models/architecture/neural-networks",
-    "applicable-models/requirements/white-box",
-    "applicable-models/requirements/model-internals",
     "assurance-goal-category/explainability/property/fidelity",
     "data-requirements/access-to-training-data",
     "data-requirements/labelled-data",
@@ -22,9 +20,10 @@
     "data-type/time-series",
     "evidence-type/quantitative-metric",
     "evidence-type/visualisation",
+    "technique-type/testing",
+    "applicable-models/requirements/white-box",
     "expertise-needed/deep-learning",
-    "expertise-needed/ml-engineering",
-    "technique-type/testing"
+    "expertise-needed/ml-engineering"
   ],
   "example_use_cases": [
     {
@@ -45,7 +44,7 @@
       "description": "Passing is easy for an explanation that carries no information. Binder et al. show that attribution maps with no correlation between neighbouring pixels score well in model randomisation tests, and that top-down randomisation tends to preserve the scale of forward-pass activations, so even a good explanation can change only so much. They argue the test should not alone decide whether a method is kept: two methods that score poorly on it beat several gradient methods in occlusion-based tests."
     },
     {
-      "description": "The verdict depends on how similarity is measured. In the original study, rank correlation with absolute values and structural similarity stayed high for some methods after randomisation while rank correlation without absolute values fell to near zero, because randomisation flipped signs but kept the input's outline. There is no agreed pass threshold and libraries set their own defaults, so the measure, absolute-value setting and threshold must be reported with the result."
+      "description": "A published verdict may not carry over to another model, task or test setting. Guided Backpropagation, one saliency method, failed in the original study when upper layers were randomised, but passed in a chest-radiograph study that judged maps only once every layer was randomised. The measure matters too: some maps stayed similar when signs were ignored but not when they were kept. No pass threshold is agreed, so test your own model and report the measure, threshold and layers randomised."
     },
     {
       "description": "The similarity measures are sensitive to noise, so a method with noisy maps looks changed by randomisation partly because of its own noise, and its score is overstated. Later work proposes repairs: averaging each explanation over noisy copies of the input before comparing (Smooth MPRT), or comparing how much more complex the explanation becomes after full randomisation (Efficient MPRT); its authors report more reliable results with both."
@@ -135,21 +134,21 @@
   "computational_cost_rating": 4,
   "related_techniques": [
     "explanation-infidelity",
-    "chain-of-thought-faithfulness-evaluation"
+    "explanation-max-sensitivity"
   ],
   "sample_claims": [
     {
-      "text": "Every saliency method used in the chest-radiograph review tool produced maps whose structural similarity to the original fell below the agreed threshold once the top blocks of the network were randomised, on a held-out sample of radiographs.",
+      "text": "Replacing the weights in the network's last three layers with random ones changes the chest-radiograph review tool's heatmaps, on average, at least twice as much as adding 2% random noise to the radiograph does.",
       "assuranceGoal": "explainability",
       "domain": "healthcare"
     },
     {
-      "text": "For the fraud model's attribution scores, rank correlation without absolute values between original and layer-randomised attributions is below the threshold set in the validation plan for every layer tested.",
+      "text": "When random weights replace the trained ones in any one layer, the fraud model's explanations rank the inputs in an order that has a correlation below 0.3 with the original order.",
       "assuranceGoal": "explainability",
       "domain": "finance"
     },
     {
-      "text": "Heatmaps from the methods kept for the gearbox dashboard differ between the network trained on true fault labels and the same architecture trained on shuffled labels, by more than the threshold stated in the test report.",
+      "text": "Training the gearbox fault network on shuffled fault labels changes the dashboard's heatmaps at least twice as much as training it again on the true labels does.",
       "assuranceGoal": "explainability",
       "domain": "energy"
     }

@@ -1,25 +1,25 @@
 {
   "slug": "cross-validation",
   "name": "Cross-validation",
-  "description": "Cross-validation estimates how well a model will perform on data it has not seen, and how much that estimate depends on the particular data used. The dataset is divided into k parts called folds, the model is trained on all but one fold and scored on the held-out fold, and this repeats until every fold has served as the held-out set once. The scores are averaged to give a performance estimate, and their spread gives a rough indication of how much the result depends on which data the model was trained on. Common variants are stratified cross-validation, where each fold keeps the overall class proportions, and leave-one-out, where each fold is a single example. A large gap between training scores and held-out scores points to overfitting, where a model has learned quirks of its training data that do not carry over to new data.",
+  "description": "Cross-validation estimates how well models built in a particular way will perform on data they have not seen, by training and testing several of them on different parts of one dataset. The dataset is divided into k parts called folds, a model is trained on all but one fold and scored on the held-out fold, and this repeats until every fold has been held out once, so the method needs the training data and the ability to retrain. The average score is the performance estimate, the spread gives a rough indication of how much the result depends on the training data, and a large gap between training and held-out scores points to overfitting, where a model has learned quirks of its training data that do not carry over to new data. The estimate describes models built in this way, not one finished model, so the final model still needs a check on separate data. Common variants are stratified cross-validation, where each fold keeps the overall class proportions, and leave-one-out, where each fold is a single example.",
   "assurance_goals": [
     "Reliability"
   ],
   "tags": [
     "applicable-models/architecture/model-agnostic",
     "applicable-models/paradigm/supervised",
-    "applicable-models/requirements/black-box",
     "data-requirements/access-to-training-data",
     "data-requirements/labelled-data",
     "data-type/any",
     "evidence-type/quantitative-metric",
-    "expertise-needed/ml-engineering",
-    "expertise-needed/statistics",
     "technique-type/testing",
     "assurance-goal-category/reliability",
     "assurance-goal-category/reliability/performance-assessment",
     "lifecycle-stage/model-development",
-    "lifecycle-stage/model-development/model-testing-and-validation"
+    "lifecycle-stage/model-development/model-testing-and-validation",
+    "applicable-models/requirements/white-box",
+    "expertise-needed/ml-engineering",
+    "expertise-needed/statistics"
   ],
   "example_use_cases": [
     {
@@ -28,11 +28,11 @@
     },
     {
       "goal": "Reliability",
-      "description": "A bank's fraud team compares three candidate classifiers by running the same stratified 10-fold cross-validation on a year of labelled transactions, so every candidate is scored on identical folds and the rare fraud cases are spread evenly across them. They select the model with the best mean recall at a fixed false-alarm rate and drop any candidate whose fold-to-fold scores vary widely."
+      "description": "A bank's identity team compares three candidate classifiers for spotting forged identity documents, using one image per customer from a single collection exercise. It runs the same stratified 10-fold cross-validation for each, so every candidate is scored on identical folds and the rare forgeries are spread evenly across them. It selects the model with the best mean recall (share of forgeries caught) at a fixed false-alarm rate, then confirms the result on documents set aside beforehand."
     },
     {
       "goal": "Reliability",
-      "description": "A materials-science group has only 120 labelled samples from costly experiments. Instead of trusting one train-test split, it repeats 5-fold cross-validation with different random splits and reports the spread of the accuracy estimate, which decides whether the model is reliable enough to guide the next round of experiments."
+      "description": "A materials-science group has only 120 labelled samples from costly experiments. Instead of trusting one train-test split, it repeats 5-fold cross-validation with different random splits and reports the mean accuracy and its spread. Because the spread understates the uncertainty with so few samples, the group uses the result only to decide whether the model is worth testing in the next round of experiments, and relies on it only if its predictions hold for those new samples."
     }
   ],
   "limitations": [
@@ -46,7 +46,7 @@
       "description": "Ignores time order. Training on later records and testing on earlier ones lets future information leak into the estimate and flatters the model. For time-ordered data, use an evaluation that always tests on data later than the training data, such as rolling-origin evaluation."
     },
     {
-      "description": "Anything learned from the data must be fitted inside each training fold, including scaling, feature selection and hyperparameter tuning. Done once on the full dataset beforehand, it leaks test-fold information and inflates the scores. Tuning and reporting on the same folds is also optimistic, so nested cross-validation is needed for both."
+      "description": "Anything learned from the data must be fitted inside each training fold, including scaling, feature selection and hyperparameter tuning (trying model settings and keeping the best). Done once on the full dataset beforehand, it leaks test-fold information and inflates the scores. Tuning and reporting on the same folds is also optimistic. Nested cross-validation avoids this: a second cross-validation inside each training set chooses the settings, and the held-out fold is used only for scoring."
     },
     {
       "description": "A score from a small sample is imprecise, and the spread across folds understates the true uncertainty. In one neuroimaging study, error bars on a cross-validated score were roughly plus or minus 10% with 100 samples, so a small gain between two models can be noise."
@@ -113,28 +113,30 @@
   "complexity_rating": 2,
   "computational_cost_rating": 3,
   "related_techniques": [
-    "bootstrap-confidence-intervals-for-evaluation-metrics"
+    "rolling-origin-evaluation",
+    "external-validation-study",
+    "area-under-precision-recall-curve"
   ],
   "sample_claims": [
     {
       "assuranceGoal": "reliability",
       "domain": "general",
-      "text": "Across ten stratified folds, the model's AUC varied by no more than 0.03 around its mean, so the reported performance does not depend on which records were held out."
+      "text": "On cases they were not trained on, models built by the classifier's training method reach an AUC (how well they rank positive cases above negative ones) of at least 0.85 on average."
     },
     {
       "assuranceGoal": "reliability",
       "domain": "finance",
-      "text": "The fraud detection model's recall on fraudulent transactions stays within the agreed band in every fold of the historical data, with no fold below the minimum acceptable recall."
+      "text": "The forged-document classifier's training method produces models that find at least 90% of forgeries from customers they were not trained on when they wrongly flag 2% of genuine documents."
     },
     {
       "assuranceGoal": "reliability",
       "domain": "healthcare",
-      "text": "With all preprocessing and feature selection fitted inside each training fold, repeated cross-validation shows the readmission model's performance estimate is not inflated by information from the test folds."
+      "text": "On average, a model trained by the readmission pipeline finds more of the patients readmitted within 30 days than the hospital's present points score does when each flags 10% of patients."
     },
     {
       "assuranceGoal": "reliability",
       "domain": "healthcare",
-      "text": "The readmission-risk model shows no sign of overfitting, with held-out scores on every fold within the agreed margin of its training score."
+      "text": "For new patients at the same hospitals, the readmission-risk training method's models have an AUC (how well they rank patients by risk) no more than 0.03 below their AUC for training patients."
     }
   ]
 }

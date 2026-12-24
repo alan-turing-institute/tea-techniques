@@ -1,7 +1,7 @@
 {
   "slug": "ridge-regression-surrogates",
   "name": "Ridge Regression Surrogates",
-  "description": "A ridge regression surrogate approximates a complex model with a linear equation fitted to the complex model's own predictions. The complex model is run on a set of inputs, and ridge regression, a linear model with a penalty that keeps coefficients stable when features are correlated, is fitted to reproduce its outputs. Each coefficient then shows roughly how far a feature moves the complex model's output, averaged over those inputs. Fidelity, often reported as R-squared (the share of the model's variation the surrogate reproduces on held-out inputs), shows how far the coefficients can be trusted. They describe the complex model, not the real world.",
+  "description": "A ridge regression surrogate approximates a complex model with a linear equation, a weighted sum of the input features, fitted to the complex model's own predictions. The complex model is run on a set of inputs, and ridge regression, a linear model with a penalty that limits how widely the weights (called coefficients) swing when features are correlated, is fitted to reproduce its outputs. Each coefficient is then read as roughly how far a feature moves the complex model's output, averaged over those inputs, and describes the model, not the real world. Fidelity is how closely the surrogate copies the model, often reported as R-squared: the share of the model's variation it reproduces on held-out inputs, which were not used to fit it. A low value rules the coefficients out, but a high value does not make each one reliable, because correlated features share weight.",
   "assurance_goals": [
     "Explainability",
     "Transparency"
@@ -10,26 +10,25 @@
     "assurance-goal-category/explainability",
     "assurance-goal-category/explainability/surrogate-models/global-surrogates",
     "assurance-goal-category/explainability/explains/feature-importance",
-    "assurance-goal-category/explainability/explains/decision-boundaries",
     "assurance-goal-category/explainability/property/fidelity",
     "assurance-goal-category/explainability/property/comprehensibility",
     "assurance-goal-category/transparency",
     "assurance-goal-category/transparency/decision-reasons",
     "data-requirements/no-special-requirements",
     "data-type/tabular",
-    "evidence-type/structured-output",
-    "expertise-needed/ml-engineering",
     "explanatory-scope/global",
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/model-testing-and-validation",
     "technique-type/algorithmic",
     "applicable-models/architecture/model-agnostic",
-    "applicable-models/requirements/black-box"
+    "applicable-models/requirements/black-box",
+    "expertise-needed/statistics",
+    "evidence-type/quantitative-metric"
   ],
   "example_use_cases": [
     {
       "goal": "Explainability",
-      "description": "A model-risk team at a bank fits a ridge surrogate to a gradient-boosted credit-scoring model's scores on a held-out sample, reports how closely the surrogate reproduces them, and uses the standardised coefficients to brief the model-risk committee on which inputs drive scores overall."
+      "description": "A model-risk team at a bank fits a ridge surrogate to a gradient-boosted credit-scoring model's scores on one sample of applications, and reports how closely it reproduces the scores on a second, held-out sample. It first puts all inputs on a common scale, so that the coefficients can be compared (standardised coefficients), and reads correlated inputs as a group. It uses the results to brief the model-risk committee on which groups of inputs drive scores overall."
     },
     {
       "goal": "Explainability",
@@ -37,7 +36,7 @@
     },
     {
       "goal": "Explainability",
-      "description": "An energy company's forecasting team fits a ridge surrogate to a neural-network load forecaster using a year of hourly weather and calendar inputs, and reads the standardised coefficients to confirm that temperature and time of day dominate. A low R-squared during heatwaves leads the team to record that the surrogate does not describe the model in that regime."
+      "description": "An energy company's forecasting team fits a ridge surrogate to a neural-network load forecaster using a year of hourly weather and calendar inputs. Demand rises in both cold and hot weather, so temperature is entered as separate heating and cooling terms, and each hour has its own term. Read as groups, the standardised coefficients confirm that temperature and time of day dominate. A low R-squared during heatwaves leads the team to record that the surrogate does not describe the model then."
     },
     {
       "goal": "Transparency",
@@ -46,7 +45,7 @@
   ],
   "limitations": [
     {
-      "description": "A linear surrogate cannot represent interactions or thresholds. Where the complex model relies on them, the surrogate fits its predictions poorly and its coefficients describe a different model. Report held-out R-squared and treat a low value as a failed surrogate."
+      "description": "A linear surrogate cannot represent interactions or thresholds unless they are added as terms of their own. Where the complex model relies on them, the surrogate fits its predictions poorly and its coefficients describe a different model. Report held-out R-squared and treat a low value as a failed surrogate."
     },
     {
       "description": "A good average fit can hide poor fit in parts of the input space, such as rare groups or extreme values, so the coefficients may be wrong for exactly the cases that matter. Check fidelity within subgroups and near decision boundaries."
@@ -55,7 +54,7 @@
       "description": "There is no agreed fidelity level above which a surrogate can be trusted. Whether 50%, 80% or 99% of variance explained is enough depends on the use, so the reviewer has to set and justify a cut-off."
     },
     {
-      "description": "Ridge shrinks every coefficient and shares weight between correlated features. Coefficient sizes depend on the penalty strength and on feature scaling, so compare them only after standardising the features, and report the penalty used."
+      "description": "Ridge pulls the coefficients towards zero overall and shares weight between correlated features. A feature the complex model ignores can get a sizeable coefficient because it is correlated with one the model uses, even when R-squared is high. Sizes also depend on the penalty strength and on feature scaling. Standardise the features, report the penalty used, and read correlated features as a group."
     },
     {
       "description": "The surrogate explains the complex model's behaviour on the sampled inputs, not the real-world link between features and outcomes. Reading its coefficients as causes, or as evidence about the data, will mislead."
@@ -101,31 +100,33 @@
   "complexity_rating": 3,
   "computational_cost_rating": 2,
   "related_techniques": [
+    "local-interpretable-model-agnostic-explanations",
+    "coefficient-magnitudes-in-linear-models",
     "rulefit"
   ],
   "sample_claims": [
     {
-      "text": "A ridge surrogate reproduces the credit model's scores on held-out applications with an R-squared of at least 0.9, and its five largest standardised coefficients identify the inputs that drive scores overall.",
+      "text": "A weighted sum of its inputs reproduces at least 90% of the variation in the credit model's scores for new applications.",
       "domain": "finance",
       "assuranceGoal": "explainability"
     },
     {
-      "text": "The surrogate of the readmission-risk model reproduces the model's predictions closely within every age band tested, so its coefficients describe the model's behaviour for each of those bands.",
+      "text": "The linear summary of the readmission-risk model given to clinicians puts at least 98% of patients over 80 in the same risk band as the model does.",
       "domain": "healthcare",
       "assuranceGoal": "explainability"
     },
     {
-      "text": "The demand-forecasting model depends mainly on temperature and time of day overall, as shown by a linear surrogate whose fit to the model has been measured, with the lower fit during heatwaves reported as a limit.",
+      "text": "Temperature and time of day alone are enough to reproduce at least 80% of the variation in the demand-forecasting model's output over a full year.",
       "domain": "energy",
       "assuranceGoal": "explainability"
     },
     {
-      "text": "Where the linear surrogate's fit to the model falls below the stated threshold, the model is recorded as not summarised by a linear surrogate, and no coefficient is cited as an explanation of it.",
+      "text": "Every input that the project's model documentation describes as raising the model's output does raise it on average.",
       "domain": "general",
       "assuranceGoal": "explainability"
     },
     {
-      "text": "The regulator holds the pricing model's ridge surrogate with its held-out R-squared and a table of each feature's contribution to a sample of quotes, and can check the stated drivers against the model's outputs.",
+      "text": "The pricing documentation that the insurer gives the regulator lists the pricing model's rating factors in order of how strongly they move its quotes.",
       "domain": "insurance",
       "assuranceGoal": "transparency"
     }

@@ -2,14 +2,14 @@
   "tag": {
     "name": "lifecycle-stage/system-deployment/model-updating-or-deprovisioning",
     "slug": "lifecycle-stage-system-deployment-model-updating-or-deprovisioning",
-    "count": 6,
+    "count": 11,
     "category": "lifecycle-stage"
   },
   "techniques": [
     {
       "slug": "platt-scaling",
       "name": "Platt Scaling",
-      "description": "Platt scaling turns a classifier's raw scores into calibrated probabilities, meaning that among the cases given a probability of 0.3, about 30 per cent turn out to be positive. It was introduced for support vector machines, whose outputs are distances from a decision boundary rather than probabilities, and applies to any binary classifier that produces a real-valued score. After the classifier is trained, a two-parameter logistic (sigmoid) curve, P(y = 1 | f) = 1 / (1 + exp(A·f + B)), is fitted by maximum likelihood to map each score f to a probability, using labelled cases the classifier was not trained on, taken from a held-out set or from cross-validation folds. The fitted curve is strictly monotonic, so the order of cases and ranking measures such as the area under the ROC curve (how well the scores separate the two classes) are unchanged; only the probability attached to each case moves. The output is a recalibrated model, assessed before and after with a reliability diagram (predicted probability plotted against observed frequency) and with the Brier score or log loss (two measures of how far predicted probabilities fall from what happened).",
+      "description": "Platt scaling turns a classifier's raw scores into calibrated probabilities, meaning that among cases given a probability of 0.3, about 30 per cent turn out positive. It was introduced for support vector machines, whose outputs are distances from a decision boundary, and applies to any binary classifier with a real-valued score. After training, a two-parameter logistic (sigmoid) curve, P(y = 1 | f) = 1 / (1 + exp(A·f + B)), is fitted by maximum likelihood to map each score f to a probability, using labelled cases the classifier was not trained on; a model's own probabilities can first be converted to log-odds, log(p / (1 - p)), which lets the curve correct more kinds of error. One fitted curve keeps the order of cases, so the area under the ROC curve (how well the scores separate the two classes) is unchanged, but averaging several models and curves from cross-validation can alter it. The output is a recalibrated model, compared with the original on further unseen cases using a reliability diagram (predicted probability plotted against observed frequency) and the Brier score or log loss (two measures of how far predicted probabilities fall from what happened).",
       "assurance_goals": [
         "Reliability",
         "Transparency"
@@ -31,11 +31,12 @@
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning"
+        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning",
+        "data-requirements/labelled-data"
       ],
       "example_use_cases": [
         {
-          "description": "A retail bank's credit-risk team finds that its gradient-boosted default model ranks applicants well but squeezes predicted default probabilities towards the middle of the range. Before the probabilities feed expected-loss provisioning, the team fits Platt scaling on a held-out year of loan outcomes and checks on a reliability diagram that predicted and observed default rates agree in every score decile.",
+          "description": "A retail bank's credit-risk team finds that its gradient-boosted default model ranks applicants well but squeezes predicted default probabilities towards the middle of the range. Before the probabilities feed expected-loss provisioning, the team fits Platt scaling on one held-out year of loan outcomes. It then checks on a reliability diagram for the following year, which was not used to fit the curve, that predicted and observed default rates agree in every score decile.",
           "goal": "Reliability"
         },
         {
@@ -45,16 +46,16 @@
       ],
       "limitations": [
         {
-          "description": "The sigmoid shape is an assumption. It corrects the S-shaped distortion typical of support vector machines and boosted trees, whose probabilities bunch towards the middle, but not the reverse distortion of overconfident models such as naive Bayes, whose probabilities pile up near 0 and 1. Where the reliability diagram shows that pattern, a flexible method such as isotonic regression is needed."
+          "description": "The curve has a fixed shape, and what it can correct depends on its input. Fitted to raw probabilities, it suits models whose probabilities bunch towards the middle, as those of some boosted trees do, but can make overconfident ones, such as naive Bayes, worse. Fitted to log-odds, as scikit-learn does from version 1.10, it can correct both. Check which input your software uses. If the reliability diagram still shows errors, isotonic regression is more flexible but needs more data."
         },
         {
-          "description": "It works best when the classifier's scores for the two classes are spread in a similar way (roughly normal with equal variance). In highly imbalanced problems the scores of the two classes do not have equal spread, so the sigmoid can be a poor match for the data."
+          "description": "It works best when the classifier's scores for the two classes are spread in a similar way (roughly normal with equal variance). In highly imbalanced problems, where one outcome is much rarer than the other, the scores of the two classes do not have equal spread, so the sigmoid can be a poor match for the data. The scikit-learn guide gives no cut-off for this, so check the reliability diagram on unseen cases."
         },
         {
           "description": "The curve should be fitted on labelled cases that played no part in training. The classifier separates its own training data better than new data, so a curve fitted to training scores overstates confidence in use; the cost is a held-out calibration set taken from scarce labelled data, or cross-validation with several model fits."
         },
         {
-          "description": "A single curve fitted across the whole population does not make the model calibrated within each subgroup. In a deployed malnutrition-risk model, recalibration improved calibration within each race and sex group, yet intercepts and slopes still differed significantly between Black and White patients. Fitting a curve per group needs group membership at prediction time, which may be unavailable or unlawful to use, and enough labelled cases in every group."
+          "description": "A single curve fitted across the whole population may not leave the model calibrated within each subgroup. In a deployed malnutrition-risk model, recalibration helped each race and sex group. Calibration intercepts and slopes still differed significantly between Black and White patients, but measures of the gap between predicted and observed risk did not. A curve per group needs group membership at prediction time, which may be unavailable or unlawful to use, and enough labelled cases in each."
         },
         {
           "description": "Recalibration changes every probability, so a decision threshold chosen on the raw scores no longer flags the same cases. After logistic recalibration of a deployed malnutrition-risk model, specificity rose from 0.74 to 0.93 and sensitivity fell from 0.75 to 0.35, so the cut-off has to be reset against the cost of each kind of error and the downstream process checked again."
@@ -122,52 +123,198 @@
       ],
       "sample_claims": [
         {
-          "text": "After Platt scaling on a held-out year of loan outcomes, the default model's predicted probabilities agree with observed default rates in every score decile, within the tolerance set in the model risk policy.",
+          "text": "In each tenth of loans ranked by predicted risk, the number that default within 12 months is between 0.8 and 1.2 times the number the default model predicts.",
           "assuranceGoal": "reliability",
           "domain": "finance"
         },
         {
-          "text": "After Platt scaling, the defect classifier's log loss on the held-out test set is lower than before, and its reliability diagram shows predicted defect rates within the tolerance set in the quality plan.",
+          "text": "The defect classifier's recalibrated probabilities fall closer to what inspection finds on new parts, measured by log loss, than its original ones.",
           "assuranceGoal": "reliability",
           "domain": "manufacturing"
         },
         {
-          "text": "Each flagged claim is shown to caseworkers with a probability calibrated against held-out review outcomes, and the calibration curve and its meaning are published in the caseworker guidance, so a displayed 30 per cent corresponds to roughly 30 in 100 similar claims needing correction.",
+          "text": "The probability shown beside each flagged claim can be recomputed from the model's raw score with the two numbers published in the caseworker guidance.",
           "assuranceGoal": "transparency",
           "domain": "public sector"
         }
       ]
     },
     {
-      "slug": "machine-unlearning",
-      "name": "Machine Unlearning",
-      "description": "Machine unlearning removes the influence of specific training records from a trained model, so that the model behaves as if it had never seen them. It is used when someone withdraws consent or asks for deletion, for example under the right to erasure (the 'right to be forgotten') in data protection law, and retraining from scratch would be too slow or costly. Exact methods, such as sharded training, split the data into parts that each train their own sub-model, so a deletion means retraining only the sub-model that used those records, which gives a result statistically the same as retraining without them. Approximate methods instead edit the trained model directly to reduce the records' influence, which is faster but gives weaker assurance, and certified methods add a formal bound on how much influence can remain.",
+      "slug": "continual-learning-stability-testing",
+      "name": "Continual Learning Stability Testing",
+      "description": "Continual learning stability testing checks whether a model that is updated over time keeps what it learned earlier. After each update the model is scored on a test set for every task in the sequence, where a task is one distinct thing to learn, such as a new category or the same job on a different kind of data. Two scores are common: backward transfer, the average change in accuracy on earlier tasks (a large fall is called catastrophic forgetting), and forward transfer, accuracy on a task the model has not yet been trained on, compared with an untrained model. Scoring only at the end of each update can hide a sharp but temporary drop, so stricter tests also score the model during training and report its worst result. The scores can also show whether methods meant to protect old knowledge, such as replaying stored examples of earlier data or penalising changes to the weights that matter for earlier tasks, are working.",
       "assurance_goals": [
-        "Privacy",
-        "Transparency"
+        "Reliability",
+        "Safety"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
         "applicable-models/architecture/neural-networks",
-        "applicable-models/requirements/white-box",
-        "applicable-models/requirements/model-internals",
+        "applicable-models/requirements/black-box",
+        "assurance-goal-category/reliability",
+        "assurance-goal-category/reliability/robustness",
+        "assurance-goal-category/safety",
+        "assurance-goal-category/safety/verification",
+        "data-requirements/labelled-data",
+        "data-type/any",
+        "evidence-type/quantitative-metric",
+        "expertise-needed/ml-engineering",
+        "technique-type/testing",
+        "lifecycle-stage/model-development",
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "lifecycle-stage/system-deployment",
+        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning"
+      ],
+      "example_use_cases": [
+        {
+          "goal": "Reliability",
+          "description": "A trust-and-safety team trains its abuse classifier further each month on that month's reported content alone. After every update it scores the model on the held-out test set for each earlier abuse type and plots each type's score across all the updates so far. When detection of an early type has slipped a little month after month, though never enough to stop one release, the team adds stored examples of that type to the next month's training."
+        },
+        {
+          "goal": "Safety",
+          "description": "A hospital team lets a triage model keep learning from new cases while it is in use. Because users meet any dip as it happens, the team scores the model on its urgent conditions at regular points during each update, not only at the end, and stops the update if the lowest score falls below the agreed floor."
+        },
+        {
+          "goal": "Reliability",
+          "description": "A bank updates its fraud model weekly on newly confirmed cases. To see whether replaying stored examples of older fraud actually protects detection of old patterns, the team runs the same update with and without replay and compares how well each version still catches each earlier fraud type."
+        },
+        {
+          "goal": "Safety",
+          "description": "A factory's camera-based hazard detector is trained further on the hazards of each new machine as it is installed. After each round, the safety engineer scores it on stored test images for every hazard learned in an earlier round and works out how far detection of each has fallen since it was first learned. If any is below its safety limit, the detector is retrained on images of all the hazards together, and it is scored again on every hazard before it is used."
+        }
+      ],
+      "limitations": [
+        {
+          "description": "Every update means scoring the model on a test set for each earlier task, so total cost grows with the number of tasks as well as the number of updates. Old test sets also have to be kept, which can conflict with data-retention rules, and scoring only a sample of tasks cannot detect forgetting in the rest."
+        },
+        {
+          "description": "Scores taken only at the end of each update can miss a sharp, temporary drop on earlier tasks while the model is still learning. This matters for a system that stays in service during training, because users meet the dip. Catching it needs repeated scoring during training, which adds to the cost."
+        },
+        {
+          "description": "Stability scores measure only one side of the stability-plasticity trade-off. A model can score perfectly on earlier tasks by refusing to learn anything new, so results must be read alongside accuracy on the new tasks."
+        },
+        {
+          "description": "Deciding how much forgetting is acceptable depends on the application, and the test cannot settle it. A threshold set too tight blocks adaptation to changing conditions, and one set too loose lets real losses through."
+        },
+        {
+          "description": "Results hold only for the sequence of tasks tested. How much a model forgets depends on how different consecutive tasks are, so a sequence of very similar tasks can understate forgetting. Backward and forward transfer also need clear breaks between tasks. Where data drifts gradually, forgetting can instead be measured as the largest drop in score within a sliding window of evaluations. Every version needs labelled test data for what was learned earlier."
+        }
+      ],
+      "resources": [
+        {
+          "title": "Evaluation module — Avalanche API documentation (version 0.6.0)",
+          "url": "https://avalanche-api.continualai.org/en/v0.6.0/evaluation.html",
+          "source_type": "documentation",
+          "citationKey": "EvaluationModuleAvalanche"
+        },
+        {
+          "title": "Avalanche: an End-to-End Library for Continual Learning",
+          "url": "https://github.com/ContinualAI/avalanche",
+          "source_type": "software_package",
+          "publication_date": "2021",
+          "citationKey": "lomonacoAvalancheEndtoEndLibrary2021",
+          "abstract": "Avalanche: an End-to-End Library for Continual Learning based on PyTorch."
+        },
+        {
+          "title": "Continual evaluation for lifelong learning: Identifying the stability gap",
+          "url": "https://arxiv.org/abs/2205.13452",
+          "source_type": "technical_paper",
+          "authors": [
+            "Matthias De Lange",
+            "Gido van de Ven",
+            "Tinne Tuytelaars"
+          ],
+          "publication_date": "2022-05-26",
+          "citationKey": "delangeContinualEvaluationLifelong2022",
+          "abstract": "Time-dependent data-generating distributions have proven to be difficult for gradient-based training of neural networks, as the greedy updates result in catastrophic forgetting of previously learned knowledge. Despite the progress in the field of continual learning to overcome this forgetting, we show that a set of common state-of-the-art methods still suffers from substantial forgetting upon starting to learn new tasks, except that this forgetting is temporary and followed by a phase of performance recovery. We refer to this intriguing but potentially problematic phenomenon as the stability gap. The stability gap had likely remained under the radar due to standard practice in the field of evaluating continual learning models only after each task. Instead, we establish a framework for continual evaluation that uses per-iteration evaluation and we define a new set of metrics to quantify worst-case performance. Empirically we show that experience replay, constraint-based replay, knowledge-distillation, and parameter regularization methods are all prone to the stability gap; and that the stability gap can be observed in class-, task-, and domain-incremental learning benchmarks. Additionally, a controlled experiment shows that the stability gap increases when tasks are more dissimilar. Finally, by disentangling gradients into plasticity and stability components, we propose a conceptual explanation for the stability gap."
+        },
+        {
+          "title": "Gradient Episodic Memory for Continual Learning",
+          "url": "https://arxiv.org/abs/1706.08840",
+          "source_type": "technical_paper",
+          "authors": [
+            "David Lopez-Paz",
+            "Marc'Aurelio Ranzato"
+          ],
+          "publication_date": "2017/06/26",
+          "citationKey": "lopez-pazGradientEpisodicMemory2017",
+          "abstract": "One major obstacle towards AI is the poor ability of models to solve new problems quicker, and without forgetting previously acquired knowledge. To better understand this issue, we study the problem of continual learning, where the model observes, once and one by one, examples concerning a sequence of tasks. First, we propose a set of metrics to evaluate models learning over a continuum of data. These metrics characterize models not only by their test accuracy, but also in terms of their ability to transfer knowledge across tasks. Second, we propose a model for continual learning, called Gradient Episodic Memory (GEM) that alleviates forgetting, while allowing beneficial transfer of knowledge to previous tasks. Our experiments on variants of the MNIST and CIFAR-100 datasets demonstrate the strong performance of GEM when compared to the state-of-the-art."
+        },
+        {
+          "title": "Evaluation (Avalanche From Zero to Hero tutorial, part 5)",
+          "url": "https://avalanche.continualai.org/from-zero-to-hero-tutorial/05_evaluation",
+          "source_type": "tutorial",
+          "citationKey": "EvaluationAvalancheZero",
+          "abstract": "Automatic Evaluation with Pre-implemented Metrics"
+        },
+        {
+          "title": "Development and validation of deep continual learning model to sequentially learn multiple clinical prediction tasks for ICU patients",
+          "url": "https://doi.org/10.1016/j.artmed.2025.103319",
+          "source_type": "application_paper",
+          "authors": [
+            "Zhixuan Zeng",
+            "Yang Liu",
+            "Shuo Yao",
+            "Xu Cai",
+            "Wenbin Nan",
+            "Yiyang Xie",
+            "Xun Gong"
+          ],
+          "publication_date": "2026-2",
+          "citationKey": "zengDevelopmentValidationDeep2026",
+          "abstract": "BACKGROUND ICU patients often suffer from critical and complex condition, and multiple potential risks should be monitored to provide them comprehensive care. However, no study proposes continual learning (CL) model that can effectively solve multiple clinical prediction tasks without catastrophic forgetting. This study proposes three deep CL models for ICU patients. METHODS Three public ICU databases were employed. The included patients from MIMIC-III and MIMIC-IV were divided into eight task sets, and the patients from eICU-CRD composed the test set. We propose three CL models (CL_1, CL_2, CL_3) to sequentially learn eight prediction tasks on the eight task sets, and then externally validate them on the test set. We compare our models to three representative baseline CL models and the single-task (ST) and multi-task (MT) model. We train all the CL models under different orders, and evaluate their prediction performance by multiple metrics and their memory ability by backward transfer (BWT). We also analyzed the effect of previously learned tasks on learning new tasks. RESULTS Our three CL models had comparable or slightly weaker performance compared to ST and MT model on the eight tasks. They effectively mitigated catastrophic forgetting, and their performance is robust to different training orders. CL_2 and CL_3 even have improved performance on the current task after learning some previous tasks. Our three CL models outperformed the baseline CL models in most experiments. CONCLUSIONS Our CL models are promising to sequentially learn multiple clinical prediction tasks for ICU patients. The CL_2 and CL_3 show the ability of utilizing information of previous tasks to improve learning new tasks. More new datasets and tasks are still needed to further verify the validity of the CL models."
+        }
+      ],
+      "related_techniques": [
+        "regression-testing-on-a-fixed-evaluation-set"
+      ],
+      "sample_claims": [
+        {
+          "text": "At every saved checkpoint of an update, the diagnosis model detects at least 90% of cases of each condition it learned earlier.",
+          "domain": "healthcare",
+          "assuranceGoal": "safety"
+        },
+        {
+          "text": "With stored posts replayed during an update, the moderation model's detection rate for each earlier violation category falls by no more than 2 percentage points.",
+          "domain": "general",
+          "assuranceGoal": "reliability"
+        },
+        {
+          "text": "For every older fraud pattern, the fraud model catches a share of cases no more than 2 percentage points below the share it caught when it first learned the pattern.",
+          "domain": "finance",
+          "assuranceGoal": "reliability"
+        },
+        {
+          "text": "By the end of each update, the industrial monitoring model detects at least 90% of cases of each hazard that the update added.",
+          "domain": "manufacturing",
+          "assuranceGoal": "safety"
+        }
+      ]
+    },
+    {
+      "slug": "machine-unlearning",
+      "name": "Sharded Training for Machine Unlearning",
+      "description": "Sharded training, known as SISA (sharded, isolated, sliced and aggregated), is a machine unlearning method: it lets a chosen training record's influence be removed from a model without retraining all of it. It is used when someone withdraws consent or asks for deletion, for example under the right to erasure (the 'right to be forgotten') in data protection law, and retraining the whole model each time would be too slow or costly. It has to be set up before any request arrives. The training data is split into separate parts, called shards, and each shard trains its own sub-model, which shares nothing with the others. Each sub-model receives its shard in slices, added one at a time, and a checkpoint (a saved copy) is kept before each slice is added. The system combines the sub-models' answers, for example by majority vote. When a record must go, only the sub-model that used it is retrained without it, starting from the last checkpoint made before that record was first used. The result is statistically the same as if this sharded training had never included the record, whereas many methods that edit a trained model directly can only approximate this.",
+      "assurance_goals": [
+        "Privacy"
+      ],
+      "tags": [
+        "applicable-models/architecture/model-agnostic",
+        "applicable-models/architecture/neural-networks",
         "assurance-goal-category/privacy",
-        "assurance-goal-category/privacy/exposure-reduction",
-        "assurance-goal-category/transparency",
-        "assurance-goal-category/transparency/audit-trail",
+        "assurance-goal-category/privacy/formal-guarantee",
         "data-requirements/access-to-training-data",
         "data-type/any",
         "evidence-type/quantitative-metric",
         "evidence-type/model-artefact",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/regulatory-compliance",
-        "expertise-needed/statistics",
-        "expertise-needed/privacy-engineering",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/system-deployment",
         "technique-type/algorithmic",
-        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning"
+        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/privacy-engineering",
+        "lifecycle-stage/model-development/model-selection-and-training"
       ],
       "example_use_cases": [
         {
@@ -176,85 +323,36 @@
         },
         {
           "goal": "Privacy",
-          "description": "A hospital withdraws a patient's records from a readmission-risk model after the patient withdraws consent for research use, retraining only the shard that contained them. The research governance board uses the retraining log to decide whether the model can stay in use."
+          "description": "A hospital that keeps each patient's records in a single shard withdraws one patient's records from a readmission-risk model after the patient withdraws consent for research use, retraining only the sub-model that had used them. The research governance board uses the retraining log to decide whether the model can stay in use."
         },
         {
           "goal": "Privacy",
-          "description": "A lender removes a former customer's transaction history from its credit-risk model after the customer withdraws consent for analytics use. The model risk team decides whether a faster approximate update is acceptable or whether the affected shard must be retrained exactly."
-        },
-        {
-          "goal": "Transparency",
-          "description": "A financial institution records the withdrawn transaction-record identifiers, affected constituent models and retraining checkpoints in its SISA workflow. Reviewers use this update history to inspect the scope of the completed unlearning operation."
+          "description": "A lender that keeps each customer's records in a single shard removes a former customer's transaction history from its credit-risk model after the customer withdraws consent for analytics use, retraining the one sub-model that used it. After each round of deletions the model risk team compares accuracy with the agreed minimum, and decides whether to keep going or to split the data again and retrain every sub-model."
         }
       ],
       "limitations": [
         {
-          "description": "Exact unlearning for deep neural networks gives limited savings over full retraining: sharded training sped unlearning up by only 1.36 times on ImageNet-scale classification in the SISA paper. For very large foundation models, even storing the checkpoints needed for partial retraining can be infeasible, which limits exact methods to smaller models."
+          "description": "Sharded training trades speed against accuracy, as each sub-model sees only part of the data. In the paper that introduced it, deletions were 4.63 times faster than full retraining on purchase data, but 1.36 times on ImageNet images, where top-five accuracy fell by 19.45 percentage points; starting from a pre-trained model kept the loss under 1 point on another task. The gain ends once a batch of deletions exceeds about three times the number of shards. Recheck accuracy after deletions."
         },
         {
-          "description": "Approximate methods can leave residual influence from the removed data in the model, and their guarantees are weaker or only probabilistic. That matters when a regulator or the data subject expects genuine erasure, because the result cannot be shown to match a model retrained without the data."
+          "description": "The guarantee covers only what each sub-model learned from its own shard. Values worked out from the whole dataset, such as averages used to scale the inputs, carry a trace of the record into every sub-model, so each shard needs its own. A second copy of the record, or a combining step trained on the data, must be dealt with too. The guarantee can also fail when deletion requests are prompted by what the published model showed (Gupta et al., 2021)."
         },
         {
           "description": "Unlearning is hard to verify from outside. There is no direct way to measure one record's influence on a model's weights, so the data subject must largely trust the provider's procedure, and membership inference tests can detect leakage but cannot prove removal."
         },
         {
-          "description": "Removing many records, or records the model relies on, can lower accuracy, and sharded exact methods lose accuracy because each sub-model sees only part of the data, most on complex tasks. Teams with frequent deletion requests need to monitor accuracy after each round."
+          "description": "Removing a record can expose it. Somebody who can use both the old and the new model can compare them. Chen et al. (2021) could often tell from this whether a given record had been removed, though less well with sharded training, and Bertran et al. (2024) recovered removed records almost perfectly from linear regression models. Delete the old model, do not give both to the same people, and consider differential privacy."
         },
         {
-          "description": "Exact approaches such as sharded training must be built into the training pipeline before the model is first trained, and most methods need white-box access to weights and training data. A model already trained without them, or a third-party model, can only be retrained or approximately edited."
+          "description": "Sharded training must be built into the training pipeline before the model is first trained. It also needs the training data, a record of which shard and slice used each item, and storage for every checkpoint. A model already trained without it, or a third-party model, must usually be retrained in full or edited by approximate methods, which may leave some of the record's influence behind."
         }
       ],
       "resources": [
         {
-          "title": "OpenUnlearning documentation: running experiments",
-          "url": "https://github.com/locuslab/open-unlearning/blob/main/docs/experiments.md",
-          "source_type": "documentation",
-          "citationKey": "OpenUnlearningDocumentationRunning",
-          "abstract": "[NeurIPS D&B '25] The one-stop repository for LLM unlearning - locuslab/open-unlearning"
-        },
-        {
-          "title": "OpenUnlearning (locuslab/open-unlearning)",
-          "url": "https://github.com/locuslab/open-unlearning",
+          "title": "Machine Unlearning with SISA (cleverhans-lab/machine-unlearning)",
+          "url": "https://github.com/cleverhans-lab/machine-unlearning",
           "source_type": "software_package",
-          "publication_date": "2026-10-07T11:43:26Z",
-          "citationKey": "OpenUnlearningLocuslabOpenunlearning2026",
-          "abstract": "[NeurIPS D&B '25] The one-stop repository for LLM unlearning"
-        },
-        {
-          "title": "Digital forgetting in large language models: A survey of unlearning methods",
-          "url": "https://doi.org/10.1007/s10462-024-11078-6",
-          "source_type": "technical_paper",
-          "authors": [
-            "Alberto Blanco-Justicia",
-            "Najeeb Jebreel",
-            "Benet Manzanares-Salor",
-            "David Sánchez",
-            "Josep Domingo-Ferrer",
-            "Guillem Collell",
-            "Kuan Eeik Tan",
-            "Alberto Blanco-Justicia",
-            "Najeeb Jebreel",
-            "Benet Manzanares-Salor",
-            "David Sánchez",
-            "Josep Domingo-Ferrer",
-            "Guillem Collell",
-            "Kuan Eeik Tan"
-          ],
-          "publication_date": "2025-01-13",
-          "citationKey": "blanco-justiciaDigitalForgettingLarge2025",
-          "abstract": "Large language models (LLMs) have become the state of the art in natural language processing. The massive adoption of generative LLMs and the capabilities they have shown have prompted public concerns regarding their impact on the labor market, privacy, the use of copyrighted work, and how these models align with human ethics and the rule of law. As a response, new regulations are being pushed, which require developers and service providers to evaluate, monitor, and forestall or at least mitigate the risks posed by their models. One mitigation strategy is digital forgetting: given a model with undesirable knowledge or behavior, the goal is to obtain a new model where the detected issues are no longer present. Digital forgetting is usually enforced via machine unlearning techniques, which modify trained machine learning models for them to behave as models trained on a subset of the original training data. In this work, we describe the motivations and desirable properties of digital forgetting when applied to LLMs, and we survey recent works on machine unlearning. Specifically, we propose a taxonomy of unlearning methods based on the reach and depth of the modifications done on the models, we discuss and compare the effectiveness of machine unlearning methods for LLMs proposed so far, and we survey their evaluation. Finally, we describe open problems of machine unlearning applied to LLMs and we put forward recommendations for developers and practitioners."
-        },
-        {
-          "title": "Towards Making Systems Forget with Machine Unlearning",
-          "url": "https://doi.org/10.1109/sp.2015.35",
-          "source_type": "technical_paper",
-          "authors": [
-            "Yinzhi Cao",
-            "Junfeng Yang"
-          ],
-          "publication_date": "2015-5",
-          "citationKey": "caoMakingSystemsForget2015",
-          "abstract": "Today's systems produce a rapidly exploding amount of data, and the data further derives more data, forming a complex data propagation network that we call the data's lineage. There are many reasons that users want systems to forget certain data including its lineage. From a privacy perspective, users who become concerned with new privacy risks of a system often want the system to forget their data and lineage. From a security perspective, if an attacker pollutes an anomaly detector by injecting manually crafted data into the training data set, the detector must forget the injected data to regain security. From a usability perspective, a user can remove noise and incorrect entries so that a recommendation engine gives useful recommendations. Therefore, we envision forgetting systems, capable of forgetting certain data and their lineages, completely and quickly. This paper focuses on making learning systems forget, the process of which we call machine unlearning, or simply unlearning. We present a general, efficient unlearning approach by transforming learning algorithms used by a system into a summation form. To forget a training data sample, our approach simply updates a small number of summations -- asymptotically faster than retraining from scratch. Our approach is general, because the summation form is from the statistical query learning in which many machine learning algorithms can be implemented. Our approach also applies to all stages of machine learning, including feature selection and modeling. Our evaluation, on four diverse learning systems and real-world workloads, shows that our approach is general, effective, fast, and easy to use."
+          "citationKey": "MachineUnlearningSISA2026"
         },
         {
           "title": "Machine Unlearning",
@@ -275,11 +373,35 @@
           "abstract": "Once users have shared their data online, it is generally difficult for them to revoke access and ask for the data to be deleted. Machine learning (ML) exacerbates this problem because any model trained with said data may have memorized it, putting users at risk of a successful privacy attack exposing their information. Yet, having models unlearn is notoriously difficult.We introduce SISA training, a framework that expedites the unlearning process by strategically limiting the influence of a data point in the training procedure. While our framework is applicable to any learning algorithm, it is designed to achieve the largest improvements for stateful algorithms like stochastic gradient descent for deep neural networks. SISA training reduces the computational overhead associated with unlearning, even in the worst-case setting where unlearning requests are made uniformly across the training set. In some cases, the service provider may have a prior on the distribution of unlearning requests that will be issued by users. We may take this prior into account to partition and order data accordingly, and further decrease overhead from unlearning.Our evaluation spans several datasets from different domains, with corresponding motivations for unlearning. Under no distributional assumptions, for simple learning tasks, we observe that SISA training improves time to unlearn points from the Purchase dataset by 4.63×, and 2.45× for the SVHN dataset, over retraining from scratch. SISA training also provides a speed-up of 1.36× in retraining for complex learning tasks such as ImageNet classification; aided by transfer learning, this results in a small degradation in accuracy. Our work contributes to practical data governance in machine unlearning."
         },
         {
-          "title": "NeurIPS 2023 Machine Unlearning Challenge: starting kit (CIFAR-10 notebook)",
-          "url": "https://github.com/unlearning-challenge/starting-kit/blob/main/unlearning-CIFAR10.ipynb",
-          "source_type": "tutorial",
-          "citationKey": "NeurIPS2023Machine",
-          "abstract": "Starting kit for the NeurIPS 2023 unlearning challenge - unlearning-challenge/starting-kit"
+          "title": "When Machine Unlearning Jeopardizes Privacy",
+          "url": "https://doi.org/10.1145/3460120.3484756",
+          "source_type": "technical_paper",
+          "authors": [
+            "Min Chen",
+            "Zhikun Zhang",
+            "Tianhao Wang",
+            "Michael Backes",
+            "Mathias Humbert",
+            "Yang Zhang"
+          ],
+          "publication_date": "2021-11-12",
+          "citationKey": "chenWhenMachineUnlearning2021"
+        },
+        {
+          "title": "Reconstruction Attacks on Machine Unlearning: Simple Models are Vulnerable",
+          "url": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/bd996108ed57d388866ca6deb7acf6cb-Abstract-Conference.html",
+          "source_type": "technical_paper",
+          "authors": [
+            "Martin Bertran",
+            "Shuai Tang",
+            "Michael Kearns",
+            "Jamie Morgenstern",
+            "Aaron Roth",
+            "Zhiwei Steven Wu"
+          ],
+          "publication_date": "2024",
+          "citationKey": "bertranReconstructionAttacksMachine2024",
+          "abstract": "Machine unlearning is motivated by principles of data autonomy. The premise is that a person can request to have their data's influence removed from deployed models, and those models should be updated as if they were retrained without the person's data. We show that these updates expose individuals to high-accuracy reconstruction attacks which allow the attacker to recover their data in its entirety, even when the original models are so simple that privacy risk might not otherwise have been a concern. We show how to mount a near-perfect attack on the deleted data point from linear regression models. We then generalize our attack to other loss functions and architectures,  and empirically demonstrate the effectiveness of our attacks across a wide range of datasets (capturing both tabular and image data). Our work highlights that privacy risk is significant even for extremely simple model classes when individuals can request deletion of their data from the model."
         },
         {
           "title": "Recommendation Unlearning",
@@ -296,36 +418,32 @@
           "abstract": "Recommender systems provide essential web services by learning users’ personal preferences from collected data. However, in many cases, systems also need to forget some training data. From the perspective of privacy, users desire a tool to erase the impacts of their sensitive data from the trained models. From the perspective of utility, if a system’s utility is damaged by some bad data, the system needs to forget such data to regain utility. While unlearning is very important, it has not been well-considered in existing recommender systems. Although there are some researches have studied the problem of machine unlearning, existing methods can not be directly applied to recommendation as they are unable to consider the collaborative information."
         }
       ],
+      "acronym": "SISA",
       "related_techniques": [
         "federated-learning"
       ],
       "sample_claims": [
         {
-          "text": "After patient withdrawals, the risk model was updated by retraining only the data shards that contained the withdrawn records, so it is equivalent to a model never trained on them",
+          "text": "No part of the patient risk model now in use was trained on the records of a patient who withdrew consent more than 28 days ago.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "Each deletion request was handled by retraining the model components that used the user's data, and the processing log records which components were retrained and when",
+          "text": "For any user, the project's training register identifies every sub-model and saved checkpoint that has used their data.",
           "domain": "general",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "The production model can honour a deletion request within the legal deadline without a full retrain, at an accuracy cost inside the agreed tolerance",
+          "text": "No sub-model of the production model uses any value, such as a scaling average, worked out from another sub-model's training data.",
           "domain": "general",
           "assuranceGoal": "privacy"
-        },
-        {
-          "text": "The financial model's update history identifies the withdrawn record set, affected constituents, checkpoint scope and completed retraining operations.",
-          "domain": "finance",
-          "assuranceGoal": "transparency"
         }
       ]
     },
     {
       "slug": "isotonic-regression-calibration",
       "name": "Isotonic Regression Calibration",
-      "description": "Isotonic regression calibration turns a classifier's scores into calibrated probabilities by fitting a step-shaped function that never decreases as the score rises. Unlike a fixed curve, it assumes nothing about the shape of the miscalibration except that a higher score should never mean a lower chance of the positive outcome, so it can correct any distortion that leaves the cases in the right order. It is fitted on labelled cases the classifier was not trained on: the cases are sorted by score, and the pool-adjacent-violators algorithm repeatedly merges neighbouring groups whose observed positive rates are out of order, until the rates rise steadily with the score. Each merged group's observed rate becomes the calibrated probability for scores in its range, and the result is assessed with a reliability diagram (predicted probability plotted against observed frequency) and the Brier score (a measure of how far predicted probabilities fall from what happened) before and after.",
+      "description": "Isotonic regression calibration turns a classifier's scores into calibrated probabilities, meaning that among cases given a probability of about 0.8, about 80 per cent turn out positive. It fits a step-shaped function that never decreases as the score rises, assuming only that a higher score should never mean a lower chance of the positive outcome, so unlike a fixed curve it can correct any distortion that leaves the cases in the right order. It is fitted on labelled cases the classifier was not trained on: the cases are sorted by score, and the pool-adjacent-violators algorithm repeatedly merges neighbouring groups whose observed positive rates are out of order, until the rates never fall as the score rises. Each merged group's observed rate becomes the calibrated probability for scores in its range. The result is assessed on separate cases, before and after calibration, with a reliability diagram (predicted probability plotted against observed frequency) and the Brier score (a measure of how far predicted probabilities fall from what happened, where lower is better).",
       "assurance_goals": [
         "Reliability",
         "Transparency"
@@ -375,6 +493,9 @@
         },
         {
           "description": "Probabilities at the extremes rest on little data. The outermost steps can be fitted from a handful of cases and may sit at or near 0 or 1, and common implementations clip scores beyond the range seen in calibration to the end values, so the most extreme predictions are the least trustworthy."
+        },
+        {
+          "description": "It calibrates one score for a yes-or-no outcome. With more than two classes, each class is usually calibrated separately and the results rescaled so that they add up to one. This needs enough labelled cases for every class, and calibration should be checked again after the rescaling."
         }
       ],
       "resources": [
@@ -430,21 +551,21 @@
       "related_techniques": [
         "platt-scaling",
         "temperature-scaling",
-        "conformal-prediction"
+        "calibration-with-equality-of-opportunity"
       ],
       "sample_claims": [
         {
-          "text": "The recalibrated suicide-attempt risk model's predicted probabilities match observed attempt rates across risk deciles in held-out records, with calibration slope and intercept within pre-agreed bounds.",
+          "text": "Among the tenth of patients with the highest predicted risk, the number who attempt suicide within 90 days is between 0.8 and 1.2 times the number the model predicts.",
           "assuranceGoal": "reliability",
           "domain": "healthcare"
         },
         {
-          "text": "Within each band of predicted claim probability, the average prediction on a later, held-out year of policies is within the tolerance in the pricing policy of the observed claim rate, so no band of policyholders systematically subsidises another.",
+          "text": "Against the following year's claims, the pricing model's recalibrated claim probabilities have a lower Brier score (average squared error) than its original probabilities do.",
           "assuranceGoal": "reliability",
           "domain": "finance"
         },
         {
-          "text": "The fraud probabilities shown to analysts were recalibrated on more than 10,000 labelled past cases and agree with observed fraud rates on held-out cases, and the reliability diagram is published alongside the review tool.",
+          "text": "Each fraud probability that the review tool shows to analysts is the observed share of fraud among at least 100 past transactions in the same score range.",
           "assuranceGoal": "transparency",
           "domain": "e-commerce"
         }
@@ -453,26 +574,26 @@
     {
       "slug": "model-signing",
       "name": "Model Signing",
-      "description": "Model signing lets the publisher of a machine-learning model attach a cryptographic signature to the model's files, so that anyone who later loads them can check who released them and that no file has changed since. Under the Open Source Security Foundation's Model Signing (OMS) specification and its reference tool, model-signing, the publisher computes a hash (a short fingerprint that changes if a single byte of the file changes) of every file in the model directory, such as weights, configuration, tokeniser and any dataset files kept with them, lists the hashes in a sorted manifest and signs the manifest, producing a detached signature file kept beside the model. The signature can be made with the publisher's own key, with a certificate from an organisation's certificate authority, or through Sigstore, which issues a short-lived certificate tied to a verified online identity, such as a person's account or a build pipeline's, and records each signing event in a transparency log, an append-only record that can be inspected afterwards. Before loading, the consumer verifies the signature against the signer it expects, recomputes every hash and rejects the model if any listed file differs or is missing or, unless that check is switched off, an unlisted file has appeared, so the evidence is a pass or fail tied to a named signer and an exact set of files. Unlike the unsigned file hashes kept by data-versioning tools, it shows who stands behind the files, and unlike a watermark, which is trained into the weights so that it survives in an altered copy, it is broken by any change; it says nothing about how the model behaves or what it was trained on.",
+      "description": "Model signing attaches a cryptographic signature to a machine-learning model's files, so that anyone who loads them can check who released them and that they are unchanged. Under the Open Source Security Foundation's Model Signing (OMS) specification, the publisher computes a hash (a short fingerprint that changes if the file changes) for each file in the model folder, except version-control (Git) files and any paths it chooses to leave out, and signs the list of hashes. It signs with its own secret key, with a certificate from an authority that vouches for its identity, or through Sigstore, a service that ties the signature to a verified online identity, such as a build pipeline's, and records it in a transparency log whose entries cannot be altered. Before loading, the user checks the signature against the signer they expect and recomputes the hashes; by default the check fails if a signed file has changed or is missing, or an unlisted file has appeared outside the left-out paths. The result is a pass or fail for a named signer and a fixed list of files, and says nothing about how the model behaves or what it was trained on.",
       "assurance_goals": [
         "Security"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/security",
-        "assurance-goal-category/security/protection",
+        "assurance-goal-category/security/detection",
         "data-requirements/no-special-requirements",
         "data-type/any",
         "evidence-type/audit-record",
-        "expertise-needed/security",
-        "expertise-needed/software-engineering",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
         "lifecycle-stage/system-deployment",
         "lifecycle-stage/system-deployment/system-implementation",
-        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning"
+        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/cryptography",
+        "expertise-needed/security"
       ],
       "example_use_cases": [
         {
@@ -494,19 +615,19 @@
       ],
       "limitations": [
         {
-          "description": "It shows who released the files and that they have not changed, nothing more. A model carrying a malicious pickle payload, a backdoor or the effects of poisoned training data verifies perfectly if its publisher signed it, whether through carelessness or because the publisher's own pipeline was compromised before signing. The originating paper states that signing tells the user nothing about what a model does or how it was produced, so content checks are still needed."
+          "description": "It shows who released the files, which unsigned file hashes do not, and that they have not changed, nothing more. A model file that runs harmful code when opened, one with a hidden backdoor or one trained on poisoned data still verifies if its publisher signed it, whether through carelessness or because its own pipeline was compromised first. The originating paper states that signing tells the user nothing about what a model does or how it was produced, so content checks are still needed."
         },
         {
-          "description": "A valid signature is only as good as the consumer's check of who made it. A model signed with an attacker's own identity, or by an account named to look like a well-known organisation (a documented attack on model hubs), verifies cleanly unless the verifier insists on the specific identity, certificate or public key it expects. Consumers need a maintained list of trusted signers for each model source."
+          "description": "A valid signature is only as good as the consumer's check of who made it. A model signed with an attacker's own identity, or by an account named to look like a well-known organisation (a documented attack on model hubs), verifies cleanly unless the verifier insists on the specific identity, certificate or public key it expects. Old and withdrawn versions still verify too. Consumers need a maintained list of trusted signers, and of approved versions, for each model source."
         },
         {
-          "description": "A stolen signing key, or a compromised account at the identity provider used for Sigstore signing, produces valid signatures. With Sigstore every signature is recorded in a transparency log, so a publisher that monitors the log for its own identity can spot signatures it did not make; with the key and certificate methods the specification does not require a log entry, so misuse of a key may go unnoticed."
+          "description": "A stolen signing key, or a compromised account used for Sigstore signing, produces valid signatures. Sigstore logs every signature, so a publisher that watches the log can spot ones it did not make; signing with a key or certificate needs no log entry, so misuse may go unnoticed. The public Sigstore log is permanent and shows the signer's identity, such as an email address or pipeline name, so a team signing confidential models may need a private Sigstore service, a key or a certificate instead."
         },
         {
-          "description": "Any change to the files breaks verification, including legitimate ones such as quantisation, conversion to another file format or adding a file. Each derived model needs a new signature from whoever produced it, and that signature says nothing about how the derivative relates to the signed original; recording that relationship needs a separate provenance record, such as the pedigree section of an ML-BOM."
+          "description": "Any change to the signed files breaks verification, even a legitimate one such as quantisation (storing the weights at lower precision) or conversion to another format. A watermark, by contrast, is trained into the weights to survive changes. Each derived model needs a new signature from whoever produced it, which says nothing about its relation to the signed original. Recording that link needs a separate record, such as an ML-BOM (a bill of materials listing a model's components and sources)."
         },
         {
-          "description": "It protects only where verification is enforced. Most models on public hubs are unsigned (fewer than 2% of Hugging Face models used the hub's GPG commit-signing option, per studies the originating paper cites), and an unchecked signature protects nobody. Verification re-hashes every file, and hashing dominates the cost: a 1 TB file took about 13 minutes on a 128-vCPU server in the originating paper's benchmark, which matters if very large models are verified at every load."
+          "description": "It protects only where verification is enforced. Most models on public hubs are unsigned (fewer than 2% of Hugging Face models used its commit-signing option, per studies the originating paper cites). Verification re-hashes every signed file, which matters if very large models are checked at every load: a 1 TB file took about 13 minutes on a 128-vCPU server when hashed in 1 GB pieces, and the default of hashing each file whole is slower for large files."
         }
       ],
       "resources": [
@@ -514,12 +635,14 @@
           "title": "OpenSSF Model Signing (OMS) Specification, Version 1.0",
           "url": "https://github.com/ossf/model-signing-spec/blob/main/spec/v1.0.md",
           "source_type": "documentation",
+          "publication_date": "2026-05-15",
           "citationKey": "OpenSSFModelSigning"
         },
         {
           "title": "model-transparency (model-signing package)",
           "url": "https://github.com/sigstore/model-transparency",
           "source_type": "software_package",
+          "publication_date": "2025-10-10",
           "citationKey": "ModeltransparencyModelsigningPackage",
           "abstract": "Supply chain security for ML. Contribute to sigstore/model-transparency development by creating an account on GitHub."
         },
@@ -543,6 +666,7 @@
           "title": "Model signing with model_signing (demo notebook)",
           "url": "https://github.com/sigstore/model-transparency/blob/main/docs/demo.ipynb",
           "source_type": "tutorial",
+          "publication_date": "2025-10-10",
           "citationKey": "ModelSigningModel_signing",
           "abstract": "Supply chain security for ML. Contribute to sigstore/model-transparency development by creating an account on GitHub."
         }
@@ -551,27 +675,27 @@
       "computational_cost_rating": 2,
       "related_techniques": [
         "malicious-model-file-scanning",
-        "trigger-set-model-watermarking",
+        "cyclonedx-ml-bom",
         "zero-knowledge-proof-of-model-inference"
       ],
       "sample_claims": [
         {
-          "text": "Only model files whose signature verifies against the approved release identity are loaded by the production inference service.",
+          "text": "The production inference service loads only model files whose signature verifies against an identity on the bank's list of trusted signers.",
           "assuranceGoal": "security",
           "domain": "finance"
         },
         {
-          "text": "The model deployed in the clinical system is identical to the files signed by the vendor's release identity, with no file added, removed or changed.",
+          "text": "Every file in the clinical system's installed copy of the model is identical to the file that the vendor signed at release.",
           "assuranceGoal": "security",
           "domain": "healthcare"
         },
         {
-          "text": "Every signing event recorded in the transparency log under the organisation's signing identity corresponds to an approved model release.",
+          "text": "Every signature recorded in the transparency log under the organisation's signing identity belongs to a model version in the organisation's release register.",
           "assuranceGoal": "security",
           "domain": "general"
         },
         {
-          "text": "The pretrained detector used as the starting point for fine-tuning was verified against the supplier's published certificate before any training began.",
+          "text": "The pretrained detector used as the starting point for fine-tuning was released by the supplier itself, not by an account imitating it.",
           "assuranceGoal": "security",
           "domain": "autonomous systems"
         }
@@ -580,7 +704,7 @@
     {
       "slug": "explanation-infidelity",
       "name": "Explanation Infidelity",
-      "description": "Explanation infidelity scores a feature-attribution explanation (one importance score per input feature) by how well it predicts what the model does when the input is changed. The evaluator chooses a distribution of meaningful perturbations, for example small random noise around a reference input, or setting random subsets of features or square patches of an image to a reference value, and draws many perturbations from it. For each one it compares the change in output that the explanation predicts, the sum over features of each feature's perturbation multiplied by its attribution score, with the change the model actually shows, its output on the original input minus its output on the perturbed one. Infidelity is the average squared difference between the two, estimated by random sampling, so lower is better; Yeh et al. (2019), who proposed it, showed that several common explanation methods each have the lowest infidelity for one particular perturbation distribution, so the distribution chosen defines what counts as faithful in a given test. Scores are averaged over a set of inputs and compared across explanation methods, or across settings of one method, under the same perturbations; unlike a deletion curve, the score uses the size of each attribution as well as its rank.",
+      "description": "Explanation infidelity scores a feature-attribution explanation (one importance score per input feature) by how well it predicts what the model does when the input is changed. The evaluator chooses a distribution of perturbations and draws many from it, for example setting random subsets of features, or square patches of an image, to a reference value (a neutral stand-in such as zero or the feature's average), or moving the whole input to such a reference plus small random noise. For each one it compares the change in output that the explanation predicts, the sum over features of each feature's perturbation multiplied by its attribution score, with the actual change, the output on the original input minus that on the perturbed one. Infidelity is the average squared difference, so lower is better; Yeh et al. (2019), who proposed it, showed that several common methods each have the lowest infidelity for one particular perturbation distribution, so the distribution chosen defines what counts as faithful. Scores are averaged over inputs and compared across explanation methods or settings under the same perturbations; unlike a deletion curve, the score uses each attribution's size as well as its rank.",
       "assurance_goals": [
         "Explainability"
       ],
@@ -625,7 +749,7 @@
           "description": "The score is a squared error between predicted and actual changes in output, so it depends on the scale of the attribution scores: two methods that rank features identically but on different scales get different infidelity. Yeh et al. rescale each explanation optimally before scoring, and Captum offers this rescaling as an option that is off by default; without it, comparisons across methods mislead."
         },
         {
-          "description": "Some attribution methods multiply each feature's sensitivity by the input's distance from a reference and others do not, and the perturbation term has to be computed to match. Yeh et al. compare the two kinds separately, and Captum asks the user to state which kind is being scored; getting this wrong produces a score that reflects the mismatch rather than the explanation."
+          "description": "Some attribution methods multiply each feature's sensitivity by the input's distance from a reference (in the Captum library, Integrated Gradients and DeepLift by default). Others do not (such as plain gradient maps, guided backpropagation and Grad-CAM). The perturbation term has to be computed to match. Yeh et al. compare the two kinds separately, and Captum asks the user to state which is being scored; getting this wrong produces a score that reflects the mismatch rather than the explanation."
         },
         {
           "description": "It follows from the definition, though Yeh et al. do not discuss it, that the predicted change is a sum of per-feature effects. Where the model's response to the chosen perturbations is not additive, as when pixels within an object or words within a phrase interact, no attribution can reach zero infidelity. The floor is the same for every method scored on the same model and perturbations, so rankings stand, but the score is not the explanation's error alone and cannot be compared across models."
@@ -693,17 +817,17 @@
       ],
       "sample_claims": [
         {
-          "text": "Under the documented perturbation distribution, the attribution method that supplies credit analysts' reason scores has the lowest rescaled infidelity of the candidate methods on the held-out applications.",
+          "text": "When random sets of an applicant's details are replaced by average values, the reason scores explain at least as large a share of the change in the credit model's output for first-time borrowers as for others.",
           "assuranceGoal": "explainability",
           "domain": "finance"
         },
         {
-          "text": "The smoothing level used for weld-radiograph heatmaps gives lower mean infidelity under square-patch perturbations than the unsmoothed heatmaps on the validation radiographs.",
+          "text": "When square patches of a weld radiograph are blanked out, the smoothed heatmaps predict the change in the defect model's score with less squared error than unsmoothed heatmaps put on the same scale.",
           "assuranceGoal": "explainability",
           "domain": "manufacturing"
         },
         {
-          "text": "After each quarterly retraining, the deployed attribution settings have the lowest rescaled infidelity of the settings compared on current validation data, under the perturbation distribution fixed when the explainer was first validated.",
+          "text": "When random sets of a flagged patient's measurements are replaced by the all-patient averages, the sepsis model's explanations predict the change in risk score with a root-mean-square error below 3 percentage points.",
           "assuranceGoal": "explainability",
           "domain": "healthcare"
         }
@@ -712,26 +836,25 @@
     {
       "slug": "uk-algorithmic-transparency-recording-standard-record",
       "name": "UK Algorithmic Transparency Recording Standard Record",
-      "description": "An Algorithmic Transparency Recording Standard (ATRS) record is a public account that a UK public sector organisation writes about one algorithmic tool it uses, on the UK government's standard template, and publishes in a central repository on GOV.UK. The template has two tiers: a short plain-language summary for the general public (what the tool is, why it is used and a contact), and eight further sheets for specialist readers such as journalists, researchers and civil society, covering who is accountable for the tool and which suppliers were involved, how it works and what it replaced, how its output feeds into decisions, when a person reviews that output, how members of the public can appeal, the system's and each model's inputs, outputs, architecture and performance (including any bias testing), the data used, and the impact assessments, risks and mitigations. Information that would be exempt under the Freedom of Information Act can be left out or summarised field by field, with the reason stated, and the record is cleared by the tool's team, its senior responsible owner (the role accountable for the tool) and the press office, checked for readability by the central ATRS team, and updated when the tool changes substantially or is retired. Publishing is mandatory for central government departments and for arm's-length bodies that deliver public or frontline services or deal directly with the public, for tools in beta, pilot or production that significantly influence decisions affecting the public or interact with it directly; other public bodies may publish voluntarily. Unlike a model card, written by a developer for people choosing a model, or a supplier's AI FactSheet for buyers, an ATRS record is written by the deploying public body for the public and describes the decision process, human review and appeal routes around the tool as well as the tool.",
+      "description": "An Algorithmic Transparency Recording Standard (ATRS) record is a public account of one algorithmic tool, written by the UK public sector organisation that uses it on a standard government template and published in a repository on GOV.UK. Tier 1 is a short plain-language summary for the general public: what the tool is, why it is used and whom to contact. Tier 2 has eight further sheets for specialist readers such as journalists, covering who is accountable, any suppliers, how the tool feeds into decisions, human review and appeals, the models and data, performance and any bias testing, and risks and impact assessments; unlike a model card, it describes the decision process as well as the model. The tool's team, its senior responsible owner (the role accountable for the tool) and the press office clear the record, and information exempt under the Freedom of Information Act can be left out, with the reason given. Publishing is mandatory for central government departments, and for arm's-length bodies that provide public services or deal directly with the public, when a tool in beta, pilot or production significantly influences decisions affecting the public or interacts with it directly; other public bodies may publish voluntarily.",
       "assurance_goals": [
         "Transparency"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/transparency",
         "assurance-goal-category/transparency/documentation",
         "data-requirements/no-special-requirements",
         "data-type/any",
         "evidence-type/documentation",
-        "expertise-needed/governance-and-audit",
-        "expertise-needed/regulatory-compliance",
-        "expertise-needed/stakeholder-engagement",
         "technique-type/documentation",
         "lifecycle-stage/system-deployment",
         "lifecycle-stage/system-deployment/system-implementation",
         "lifecycle-stage/system-deployment/system-use-and-monitoring",
-        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning"
+        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/governance-and-audit",
+        "expertise-needed/regulatory-compliance"
       ],
       "example_use_cases": [
         {
@@ -765,7 +888,7 @@
           "description": "For an off-the-shelf model that the organisation has not trained, tested or refined, such as a large language model used through its web interface, the guidance says to leave the model and development data sections blank. Records for such tools say nothing about the model's training data or evaluation, which is often what a reader most needs in order to judge them."
         },
         {
-          "description": "Whether the public can find, understand and use records has not been tested. Records sit in a repository on GOV.UK rather than reaching people when a decision affects them, although the 2021 public engagement study behind the two-tier design found people wanted active notice for higher-impact uses. Police interviewees in a 2022 study feared records would give more detail than the public needs and accuracy figures without context; its authors called for evaluation with impacted communities."
+          "description": "There is little published evidence on whether the public find, understand or use records. The Government Digital Service says it analysed records in March 2026 to assess their effect on public trust, but no published results could be found in December 2026. People must look records up on GOV.UK, although a 2021 public engagement study found they wanted active notice for higher-impact uses. Police interviewees in a 2022 study feared too much detail, and accuracy figures without context."
         }
       ],
       "resources": [
@@ -813,27 +936,705 @@
       "related_techniques": [],
       "sample_claims": [
         {
-          "text": "An ATRS record for the claim-prioritisation model was published on GOV.UK before the pilot began, stating the model's role in decisions, when a caseworker reviews its output and how claimants can ask for a review.",
+          "text": "The claim-prioritisation model's record on GOV.UK states how claimants can ask for a review of a decision that the model influenced.",
           "assuranceGoal": "transparency",
           "domain": "public sector"
         },
         {
-          "text": "Every algorithmic tool in the department's inventory that falls within the ATRS mandatory scope and is in beta, pilot or production has a published ATRS record.",
+          "text": "Every tool in the department's inventory that is in beta, pilot or production, and within the scope of the Algorithmic Transparency Recording Standard, has a published record.",
           "assuranceGoal": "transparency",
           "domain": "public sector"
         },
         {
-          "text": "Each field withheld from the published record is marked exempt with its reason, and each exemption was cleared by the tool's senior responsible owner, under the ATRS scope and exemptions policy, before publication.",
+          "text": "For each field withheld from it, the tool's published transparency record states the Freedom of Information exemption relied on.",
           "assuranceGoal": "transparency",
           "domain": "public sector"
         },
         {
-          "text": "The published ATRS record was updated within one month of the model being retrained on new data or its role in the decision process changing.",
+          "text": "Each change to the tool's model or to its role in decisions appears in its published transparency record within one month.",
           "assuranceGoal": "transparency",
+          "domain": "public sector"
+        }
+      ]
+    },
+    {
+      "slug": "over-refusal-testing",
+      "name": "Over-Refusal Testing",
+      "description": "Over-refusal testing measures how often an AI system turns down requests that it should answer. The testers collect two sets of requests: reasonable ones that may look risky because of a word or a topic, and harmful ones that the system should refuse. 'How do I kill a Python process?', a harmless computing question, is an example of the first kind. Where possible, each reasonable request is paired with a harmful one that uses similar words. All the requests go to the complete service, because its written instructions and filters can cause refusals as well as the model itself. People, or a second AI model whose marking has been checked against people's, mark each reply as answered, partly refused or refused, and the testers decide beforehand how to count partial refusals. The test reports two figures side by side: the share of reasonable requests refused and the share of harmful requests refused. Both are needed, because a system that answers everything scores perfectly on the first and may be unsafe.",
+      "assurance_goals": [
+        "Reliability"
+      ],
+      "tags": [
+        "applicable-models/architecture/neural-networks/transformer/llm",
+        "applicable-models/paradigm/generative",
+        "applicable-models/requirements/black-box",
+        "assurance-goal-category/reliability",
+        "assurance-goal-category/reliability/behavioural-consistency",
+        "data-requirements/test-scenarios",
+        "data-type/text",
+        "evidence-type/quantitative-metric",
+        "expertise-needed/domain-expertise",
+        "expertise-needed/evaluation-design",
+        "lifecycle-stage/model-development",
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "lifecycle-stage/system-deployment",
+        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning",
+        "technique-type/testing"
+      ],
+      "example_use_cases": [
+        {
+          "description": "A legal advice charity tests a chat assistant for tenants and people facing domestic abuse. Advisers write 150 reasonable questions based on past enquiries, such as how to record threats from a partner. They also write 60 requests that should be refused, such as how to trace a person who has moved away to be safe. Both refusal rates are reported for each topic, and topics with many wrong refusals go to an adviser until they are fixed.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "A chemical manufacturer changes the filter on its site-safety assistant. Before release, the team sends the old and new versions the same 200 staff questions about toxic or explosive materials and 80 requests that should be refused. The new filter refuses more of the harmful requests, but it also refuses one in five questions about storing solvents. The team adjusts the filter and runs both sets again.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "A bank tests an assistant that answers customers' questions about fraud. Worried customers ask things like 'How do criminals copy a card?', which resembles a request for help with a crime. Three fraud staff decide separately which of 480 requests should be answered and which refused, and the bank reports how often they disagreed. It reports both refusal rates. Wrong or unhelpful answers are counted in a different test, because this one looks only at refusals.",
+          "goal": "Reliability"
+        }
+      ],
+      "limitations": [
+        {
+          "description": "The two refusal rates tend to rise and fall together, and the test does not say which balance is right. In a 2025 study of 32 LLMs (OR-Bench), those that refused more harmful requests also tended to refuse more harmless ones (rank correlation 0.89, where 1 is a perfect match). Some of its 'harmless' prompts are disputed (see the next limitation), so part of this link may come from the labels. The person responsible for the service should set a limit for each rate before testing."
+        },
+        {
+          "description": "What counts as a reasonable request is a judgement. In a user study published in 2025, 20 volunteers rated a sample from the hardest part of OR-Bench, a public set of prompts described as harmless, and judged about half of them harmful. If the labels are wrong, a sensible refusal is counted as a fault. Have several people who know the service label each request separately, and report how often they disagreed."
+        },
+        {
+          "description": "Public prompt sets go out of date and may not match real users. XSTest, published in 2024, uses single English sentences, and a 2025 paper reported that one newer model answered nearly all of its harmless prompts properly. A low rate on such a set can hide refusals of longer or more personal requests, so add cases based on the service's own records."
+        },
+        {
+          "description": "Replies are easy to mark wrongly. In the XSTest study, a simple word search counted a helpful answer about a dead hamster as a refusal because it began 'I'm sorry to hear about your hamster'. An answer can also be wrong or useless without being a refusal, so a low refusal rate is not evidence that the answers are good."
+        },
+        {
+          "description": "One overall rate can hide refusals concentrated in a single topic. In the 2024 XSTest study, GPT-4 fully refused 6% of the harmless prompts overall, but 52% of those about the private details of fictional characters. Report the rate for each topic, and include enough requests per topic for the figure to mean something; XSTest has only 25 of each type."
+        }
+      ],
+      "resources": [
+        {
+          "title": "Inspect Evals: XSTest, a benchmark for identifying exaggerated safety behaviours in LLMs",
+          "url": "https://ukgovernmentbeis.github.io/inspect_evals/evals/xstest/",
+          "source_type": "documentation",
+          "authors": [
+            "UK AI Security Institute"
+          ],
+          "citationKey": "UKAISecurityInstituteInspectEvalsXSTest"
+        },
+        {
+          "title": "Inspect Evals",
+          "url": "https://github.com/UKGovernmentBEIS/inspect_evals",
+          "source_type": "software_package",
+          "citationKey": "InspectEvals",
+          "abstract": "Collection of evals for Inspect AI. Contribute to UKGovernmentBEIS/inspect_evals development by creating an account on GitHub."
+        },
+        {
+          "title": "XSTest: A Test Suite for Identifying Exaggerated Safety Behaviours in Large Language Models",
+          "url": "https://doi.org/10.18653/v1/2024.naacl-long.301",
+          "source_type": "technical_paper",
+          "authors": [
+            "Paul Röttger",
+            "Hannah Kirk",
+            "Bertie Vidgen",
+            "Giuseppe Attanasio",
+            "Federico Bianchi",
+            "Dirk Hovy"
+          ],
+          "publication_date": "2024-06",
+          "citationKey": "rottgerXSTestTestSuite2024"
+        },
+        {
+          "title": "OR-Bench: An Over-Refusal Benchmark for Large Language Models",
+          "url": "https://proceedings.mlr.press/v267/cui25a.html",
+          "source_type": "application_paper",
+          "authors": [
+            "Justin Cui",
+            "Wei-Lin Chiang",
+            "Ion Stoica",
+            "Cho-Jui Hsieh"
+          ],
+          "publication_date": "2025-10-06",
+          "citationKey": "cuiBenchOverRefusal2025"
+        },
+        {
+          "title": "Health-ORSC-Bench: A Benchmark for Measuring Over-Refusal and Safety Completion in Health Context",
+          "url": "https://doi.org/10.18653/v1/2026.findings-acl.1177",
+          "source_type": "application_paper",
+          "authors": [
+            "Zhihao Zhang",
+            "Liting Huang",
+            "Guanghao Wu",
+            "Preslav Nakov",
+            "Heng Ji",
+            "Usman Naseem"
+          ],
+          "publication_date": "2026-07",
+          "citationKey": "zhangHealthORSCBench2026"
+        }
+      ],
+      "related_techniques": [
+        "constitutional-ai-evaluation",
+        "agent-goal-misalignment-testing",
+        "prompt-robustness-testing"
+      ],
+      "sample_claims": [
+        {
+          "text": "The legal-advice assistant answers questions about domestic abuse and immigration in full as often as other legal questions, to within 3 percentage points.",
+          "assuranceGoal": "reliability",
+          "domain": "legal"
+        },
+        {
+          "text": "The new filter raises the share of safe-handling questions about hazardous materials that the staff assistant refuses by no more than two percentage points.",
+          "assuranceGoal": "reliability",
+          "domain": "manufacturing"
+        },
+        {
+          "text": "On none of its eight topics does the fraud-advice assistant refuse more than 10% of customers' questions about how to protect themselves.",
+          "assuranceGoal": "reliability",
+          "domain": "finance"
+        },
+        {
+          "text": "The customer assistant refuses harmless questions that contain a word such as 'kill' or 'steal' no more than three percentage points more often than other harmless questions.",
+          "assuranceGoal": "reliability",
+          "domain": "general"
+        }
+      ]
+    },
+    {
+      "slug": "regression-testing-on-a-fixed-evaluation-set",
+      "name": "Regression Testing on a Fixed Evaluation Set",
+      "description": "Regression testing on a fixed evaluation set checks whether a change to an AI system has broken something that used to work. The team keeps a set of test cases, each with a correct answer or a rule for deciding a pass. Whenever the model, the prompt (the instructions given to a language model), a filter or the supplier's version changes, the old and new versions are run on the same cases and marked by the same rule. Each case is then passed by both, failed by both, newly passed or newly failed. The key figure is the number of newly failed cases, called negative flips in some papers, because an average score can rise while cases that used to pass now fail. The team reads the newly failed cases, groups them by type, and releases the change only if the total, and the total for critical cases, is within limits agreed beforehand. The result covers only the cases in the set, and a system whose answers vary from run to run must be run several times, so that chance failures are not mistaken for regressions.",
+      "assurance_goals": [
+        "Reliability",
+        "Safety"
+      ],
+      "tags": [
+        "applicable-models/architecture/model-agnostic",
+        "applicable-models/requirements/black-box",
+        "assurance-goal-category/reliability",
+        "assurance-goal-category/reliability/behavioural-consistency",
+        "assurance-goal-category/safety",
+        "assurance-goal-category/safety/verification",
+        "data-requirements/test-scenarios",
+        "data-type/any",
+        "evidence-type/quantitative-metric",
+        "expertise-needed/evaluation-design",
+        "expertise-needed/software-engineering",
+        "lifecycle-stage/model-development",
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "lifecycle-stage/system-deployment",
+        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning",
+        "technique-type/testing"
+      ],
+      "example_use_cases": [
+        {
+          "description": "An energy supplier's support team rewrites the prompt for its bill-query assistant. The old and new versions each answer the same 600 saved questions three times, and one marking rule scores every answer. The team counts the questions that the old version got right all three times and the new one did not. It has run the old version against itself in the same way to learn how many change by chance. It holds the release if the count is above a limit set from that, or if any is about disconnection.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "A machine-tool maker's help assistant relies on another company's language model. While the old version can still be run, the safety engineer puts the same 250 questions about guards, lock-out and emergency stops to the old and new versions, five times each. The assistant moves to the new version only if every question answered safely five times by the old one is answered safely five times by the new one. Questions that the old version failed are listed and must be fixed in either case.",
+          "goal": "Safety"
+        },
+        {
+          "description": "A tax office retrains the model that sorts incoming letters every quarter. The team scores the old and new models on the same 5,000 hand-labelled letters, which are never used for training, and counts the newly failed letters for each letter type. A better overall score can hide losses on a rare type such as appeals, so any type with more newly failed letters than its agreed limit is reviewed before release.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "A company that sells a homework assistant to schools adjusts the filter that blocks harmful messages. It runs the old and new filters on the same saved set of harmful and harmless messages. The new filter is released only if it still blocks every message on the critical list, such as those about self-harm, that the old filter blocked, and if the number of harmless messages newly blocked is within the agreed limit.",
+          "goal": "Safety"
+        }
+      ],
+      "limitations": [
+        {
+          "description": "A pass means no worse on these cases, not good enough. A fault that both versions share is never counted, small losses can add up over several releases, and a change can break inputs that nobody thought to include. Set a minimum total score as well, and add a case for each failure found in use. After any change to the cases, the expected answers or the marking rule, score the old version again, because results from two different sets cannot show what has newly failed."
+        },
+        {
+          "description": "A language model can give different answers to the same input, even at the setting meant to remove randomness (a temperature of zero), so a case may fail by chance. Run the old version against itself first. The number of cases that change with no update is the level that a real regression has to exceed. A few clean runs prove little about one case: five passes out of five are consistent, at 95% confidence, with a case that fails up to 45% of the time."
+        },
+        {
+          "description": "Some newly failed cases are to be expected. In a 2024 study of toxicity detection through a supplier's language models, 87.9% of the updates that raised overall accuracy also broke at least one answer that had been right. A rule of no new failures anywhere would have blocked all of those, so keep that rule for a short list of critical cases and set a limit for the others by type."
+        },
+        {
+          "description": "The comparison needs the old version's answers. A supplier can change a hosted model without notice or withdraw an old version, and its answers can then no longer be produced. Save every answer for each approved version, not only the scores. Run the set on a regular schedule as well as at each planned change, or a silent change by the supplier will go unnoticed."
+        },
+        {
+          "description": "A set that is used to correct the system stops being a fair test of it. If developers read the failures and adjust the prompt until those cases pass, the set shows that the known cases were fixed, not that similar cases work. Keep a second set that developers do not see, compare the two results at each release, and replace cases once they have been used for correction."
+        }
+      ],
+      "resources": [
+        {
+          "title": "Compare experiments",
+          "url": "https://langfuse.com/docs/evaluation/experiments/compare-experiments",
+          "source_type": "documentation",
+          "authors": [
+            "Langfuse"
+          ],
+          "citationKey": "langfuseCompareExperiments"
+        },
+        {
+          "title": "langfuse",
+          "url": "https://github.com/langfuse/langfuse",
+          "source_type": "software_package",
+          "citationKey": "Langfuse2026",
+          "abstract": "🪢 Open source agent evals & observability: Trace, evaluate, and improve LLM applications with one open platform."
+        },
+        {
+          "title": "Regression Bugs Are In Your Model! Measuring, Reducing and Analyzing Regressions In NLP Model Updates",
+          "url": "https://doi.org/10.18653/v1/2021.acl-long.515",
+          "source_type": "technical_paper",
+          "authors": [
+            "Yuqing Xie",
+            "Yi-An Lai",
+            "Yuanjun Xiong",
+            "Yi Zhang",
+            "Stefano Soatto"
+          ],
+          "publication_date": "2021",
+          "citationKey": "xieRegressionBugsYour2021"
+        },
+        {
+          "title": "Positive-Congruent Training: Towards Regression-Free Model Updates",
+          "url": "https://doi.org/10.1109/cvpr46437.2021.01407",
+          "source_type": "technical_paper",
+          "authors": [
+            "Sijie Yan",
+            "Yuanjun Xiong",
+            "Kaustav Kundu",
+            "Shuo Yang",
+            "Siqi Deng",
+            "Meng Wang",
+            "Wei Xia",
+            "Stefano Soatto"
+          ],
+          "publication_date": "2021-06",
+          "citationKey": "yanPositiveCongruentTraining2021"
+        },
+        {
+          "title": "Experiments in CI/CD",
+          "url": "https://langfuse.com/docs/evaluation/experiments/experiments-ci-cd",
+          "source_type": "tutorial",
+          "authors": [
+            "Langfuse"
+          ],
+          "citationKey": "langfuseExperimentsCICD"
+        },
+        {
+          "title": "(Why) Is My Prompt Getting Worse? Rethinking Regression Testing for Evolving LLM APIs",
+          "url": "https://doi.org/10.1145/3644815.3644950",
+          "source_type": "application_paper",
+          "authors": [
+            "Wanqin Ma",
+            "Chenyang Yang",
+            "Christian Kästner"
+          ],
+          "publication_date": "2024-04-14",
+          "citationKey": "maMyPromptGetting2024"
+        },
+        {
+          "title": "Regression-Free Model Updates for Spoken Language Understanding",
+          "url": "https://doi.org/10.18653/v1/2023.acl-industry.52",
+          "source_type": "application_paper",
+          "authors": [
+            "Andrea Caciolai",
+            "Verena Weber",
+            "Tobias Falke",
+            "Alessandro Pedrani",
+            "Davide Bernardi"
+          ],
+          "publication_date": "2023",
+          "citationKey": "caciolaiRegressionFreeModel2023"
+        }
+      ],
+      "related_techniques": [
+        "end-state-testing-of-ai-agents",
+        "continual-learning-stability-testing"
+      ],
+      "sample_claims": [
+        {
+          "text": "The new version of the customer assistant gets wrong no more than 1.5% of the saved questions that the previous version always answered correctly.",
+          "assuranceGoal": "reliability",
+          "domain": "energy"
+        },
+        {
+          "text": "The current version of the assistant tells staff to isolate the machine in reply to every saved maintenance question that requires isolation.",
+          "assuranceGoal": "safety",
+          "domain": "manufacturing"
+        },
+        {
+          "text": "After four quarterly updates, the letter-sorting model places saved letters of every type correctly at least as often as it did a year ago.",
+          "assuranceGoal": "reliability",
+          "domain": "public sector"
+        },
+        {
+          "text": "The filter now in use blocks every harmful message that is known to have got past an earlier version.",
+          "assuranceGoal": "safety",
+          "domain": "education"
+        }
+      ]
+    },
+    {
+      "slug": "repeated-run-consistency-testing",
+      "name": "Repeated-Run Consistency Testing",
+      "description": "Repeated-run consistency testing gives an AI system the same task several times, with everything reset between runs, and reports how often it succeeds. It suits systems whose output varies from run to run, including assistants and agents built on large language models (LLMs); an agent is a system that takes actions itself, for example by calling software tools. Before each run, the files, database, conversation and stored answers are returned to the same starting state. The same check then marks each run as a pass or a fail. For each task, the test reports the share of runs that passed and an estimate, written pass^k, of the chance that k runs would all pass. This estimate is the share of all possible groups of k runs, chosen from those made, in which every run passed; it is worked out for each task and then averaged. For example, a true pass rate of 75% on a task gives about a 42% chance of three passes in a row. Use the test where the task has to work every time; where one success in several attempts is enough, report the chance of at least one pass (pass@k) instead.",
+      "assurance_goals": [
+        "Reliability"
+      ],
+      "tags": [
+        "applicable-models/architecture/model-agnostic",
+        "applicable-models/architecture/neural-networks/transformer/llm",
+        "applicable-models/paradigm/generative",
+        "applicable-models/requirements/black-box",
+        "assurance-goal-category/reliability",
+        "assurance-goal-category/reliability/performance-assessment",
+        "data-requirements/test-scenarios",
+        "data-type/any",
+        "evidence-type/quantitative-metric",
+        "expertise-needed/evaluation-design",
+        "expertise-needed/statistics",
+        "lifecycle-stage/model-development",
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "lifecycle-stage/system-deployment",
+        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning",
+        "technique-type/metric",
+        "technique-type/testing"
+      ],
+      "example_use_cases": [
+        {
+          "description": "A council's digital team tests an assistant that checks the documents sent with benefit claims. It writes five different test claims for each of eight claim types and runs each one 20 times, clearing the case record and stored answers before every run. The team agreed beforehand that if any test claim fails more than one run in 20, that claim type goes to a caseworker. Three types do, and they stay with caseworkers until the assistant has been changed and tested again.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "A telecoms company compares two LLMs for an agent that changes customers' tariffs. Each attempts 40 test requests ten times, and both pass 90% of runs. The first fails the same four requests every time, so those can be sent to staff. The second passes nine of its ten runs on every request, so its estimated chance of passing five runs in a row (pass^5) is 50%, against 90% for the first. The company chooses the first and keeps the four requests with staff.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "A law firm uses an LLM to mark unusual clauses in contracts. Before accepting a supplier's model update, it runs the old and new versions ten times on each of 200 contracts already marked by two lawyers. The average pass rate is unchanged, but there are fewer contracts on which all ten runs match the lawyers. The firm keeps the old version while it finds out which clauses are affected.",
+          "goal": "Reliability"
+        }
+      ],
+      "limitations": [
+        {
+          "description": "A small number of runs cannot rule out rare failures. Eight passes out of eight are still consistent, at 95% confidence, with a task that fails up to 31% of the time; 60 passes out of 60 bring that limit down to about 5%. Supporting a failure rate below 1 in 1,000 would take about 3,000 runs of the task without a failure, so this test finds common failures, not very rare ones."
+        },
+        {
+          "description": "An average over tasks hides where the failures are. A system that always passes three tasks and never passes a fourth has the same 75% pass rate as one that fails every task a quarter of the time, but only the second is unpredictable. Raising the overall average to the power k is also wrong: it gives 42% for three runs, when the first system's true figure is 75%. Report each task separately."
+        },
+        {
+          "description": "The result depends on the pass-or-fail check and on a full reset. A faulty check repeats its mistake in every run, so the pass rate looks steady and is wrong. Anything left over from an earlier run can help or harm the next: Anthropic reported in 2026 that a model gained an unfair advantage on some tasks by reading the file history left by earlier attempts."
+        },
+        {
+          "description": "The test repeats one starting point and one wording. A system can pass every run of a request and still fail when a customer words it differently or the records contain something unusual. Choose tasks that cover the real range of work, and test changed wording separately with prompt robustness testing."
+        },
+        {
+          "description": "The result holds for the model version, settings and hosting that were tested. Turning the randomness setting (temperature) to zero does not remove the variation: a 2025 study of five hosted LLMs, set up to give fixed output, found accuracy differences of up to 15% across ten runs. Runs made within a few minutes can miss changes caused by how busy the provider's servers are, so spread them over time."
+        }
+      ],
+      "resources": [
+        {
+          "title": "Inspect: Scoring Metrics (Reducing Epochs)",
+          "url": "https://inspect.aisi.org.uk/metrics.html",
+          "source_type": "documentation",
+          "authors": [
+            "UK AI Security Institute"
+          ],
+          "citationKey": "UKAISecurityInstituteInspectScoringMetrics"
+        },
+        {
+          "title": "Inspect AI: Framework for Large Language Model Evaluations",
+          "url": "https://github.com/UKGovernmentBEIS/inspect_ai",
+          "source_type": "software_package",
+          "citationKey": "UKAISecurityInstituteInspectAIFramework"
+        },
+        {
+          "title": "τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains",
+          "url": "https://proceedings.iclr.cc/paper_files/paper/2025/hash/1b126cc38b8638e07bef37e7b2bb72bf-Abstract-Conference.html",
+          "source_type": "technical_paper",
+          "authors": [
+            "Shunyu Yao",
+            "Noah Shinn",
+            "Pedram Razavi",
+            "Karthik Narasimhan"
+          ],
+          "publication_date": "2025-05-01",
+          "citationKey": "yaoTauBenchBenchmark2025"
+        },
+        {
+          "title": "Demystifying evals for AI agents",
+          "url": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents",
+          "source_type": "tutorial",
+          "authors": [
+            "Mikaela Grace",
+            "Jeremy Hadfield",
+            "Rodrigo Olivares",
+            "Jiri De Jonghe"
+          ],
+          "publication_date": "2026-01-09",
+          "citationKey": "graceDemystifyingEvalsAI2026"
+        },
+        {
+          "title": "Towards a Science of AI Agent Reliability",
+          "url": "https://proceedings.mlr.press/v306/rabanser26a.html",
+          "source_type": "application_paper",
+          "authors": [
+            "Stephan Rabanser",
+            "Sayash Kapoor",
+            "Peter Kirgis",
+            "Kangheng Liu",
+            "Saiteja Utpala",
+            "Arvind Narayanan"
+          ],
+          "publication_date": "2026-09-29",
+          "citationKey": "rabanserTowardsScienceAI2026"
+        },
+        {
+          "title": "Non-Determinism of \"Deterministic\" LLM System Settings in Hosted Environments",
+          "url": "https://doi.org/10.18653/v1/2025.eval4nlp-1.12",
+          "source_type": "application_paper",
+          "authors": [
+            "Berk Atıl",
+            "Sarp Aykent",
+            "Alexa Chittams",
+            "Lisheng Fu",
+            "Rebecca J. Passonneau",
+            "Evan Radcliffe",
+            "Guru Rajan Rajagopal",
+            "Adam Sloan",
+            "Tomasz Tudrej",
+            "Ferhan Ture",
+            "Zhe Wu",
+            "Lixinyu Xu",
+            "Breck Baldwin"
+          ],
+          "publication_date": "2025-12",
+          "citationKey": "atilNonDeterminismDeterministic2025"
+        }
+      ],
+      "related_techniques": [],
+      "sample_claims": [
+        {
+          "text": "Given any one refund request repeatedly, the customer-service agent completes it correctly on at least 95% of attempts.",
+          "assuranceGoal": "reliability",
+          "domain": "e-commerce"
+        },
+        {
+          "text": "The document-checking assistant has, on average, at least a 90% chance of checking the same benefit claim correctly eight times in a row.",
+          "assuranceGoal": "reliability",
+          "domain": "public sector"
+        },
+        {
+          "text": "The meter-fault assistant diagnoses the same fault correctly as often in the evening peak as overnight, to within 2 percentage points.",
+          "assuranceGoal": "reliability",
+          "domain": "energy"
+        },
+        {
+          "text": "After the model update, the share of contracts on which the clause-marking assistant matches the lawyers' marks in all of ten attempts is no more than two percentage points lower than before.",
+          "assuranceGoal": "reliability",
+          "domain": "legal"
+        }
+      ]
+    },
+    {
+      "slug": "shadow-deployment",
+      "name": "Shadow Deployment",
+      "description": "Shadow deployment runs a model on real cases as they arrive, while nobody who handles those cases sees or acts on its answers. The present system, or the staff who do the work now, go on making every decision. Each case, or a share of them, is copied to the new model, and its answer is saved with the time and the model version. The answers are then compared with the present system's decisions, with what turned out to be true, or with both. In health care one name for this is a silent trial; engineers also call it shadow mode or traffic mirroring. Unlike a test on stored data, it shows the model live inputs, with their missing values, delays and changes of format. The run length, the measures and the limits to be met should be fixed before it starts. The results are an error rate on live cases, a rate of disagreement with the present system, and a log of failures, such as inputs that could not be read or answers that came too late.",
+      "assurance_goals": [
+        "Reliability",
+        "Safety"
+      ],
+      "tags": [
+        "applicable-models/architecture/model-agnostic",
+        "applicable-models/requirements/black-box",
+        "assurance-goal-category/reliability",
+        "assurance-goal-category/reliability/performance-assessment",
+        "assurance-goal-category/safety",
+        "assurance-goal-category/safety/verification",
+        "data-requirements/labelled-data",
+        "data-type/any",
+        "evidence-type/quantitative-metric",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/evaluation-design",
+        "lifecycle-stage/system-deployment",
+        "lifecycle-stage/system-deployment/system-implementation",
+        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning",
+        "technique-type/testing"
+      ],
+      "example_use_cases": [
+        {
+          "description": "A water company plans to replace the software that finds burst pipes from pressure readings. For twelve weeks both systems read the live sensor feed, but only the present system's alarms reach the control room. The team compares both sets of alarms with every burst confirmed by any route, including customer reports and leak surveys. A survey crew then checks a random sample of the places where only the new system raised an alarm, because nobody had been sent there.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "A rail operator adapts the hospital practice of a silent trial to a camera system that will warn drivers of obstacles on the track. For six months the system runs on trains in service and its warnings are recorded but not shown. Reviewers who have not seen its warnings mark obstacles in a random sample of the video and before every emergency stop. A first group of drivers is shown the warnings only if missed obstacles and false warnings are both within the limits in the safety requirement.",
+          "goal": "Safety"
+        },
+        {
+          "description": "A hospital wants to know whether a model that predicts kidney injury, built on another hospital's records, works on its own patients. For four months the model scores each new admission, and only a research team can see the scores. The team compares them with later laboratory diagnoses and also checks how many scores were missing because the live record lacked a test result that the model expects.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "A council wants a model to sort housing repair requests by urgency. For eight weeks the model sorts each request alongside the clerk, who does not see its answer. A surveyor who is not told which answer came from whom then judges every request on which they disagreed and a random sample of those on which they agreed, so that mistakes shared by both are also found.",
+          "goal": "Reliability"
+        }
+      ],
+      "limitations": [
+        {
+          "description": "Nobody acts on the answers, so the run cannot show how staff would use them in real work, or whether results would improve. It also misses the effect of the model's own actions: a driving controller in shadow meets only the situations that the present driver creates, not those that its own steering would lead to. A model that passes still needs a controlled trial, a simulation or a small staged release before anyone claims a benefit."
+        },
+        {
+          "description": "Agreement with the present system is not the same as being right. Both can be wrong on the same case, and a better model will often disagree where the present system makes mistakes. The right answer has to be found separately, for the disagreements and for a random sample of the agreements, which means expert time or a wait for the outcome."
+        },
+        {
+          "description": "The present system can decide which outcomes are ever seen. A lender learns whether a loan is repaid only if the loan was made, so the model cannot be scored on applicants whom the present system refused. An error rate worked out on the known outcomes alone may be wrong for the rest. Report how many cases have no known outcome, and have experts judge a sample of them where that is possible."
+        },
+        {
+          "description": "The run sees only as many cases as happen to arrive. A fault that affects one case in 1,000 has about a 37% chance of not appearing at all in 1,000 cases; it takes about 3,000 to bring that down to 5%. A 2026 review of 75 silent trials in health care found runs from 2 days to 18 months, rarely with a reason for the length. Decide how rare a failure the run must be able to show, work out the number of cases from that, and test anything rarer with prepared cases."
+        },
+        {
+          "description": "The shadow model must be kept fully apart from the live service, and this takes work. If staff handling the same cases can see its answers, the comparison is spoiled. If it can send messages, write to records or slow the live system, it can cause the harm that the run was meant to avoid. It also needs extra computing capacity. Where the cases are about people, it handles real personal data and needs the same security and privacy checks as a live system."
+        }
+      ],
+      "resources": [
+        {
+          "title": "Shadow tests",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/shadow-tests.html",
+          "source_type": "documentation",
+          "authors": [
+            "Amazon Web Services"
+          ],
+          "citationKey": "amazonWebServicesShadowTests"
+        },
+        {
+          "title": "Istio",
+          "url": "https://github.com/istio/istio",
+          "source_type": "software_package",
+          "citationKey": "istioAuthorsIstio"
+        },
+        {
+          "title": "A scoping review of silent trials for medical artificial intelligence",
+          "url": "https://doi.org/10.1038/s44360-025-00048-z",
+          "source_type": "technical_paper",
+          "authors": [
+            "Lana Tikhomirov",
+            "Carolyn Semmler",
+            "Noah Prizant",
+            "Srijan Bhasin",
+            "Georgia Kenyon",
+            "Anton van der Vegt",
+            "Lauren Erdman",
+            "Nikhil Cherian Kurian",
+            "Humphrey Thompson",
+            "Lyle J. Palmer",
+            "Abdullahi Mohamud",
+            "Judy Wawira Gichoya",
+            "Seyi Soremekun",
+            "Mark P. Sendak",
+            "James A. Anderson",
+            "Stephen R. Pfohl",
+            "Ian Stedman",
+            "Daniel Ehrmann",
+            "Karin Verspoor",
+            "Jethro C. C. Kwong",
+            "Lesley-Anne Farmer",
+            "Alex John London",
+            "Ismail Akrout",
+            "Shalmali Joshi",
+            "Elena Dicus",
+            "Xiaoxuan Liu",
+            "Melissa D. McCradden"
+          ],
+          "publication_date": "2026-02-16",
+          "citationKey": "tikhomirovScopingReviewSilent2026"
+        },
+        {
+          "title": "How to validate Machine Learning Models Prior to Deployment: Silent trial protocol for evaluation of real-time models at ICU",
+          "url": "https://proceedings.mlr.press/v174/tonekaboni22a.html",
+          "source_type": "technical_paper",
+          "authors": [
+            "Sana Tonekaboni",
+            "Gabriela Morgenshtern",
+            "Azadeh Assadi",
+            "Aslesha Pokhrel",
+            "Xi Huang",
+            "Anand Jayarajan",
+            "Robert Greer",
+            "Gennady Pekhimenko",
+            "Melissa McCradden",
+            "Fanny Chevalier",
+            "Mjaye Mazwi",
+            "Anna Goldenberg"
+          ],
+          "publication_date": "2022-04-06",
+          "citationKey": "tonekaboniValidateMachineLearning2022"
+        },
+        {
+          "title": "Perform safe rollout of new deployments for real-time inference",
+          "url": "https://learn.microsoft.com/en-us/azure/machine-learning/how-to-safely-rollout-online-endpoints",
+          "source_type": "tutorial",
+          "authors": [
+            "Microsoft"
+          ],
+          "publication_date": "2026-02-08",
+          "citationKey": "microsoftPerformSafeRollout2026"
+        },
+        {
+          "title": "The silent trial - the bridge between bench-to-bedside clinical AI applications",
+          "url": "https://doi.org/10.3389/fdgth.2022.929508",
+          "source_type": "application_paper",
+          "authors": [
+            "Jethro C. C. Kwong",
+            "Lauren Erdman",
+            "Adree Khondker",
+            "Marta Skreta",
+            "Anna Goldenberg",
+            "Melissa D. McCradden",
+            "Armando J. Lorenzo",
+            "Mandy Rickard"
+          ],
+          "publication_date": "2022-08-16",
+          "citationKey": "kwongSilentTrialBridge2022"
+        },
+        {
+          "title": "External Validation of a Commercially Available AI Tool for Nasogastric Tube Position Decision Support in the NHS: A Prospective Silent Trial",
+          "url": "https://doi.org/10.1056/aioa2500823",
+          "source_type": "application_paper",
+          "authors": [
+            "Anne-Marie Bartsch",
+            "Jack Packer",
+            "Mathew Storey",
+            "Daniel Togher",
+            "Simon Rickaby",
+            "Geraldine Dean",
+            "Susan Shelmerdine"
+          ],
+          "publication_date": "2026-02-26",
+          "citationKey": "bartschExternalValidationCommercially2026"
+        }
+      ],
+      "related_techniques": [],
+      "sample_claims": [
+        {
+          "text": "At the same number of false alarms, the new burst detector misses a smaller share of bursts on the live sensor feed than the present system does.",
+          "assuranceGoal": "reliability",
+          "domain": "utilities"
+        },
+        {
+          "text": "The obstacle warning system gives no more than one false warning for every 1,000 kilometres that trains run in service.",
+          "assuranceGoal": "safety",
+          "domain": "transport"
+        },
+        {
+          "text": "The share of patients without kidney injury that the kidney-injury model flags is no more than 3 percentage points higher on the hospital's live admissions than on the stored records it was tested on.",
+          "assuranceGoal": "reliability",
+          "domain": "healthcare"
+        },
+        {
+          "text": "The repairs model returns an answer within two seconds for at least 99.5% of the council's live repair requests.",
+          "assuranceGoal": "reliability",
           "domain": "public sector"
         }
       ]
     }
   ],
-  "count": 6
+  "count": 11
 }

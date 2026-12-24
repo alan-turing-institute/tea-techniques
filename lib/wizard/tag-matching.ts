@@ -39,6 +39,30 @@ export function matchesModelTypeAnswer(
   return hasNamedModelTypeTag(tags, answer);
 }
 
+// Decides whether a technique can be used with the access a user says they
+// have. Each level of access also opens the techniques that need less, so full
+// access opens every technique. Partial access includes reading the model's
+// weights or gradients, but not training or changing it.
+export function matchesModelAccessAnswer(
+  tags: string[],
+  answer: string
+): boolean {
+  if (answer === 'requirements/white-box') {
+    return true;
+  }
+  const partialAccess = answer === 'requirements/gray-box';
+  const needs = (level: string) =>
+    tags.includes(`applicable-models/requirements/${level}`);
+  if (['no-model-access', 'black-box'].some(needs)) {
+    return answer === 'requirements/black-box' || partialAccess;
+  }
+  return (
+    partialAccess &&
+    !needs('white-box') &&
+    ['gray-box', 'model-internals', 'gradient-access'].some(needs)
+  );
+}
+
 export function matchesOptionTag(
   tag: string,
   filterTag: string,

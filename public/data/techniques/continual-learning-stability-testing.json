@@ -1,7 +1,7 @@
 {
   "slug": "continual-learning-stability-testing",
   "name": "Continual Learning Stability Testing",
-  "description": "Continual learning stability testing checks whether a model that is updated over time with new data or tasks keeps what it learned earlier, by scoring it after each update on a test set for every task in the sequence. Backward transfer is the average change in accuracy on earlier tasks, and a large fall is called catastrophic forgetting. Forward transfer is accuracy on a task the model has not yet been trained on, compared with an untrained model. Scoring only at the end of each update can hide a sharp but temporary drop, so stricter tests also score the model during training and report its worst result. The scores can also show whether methods meant to protect old knowledge, such as replaying stored examples of earlier data or penalising changes to the weights that matter for earlier tasks, are working.",
+  "description": "Continual learning stability testing checks whether a model that is updated over time keeps what it learned earlier. After each update the model is scored on a test set for every task in the sequence, where a task is one distinct thing to learn, such as a new category or the same job on a different kind of data. Two scores are common: backward transfer, the average change in accuracy on earlier tasks (a large fall is called catastrophic forgetting), and forward transfer, accuracy on a task the model has not yet been trained on, compared with an untrained model. Scoring only at the end of each update can hide a sharp but temporary drop, so stricter tests also score the model during training and report its worst result. The scores can also show whether methods meant to protect old knowledge, such as replaying stored examples of earlier data or penalising changes to the weights that matter for earlier tasks, are working.",
   "assurance_goals": [
     "Reliability",
     "Safety"
@@ -14,19 +14,20 @@
     "assurance-goal-category/reliability/robustness",
     "assurance-goal-category/safety",
     "assurance-goal-category/safety/verification",
-    "data-requirements/access-to-training-data",
     "data-requirements/labelled-data",
     "data-type/any",
     "evidence-type/quantitative-metric",
     "expertise-needed/ml-engineering",
     "technique-type/testing",
     "lifecycle-stage/model-development",
-    "lifecycle-stage/model-development/model-testing-and-validation"
+    "lifecycle-stage/model-development/model-testing-and-validation",
+    "lifecycle-stage/system-deployment",
+    "lifecycle-stage/system-deployment/model-updating-or-deprovisioning"
   ],
   "example_use_cases": [
     {
       "goal": "Reliability",
-      "description": "A trust-and-safety team retrains its abuse classifier every month on newly reported content. Before release it scores the new version on a held-out test set for each earlier abuse type and holds the release if detection of any type has fallen by more than the agreed margin."
+      "description": "A trust-and-safety team trains its abuse classifier further each month on that month's reported content alone. After every update it scores the model on the held-out test set for each earlier abuse type and plots each type's score across all the updates so far. When detection of an early type has slipped a little month after month, though never enough to stop one release, the team adds stored examples of that type to the next month's training."
     },
     {
       "goal": "Safety",
@@ -38,7 +39,7 @@
     },
     {
       "goal": "Safety",
-      "description": "A factory retrains a camera-based hazard detector when a new machine is installed. Before it returns to the line, the safety engineer scores the retrained detector on the stored test images for every previously known hazard and signs off only if none is detected less reliably than before."
+      "description": "A factory's camera-based hazard detector is trained further on the hazards of each new machine as it is installed. After each round, the safety engineer scores it on stored test images for every hazard learned in an earlier round and works out how far detection of each has fallen since it was first learned. If any is below its safety limit, the detector is retrained on images of all the hazards together, and it is scored again on every hazard before it is used."
     }
   ],
   "limitations": [
@@ -55,19 +56,15 @@
       "description": "Deciding how much forgetting is acceptable depends on the application, and the test cannot settle it. A threshold set too tight blocks adaptation to changing conditions, and one set too loose lets real losses through."
     },
     {
-      "description": "Results hold for the sequence of tasks tested, and assume tasks with clear boundaries and a labelled test set for each. Real data streams often drift gradually, and how much a model forgets depends on how different consecutive tasks are, so a gentler test sequence understates forgetting."
+      "description": "Results hold only for the sequence of tasks tested. How much a model forgets depends on how different consecutive tasks are, so a sequence of very similar tasks can understate forgetting. Backward and forward transfer also need clear breaks between tasks. Where data drifts gradually, forgetting can instead be measured as the largest drop in score within a sliding window of evaluations. Every version needs labelled test data for what was learned earlier."
     }
   ],
   "resources": [
     {
-      "title": "Metrics — Continuum 0.1.0 documentation",
-      "url": "https://continuum.readthedocs.io/en/stable/_tutorials/metrics/metrics.html",
+      "title": "Evaluation module — Avalanche API documentation (version 0.6.0)",
+      "url": "https://avalanche-api.continualai.org/en/v0.6.0/evaluation.html",
       "source_type": "documentation",
-      "authors": [
-        "Continuum Developers"
-      ],
-      "publication_date": "2023",
-      "citationKey": "continuumdevelopersMetricsContinuum0102023"
+      "citationKey": "EvaluationModuleAvalanche"
     },
     {
       "title": "Avalanche: an End-to-End Library for Continual Learning",
@@ -128,26 +125,26 @@
     }
   ],
   "related_techniques": [
-    "cross-validation"
+    "regression-testing-on-a-fixed-evaluation-set"
   ],
   "sample_claims": [
     {
-      "text": "At every evaluated checkpoint during the update, the diagnosis model met the stated performance floor on held-out cases of previously learned conditions",
+      "text": "At every saved checkpoint of an update, the diagnosis model detects at least 90% of cases of each condition it learned earlier.",
       "domain": "healthcare",
       "assuranceGoal": "safety"
     },
     {
-      "text": "The moderation model's worst evaluated checkpoint score on earlier violation categories remained above the stated acceptance target",
+      "text": "With stored posts replayed during an update, the moderation model's detection rate for each earlier violation category falls by no more than 2 percentage points.",
       "domain": "general",
       "assuranceGoal": "reliability"
     },
     {
-      "text": "The fraud model's old-task scores changed by no more than the stated tolerance at the evaluated checkpoints whilst new fraud patterns were learned",
+      "text": "For every older fraud pattern, the fraud model catches a share of cases no more than 2 percentage points below the share it caught when it first learned the pattern.",
       "domain": "finance",
       "assuranceGoal": "reliability"
     },
     {
-      "text": "On the retained hazard evaluation tasks, the industrial monitoring model met the stated detection floor throughout the sampled learning checkpoints",
+      "text": "By the end of each update, the industrial monitoring model detects at least 90% of cases of each hazard that the update added.",
       "domain": "manufacturing",
       "assuranceGoal": "safety"
     }

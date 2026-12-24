@@ -6,7 +6,7 @@
     {
       "slug": "adversarial-debiasing",
       "name": "Adversarial Debiasing",
-      "description": "Adversarial debiasing trains a model so that its predictions carry as little information as possible about a protected attribute, such as sex or race. Two neural networks are trained together, a predictor that learns the main task, such as estimating default risk, and an adversary that tries to guess each person's protected attribute from the predictor's output. The predictor is updated to stay accurate while making the adversary's guesses fail, which pushes its outputs towards equal rates of favourable outcomes across groups (demographic parity). If the adversary is also given the true label, the predictor is penalised only for information about the attribute beyond what the label carries, which targets equal error rates across groups (equalised odds). The method needs the protected attribute for every training example and a model trained by gradient descent.",
+      "description": "Adversarial debiasing trains a model so that its predictions carry as little information as possible about a protected attribute, such as sex or race. Two models are trained together, a predictor that learns the main task, such as estimating default risk, and an adversary that tries to guess each person's protected attribute from the predictor's output. The predictor is updated to stay accurate while making the adversary's guesses fail, which pushes its outputs towards equal rates of favourable outcomes across groups (demographic parity). If the adversary is also given the true label, the predictor is penalised only for information about the attribute beyond what the label carries, which targets equal error rates across groups (equalised odds). The predictor can be any model trained by gradient descent (repeated small adjustments that reduce the model's error), such as a neural network or logistic regression but not an ordinary decision tree, and the adversary needs training examples labelled with the protected attribute.",
       "assurance_goals": [
         "Fairness"
       ],
@@ -27,7 +27,8 @@
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
-        "evidence-type/model-artefact"
+        "evidence-type/model-artefact",
+        "applicable-models/architecture/linear-models/logistic"
       ],
       "example_use_cases": [
         {
@@ -45,19 +46,19 @@
       ],
       "limitations": [
         {
-          "description": "The adversary only sees what it is given, usually the predictor's score and, for equalised odds, the true label. The method therefore targets one output-level criterion and gives no assurance that hidden layers are free of protected-attribute information, or that a different criterion holds."
+          "description": "The adversary only sees what it is given, usually the predictor's score and, for equalised odds, the true label. The method therefore targets one output-level criterion and gives no assurance that another criterion holds, or that hidden layers are free of protected-attribute information. The AIF360 software toolkit always gives the adversary the true label, so it targets equalised odds and has no setting for demographic parity."
         },
         {
-          "description": "Needs the protected attribute for every training example, so it cannot be used where that attribute was never collected or may not be held."
+          "description": "The adversary needs training examples labelled with the protected attribute, so the method cannot be used where that attribute was never collected or may not be held. The AIF360 toolkit expects it for every training example. Partial labels may be enough with custom code: in one study of a related method, on a single census income dataset, knowing the attribute for only 500 people (1.5% of the training data) improved fairness measures in most of the set-ups tried."
         },
         {
           "description": "Demographic parity and equalised odds generally cannot both be met, so one must be chosen before training. Equal error rates can also come from worsening one group's rates: in the original Adult income experiment, the false-positive rate for women rose from 0.025 to 0.065."
         },
         {
-          "description": "Training two networks against each other is unstable. The weight given to the adversary has to be tuned (adversary_loss_weight in AIF360), and a wrong setting can make training diverge or leave the result closer to a different criterion than the one intended."
+          "description": "Training two models against each other is unstable. The weight given to the adversary has to be tuned (adversary_loss_weight in AIF360), and a wrong setting can make training diverge or leave the result closer to a different criterion than the one intended."
         },
         {
-          "description": "The paper's guarantee that outputs meet the chosen criterion holds only if both networks converge and the adversary is strong enough. A weak adversary leaves bias in place, and the convexity assumptions behind the proof do not hold for typical neural networks, so fairness has to be checked on held-out data after training."
+          "description": "The original paper's guarantee that outputs meet the chosen criterion holds only if both models converge and the adversary is strong enough. A weak adversary leaves bias in place, and the convexity assumptions behind the proof do not hold for typical neural networks, so fairness has to be checked on held-out data after training."
         }
       ],
       "resources": [
@@ -78,21 +79,6 @@
           "publication_date": "2018-08-22",
           "citationKey": "trusted-aiAIF3602018",
           "abstract": "A comprehensive set of fairness metrics for datasets and machine learning models, explanations for these metrics, and algorithms to mitigate bias in datasets and models."
-        },
-        {
-          "title": "On the Fairness ROAD: Robust Optimization for Adversarial Debiasing",
-          "url": "https://openreview.net/forum?id=xnhvVtZtLD",
-          "source_type": "technical_paper",
-          "authors": [
-            "Vincent Grari",
-            "Thibault Laugel",
-            "Tatsunori B. Hashimoto",
-            "S. Lamprier",
-            "Marcin Detyniecki"
-          ],
-          "publication_date": "2023",
-          "citationKey": "grariFairnessROADRobust2023",
-          "abstract": "In the field of algorithmic fairness, significant attention has been put on group fairness criteria, such as Demographic Parity and Equalized Odds. Nevertheless, these objectives, measured as global averages, have raised concerns about persistent local disparities between sensitive groups. In this work, we address the problem of local fairness, which ensures that the predictor is unbiased not only in terms of expectations over the whole population, but also within any subregion of the feature space, unknown at training time. To enforce this objective, we introduce ROAD, a novel approach that leverages the Distributionally Robust Optimization (DRO) framework within a fair adversarial learning objective, where an adversary tries to infer the sensitive attribute from the predictions. Using an instance-level re-weighting strategy, ROAD is designed to prioritize inputs that are likely to be locally unfair, i.e. where the adversary faces the least difficulty in reconstructing the sensitive attribute. Numerical experiments demonstrate the effectiveness of our method: it achieves Pareto dominance with respect to local fairness and accuracy for a given global fairness level across three standard datasets, and also enhances fairness generalization under distribution shift."
         },
         {
           "title": "Mitigating Unwanted Biases with Adversarial Learning",
@@ -133,28 +119,28 @@
       "complexity_rating": 4,
       "computational_cost_rating": 3,
       "related_techniques": [
+        "prejudice-remover-regulariser",
         "learning-adversarially-fair-and-transferable-representations",
-        "exponentiated-gradient-reduction",
-        "prejudice-remover-regulariser"
+        "exponentiated-gradient-reduction"
       ],
       "sample_claims": [
         {
-          "text": "On held-out data, the shortlisting model's selection rates differ between gender groups by no more than the agreed tolerance, and its accuracy is within the agreed margin of the unconstrained model.",
+          "text": "The shortlisting model selects women at between 95% and 105% of the rate at which it selects men.",
           "domain": "employment",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The default-risk model's false-positive and false-negative rates differ between age bands by no more than the agreed tolerance on held-out data.",
+          "text": "Among customers who repay, the share that the default-risk model wrongly scores as high risk differs by no more than 3 percentage points between any two age bands.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The COVID-19 screening model's error rates are similar across ethnic groups in each external hospital cohort, with negative predictive value above the clinical threshold set for screening.",
+          "text": "Among patients who have COVID-19, the share that the screening model misses differs by no more than 3 percentage points between any two ethnic groups.",
           "domain": "healthcare",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "Compared with the same model trained without the adversary, the model's gap on the chosen fairness criterion is smaller on held-out data, at a reported cost in accuracy.",
+          "text": "The job-advert model's scores reveal whether a user is a woman or a man with a balanced accuracy of no more than 53%, where guessing gives 50%.",
           "domain": "general",
           "assuranceGoal": "fairness"
         }
@@ -163,7 +149,7 @@
     {
       "slug": "prejudice-remover-regulariser",
       "name": "Prejudice Remover Regulariser",
-      "description": "The Prejudice Remover Regulariser, proposed by Kamishima and colleagues (2012), trains a classifier with an extra fairness penalty that discourages its predictions from carrying information about a sensitive attribute such as gender or race. The penalty approximates the 'mutual information' between the predicted label and the sensitive attribute, which measures how much knowing one tells you about the other. It is added to the usual training objective, so the model is pushed to fit the labels while keeping that dependence low. The authors built it into logistic regression and describe it as applicable to other classifiers that output probabilities. One parameter sets the penalty strength, so a practitioner can trade some accuracy for a smaller dependence on the sensitive attribute.",
+      "description": "The Prejudice Remover Regulariser, proposed by Kamishima and colleagues (2012), trains a classifier with an extra fairness penalty that discourages its predictions from carrying information about a sensitive attribute such as gender or race. The penalty approximates the 'mutual information' between the predicted label and the sensitive attribute, which measures how much knowing one tells you about the other. It is calculated from the model's predicted probabilities on the training data and added to the usual training objective, so the model is pushed to fit the labels while keeping that dependence low. The authors built it into logistic regression and describe it as applicable to other classifiers that output probabilities. One parameter sets the penalty strength, so a practitioner can trade some accuracy for a smaller dependence on the sensitive attribute.",
       "assurance_goals": [
         "Fairness"
       ],
@@ -194,7 +180,7 @@
         },
         {
           "goal": "Fairness",
-          "description": "A health-system analytics team building a postpartum depression risk model on insurance claims trains it with the penalty, with race as the sensitive attribute. It compares disparate impact and equal opportunity difference with an unpenalised model on the same held-out data, to decide whether the penalised model is good enough or another bias-reduction method is needed."
+          "description": "A health-system analytics team building a postpartum depression risk model on insurance claims trains it with the penalty, with race, recorded as two groups, as the sensitive attribute. On the same held-out data it compares disparate impact (the ratio of the groups' positive-prediction rates) and equal opportunity difference (the gap in the share of true cases found) with an unpenalised model, to decide whether the penalised model is good enough or another bias-reduction method is needed."
         },
         {
           "goal": "Fairness",
@@ -203,19 +189,19 @@
       ],
       "limitations": [
         {
-          "description": "The penalty strength has to be tuned, and no setting is right in advance. In the original experiments on census income data, the strongest penalty tested cut the difference in positive-prediction rates between men and women from 0.19 to 0.01, but accuracy fell from about 85% to 77%. The choice is a judgement about how much accuracy to give up."
+          "description": "The penalty strength must be tuned, and no setting is right in advance. On census income data, the strongest setting reported cut the gap in positive-prediction rates between men and women from 0.19 to 0.01, but accuracy fell from about 85% to 77%. Training can also settle on a poor solution, and the authors saw unstable results at very strong penalties on synthetic data. Compare several strengths, and check that nearby ones agree, before choosing how much accuracy to give up."
         },
         {
-          "description": "The sensitive attribute is an input to the model at training and at prediction time, in the original method and in the AIF360 implementation. The technique cannot be used where the attribute is not collected or cannot be used when decisions are made."
+          "description": "The sensitive attribute is an input to the model at training and at prediction time, both in the original method and in AIF360, an open-source fairness toolkit. The technique cannot be used where the attribute is not collected or cannot be used when decisions are made."
         },
         {
           "description": "The penalty measures only how much predictions depend on the sensitive attribute, not whether errors fall evenly across groups. Where groups really differ in outcome rates in the data, pushing the dependence down misclassifies some individuals to meet the target, and no equal-error-rate guarantee follows."
         },
         {
-          "description": "The original method and the AIF360 implementation cover logistic regression only. Using the penalty with a neural network or another model means deriving and implementing it yourself, and the optimisation was designed for the logistic form."
+          "description": "The published method and AIF360 cover logistic regression with a two-class outcome. Another model, such as a neural network, needs its own implementation. The sensitive attribute must take a small set of separate values, so age in years would need banding. AIF360 handles one attribute at a time and reduces it to two groups, privileged and not privileged, so a gap between racial groups that were merged into the same one is hidden from the penalty."
         },
         {
-          "description": "Reduced dependence is measured on the training sample. With little data, the model can depend on the sensitive attribute more on new cases than on the training data, which the original paper calls underestimation, so the dependence should be re-measured on held-out data."
+          "description": "The penalty lowers dependence in the model's average predicted probabilities on the training sample. It does not act on the final yes or no decisions made by applying a cut-off, and it does not guarantee the same result on new cases, especially when training data are few. Decisions can therefore still differ between groups when the penalty looks satisfied. Measure the dependence again on held-out data, using the decisions as they will be made."
         }
       ],
       "resources": [
@@ -246,7 +232,6 @@
           "title": "kamfadm: Fairness-aware Data Mining (tkamishima/kamfadm)",
           "url": "https://github.com/tkamishima/kamfadm",
           "source_type": "software_package",
-          "publication_date": "2023-07-10T01:37:11Z",
           "citationKey": "kamishimaKamfadmFairnessawareData2023",
           "abstract": "Fairness-aware Data Mining"
         },
@@ -309,26 +294,26 @@
       "related_techniques": [
         "meta-fair-classifier",
         "adversarial-debiasing",
-        "exponentiated-gradient-reduction"
+        "fair-bayesian-optimisation"
       ],
       "sample_claims": [
         {
-          "text": "On held-out applications, the mutual information between the credit model's approval decisions and applicant gender is lower than for an otherwise identical unpenalised model, at a penalty strength chosen with its accuracy cost documented.",
+          "text": "The credit model's average predicted chance of default for women is between 90% and 110% of its average for men.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The gap in shortlisting rates between men and women on held-out data is below the agreed tolerance, with the penalty strength and the accuracy given up at that setting reported.",
+          "text": "Trained with the fairness penalty, the apprenticeship screening model shortlists women at between 95% and 105% of the rate at which it shortlists men.",
           "domain": "general",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The postpartum depression risk model's disparate impact ratio between racial groups is closer to 1 than that of the unpenalised model on the same held-out data.",
+          "text": "The fairness penalty does not increase the share of postpartum depression cases that the model misses among Black patients.",
           "domain": "healthcare",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The student-support flagging model's flag rates differ less between genders than those of the unpenalised baseline on held-out students, and the accuracy lost is reported to the student-support board.",
+          "text": "The support-flagging model's predictions reveal whether a student is male or female with a balanced accuracy of no more than 53%, where guessing gives 50%.",
           "domain": "education",
           "assuranceGoal": "fairness"
         }
@@ -337,7 +322,7 @@
     {
       "slug": "meta-fair-classifier",
       "name": "Meta Fair Classifier",
-      "description": "The meta fair classifier is a general-purpose training algorithm for fair classification. The user chooses a fairness metric, such as the statistical rate (each group's share of favourable outcomes) or the false discovery rate (the share of positive predictions that are wrong), and a target between 0 and 1 for how close to equal the groups' values must be. From labelled training examples that include the protected attribute, the algorithm fits a model of the data, solves a series of constrained optimisation problems, and returns the most accurate classifier that meets the target. It trains a new classifier rather than adjusting an existing one. The original paper proves the result comes close to the best classifier that meets the target, up to the error in the fitted model of the data.",
+      "description": "The meta fair classifier is a general-purpose training algorithm for fair two-way (yes or no) classification. The user chooses a fairness metric, such as the statistical rate (each group's share of favourable outcomes) or the false discovery rate (the share of positive predictions that are wrong), and a target between 0 and 1 for the lowest group's value divided by the highest, where 1 means equal. From labelled training examples that include the protected attribute (such as sex or race), the algorithm fits a statistical model of the data, solves a series of constrained optimisation problems on it, and trains a new classifier rather than adjusting an existing one: the most accurate one that meets the target on that fitted model. The original paper proves that, when the fitted model is close to reality, accuracy comes close to that of the best fair classifier and fairness comes close to the target. When it is not, the target can be missed, so the achieved ratio must be measured on held-out data.",
       "assurance_goals": [
         "Fairness"
       ],
@@ -349,26 +334,26 @@
         "assurance-goal-category/fairness/in-processing",
         "data-requirements/labelled-data",
         "data-requirements/sensitive-attributes",
-        "data-type/any",
         "expertise-needed/ml-engineering",
         "expertise-needed/statistics",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
         "technique-type/algorithmic",
-        "evidence-type/model-artefact"
+        "evidence-type/model-artefact",
+        "data-type/tabular"
       ],
       "example_use_cases": [
         {
           "goal": "Fairness",
-          "description": "A recruitment platform trains a shortlisting classifier with a statistical-rate target of 0.8, so that the selection rate for any gender group is at least 80% of the highest group's rate, and measures how much accuracy it gives up to reach that target."
+          "description": "A recruitment platform trains a shortlisting classifier with a statistical-rate target of 0.8, aiming for the lower of two gender groups' selection rates to be at least 80% of the higher. It then checks on held-out applications whether that ratio was reached, and measures how much accuracy it gave up."
         },
         {
           "goal": "Fairness",
-          "description": "A probation service building a recidivism risk classifier constrains false discovery rate parity, so that among people flagged as high risk, the share who do not go on to reoffend is similar across racial groups."
+          "description": "A probation service building a recidivism risk classifier constrains false discovery rate parity, aiming for the share of people flagged as high risk who do not go on to reoffend to be similar in two racial groups. It measures the achieved ratio on held-out records and compares it with other methods before choosing one."
         },
         {
           "goal": "Fairness",
-          "description": "A hospital building a classifier for heart conditions constrains false discovery rate parity, so that false alarms, which send people for unnecessary medical attention, do not fall more heavily on women than on men."
+          "description": "A hospital building a classifier for heart conditions constrains false discovery rate parity, aiming for a positive result to be about as likely to be wrong for women as for men, and measures the ratio reached on held-out patients. It also compares the share of healthy women and of healthy men who are wrongly flagged, because equal false discovery rates do not make those shares equal, and each false alarm sends someone for unnecessary medical attention."
         }
       ],
       "limitations": [
@@ -376,13 +361,13 @@
           "description": "It is a self-contained learner, not a wrapper. It cannot adjust a model you already run, and the paper lists extension to other classifier types as future work. It also needs the protected attribute for every training example, and teams must be willing to replace their model with the one it produces."
         },
         {
-          "description": "The AIF360 implementation supports only statistical rate and false discovery rate, and raises an error for any other metric. The paper's framework covers more, but other criteria, such as equalised odds, mean extra implementation work or choosing a different technique."
+          "description": "The implementation in AIF360 (an open-source fairness toolkit) handles only two-way classification, one protected attribute split into two groups, and two metrics: statistical rate and false discovery rate. It raises an error for any other metric. The paper's framework covers more groups and metrics, but using them, for example for equalised odds (equal error rates across groups), means extra implementation work or choosing a different technique."
         },
         {
-          "description": "The guarantee depends on how well the fitted model of the data matches the real distribution, and the paper's bound carries error terms for any mismatch. In its experiments, a simple fitted model gave lower accuracy than competing methods at the same fairness level."
+          "description": "The guarantee depends on how well the fitted model of the data matches the real distribution. In the paper, a simple fitted model gave lower accuracy than two competing methods when equalising selection rates on income data. On the COMPAS recidivism data, the false discovery rate ratio between racial groups reached only about 0.80, against 0.98 for a competing method, and the authors think the poor fit of the model is the reason."
         },
         {
-          "description": "Results can vary from run to run. In a credit-scoring comparison, repeated runs sometimes missed the fairness target, which made averaging the results unusable."
+          "description": "It can miss the fairness target. In one credit-scoring comparison repeated runs sometimes failed it, and in another the method lowered profit and predictive performance without improving fairness. The AIF360 and Holistic AI code also accepts a classifier whose ratio on the training data is up to 0.2 below the target, and returns an unconstrained one without warning if none qualifies. Measure the achieved ratio on held-out data."
         },
         {
           "description": "The method solves a separate constrained optimisation problem for each value on a grid set by the tolerance, and the number multiplies for each additional fairness metric constrained at once. Combining several criteria quickly makes training slow."
@@ -453,7 +438,7 @@
           "authors": [
             "Darie Moldovan"
           ],
-          "publication_date": "2022-09-16",
+          "publication_date": "2023",
           "citationKey": "moldovanAlgorithmicDecisionMaking2022",
           "abstract": "The effectiveness of machine learning in evaluating the creditworthiness of loan applicants has been demonstrated for a long time. However, there is concern that the use of automated decision-making processes may result in unequal treatment of groups or individuals, potentially leading to discriminatory outcomes. This paper seeks to address this issue by evaluating the effectiveness of 12 leading bias mitigation methods across 5 different fairness metrics, as well as assessing their accuracy and potential profitability for financial institutions. Through our analysis, we have identified the challenges associated with achieving fairness while maintaining accuracy and profitabiliy, and have highlighted both the most successful and least successful mitigation methods. Ultimately, our research serves to bridge the gap between experimental machine learning and its practical applications in the finance industry."
         },
@@ -474,23 +459,23 @@
       "complexity_rating": 5,
       "computational_cost_rating": 4,
       "related_techniques": [
+        "fair-bayesian-optimisation",
         "prejudice-remover-regulariser",
-        "exponentiated-gradient-reduction",
-        "fair-bayesian-optimisation"
+        "exponentiated-gradient-reduction"
       ],
       "sample_claims": [
         {
-          "text": "On held-out data, the shortlisting classifier's selection rate for each gender group is at least 80% of the highest group's rate.",
+          "text": "The shortlisting classifier's selection rate for each gender group is at least 95% of the highest group's rate.",
           "domain": "employment",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "Among people the recidivism model flags as high risk, the share who do not reoffend differs between racial groups by no more than the agreed tolerance.",
+          "text": "The share of people rated high risk by the recidivism model who do not reoffend within two years differs by no more than 2 percentage points between any two racial groups.",
           "domain": "public sector",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The share of false alarms among the heart-condition classifier's positive predictions is similar for women and men, with the accuracy cost against an unconstrained classifier reported.",
+          "text": "For both women and men, the share of heart-condition cases that the classifier finds is at most 2 percentage points below that of the classifier trained without a fairness limit.",
           "domain": "healthcare",
           "assuranceGoal": "fairness"
         }
@@ -499,7 +484,7 @@
     {
       "slug": "exponentiated-gradient-reduction",
       "name": "Exponentiated Gradient Reduction",
-      "description": "Exponentiated gradient reduction trains a classifier that satisfies a chosen fairness criterion, such as demographic parity (equal rates of favourable outcomes across groups) or equalised odds (equal error rates across groups), while keeping error as low as it can. It reduces the problem to a series of ordinary training runs on the same data, each with different example weights. Between runs, a multiplicative update, the exponentiated gradient step, increases the weight on fairness constraints that are currently violated, and a standard classifier is retrained on the reweighted data. The output is a randomised classifier, a weighted mix of the classifiers trained along the way, with one drawn at random for each prediction. The original paper proves that its error and its fairness violation come close to the best achievable, up to a tolerance the user sets and the statistical error from a finite training set.",
+      "description": "Exponentiated gradient reduction trains a classifier for yes/no decisions under a chosen fairness criterion, such as demographic parity (equal rates of favourable outcomes across groups) or equalised odds (equal error rates across groups), while keeping error as low as it can. The user sets a tolerance, meaning how far the criterion may be missed, and the method carries out a series of ordinary training runs on the same examples, each with different example weights (how much each example counts) and, where the fairness penalty is large enough, some training labels flipped. Between runs, a multiplicative update, the exponentiated gradient step, raises the penalty on fairness constraints that are currently violated; the penalties become new weights and labels for the examples in each group, and a standard classifier is retrained on them. The output is a randomised classifier, a weighted mix of the classifiers trained along the way, with one drawn at random for each prediction. The original paper proves that its error comes close to the lowest possible under the criterion, and its fairness violation close to the tolerance, within a margin that depends on the training set's size and a stopping accuracy the user sets.",
       "assurance_goals": [
         "Fairness"
       ],
@@ -507,19 +492,19 @@
         "applicable-models/architecture/model-agnostic",
         "applicable-models/paradigm/discriminative",
         "applicable-models/paradigm/supervised",
-        "applicable-models/requirements/black-box",
         "data-requirements/access-to-training-data",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/in-processing",
         "data-requirements/labelled-data",
         "data-requirements/sensitive-attributes",
         "data-type/any",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/statistics",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
         "technique-type/algorithmic",
-        "evidence-type/model-artefact"
+        "evidence-type/model-artefact",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
@@ -528,11 +513,11 @@
         },
         {
           "goal": "Fairness",
-          "description": "A justice agency building a recidivism risk model trains a logistic regression under a demographic parity constraint on race, then compares accuracy and fairness metrics against the unconstrained model on the same data before deciding whether to deploy it."
+          "description": "A justice agency building a model that classes people as higher or lower risk of reoffending trains a logistic regression under a demographic parity constraint on race, then compares accuracy and fairness metrics against the unconstrained model on the same data before deciding whether to deploy it."
         },
         {
           "goal": "Fairness",
-          "description": "A lender trying equalised odds, true-positive-rate difference and demographic parity as constraints on its credit-scoring model picks the one that gives the best balance of accuracy and profit on its own data, since the best choice differs between datasets."
+          "description": "A lender compares equalised odds, true-positive-rate difference and demographic parity as constraints on a model that approves or declines loan applications. It reports accuracy, profit and the remaining gaps between groups for each on its own data, since these results differ between datasets, and its credit committee uses the comparison in deciding which constraint to adopt."
         }
       ],
       "limitations": [
@@ -540,16 +525,16 @@
           "description": "The guarantees assume the base learner can solve each weighted training problem close to exactly. Real learners only approximate this, so the stated bounds on error and fairness violation are approximate in practice. The learner must also accept per-example weights, which rules out some model types."
         },
         {
-          "description": "The result is a randomised mix of classifiers, so the same input can receive different predictions on repeat requests. This is hard to defend where decisions must be repeatable, as in appeals or audits."
+          "description": "The result is a randomised mix of classifiers, so the same input can receive different predictions on repeat requests. This is hard to defend where decisions must be repeatable, as in appeals or audits. It also gives a decision, not a risk score: Fairlearn's version returns no probability, and AIF360's returns only the chance that the mix gives each answer."
         },
         {
-          "description": "Needs the protected attribute for every training example, although not at prediction time. It enforces one fairness criterion at a time, and the original paper leaves trading off several criteria as an open problem."
+          "description": "Needs the protected attribute for every training example, although not at prediction time. The original paper allows several fairness definitions to be imposed together, but its guarantees become empty when those definitions contradict each other, and it leaves how to trade accuracy against several at once as an open problem. Fairlearn's interface takes one constraint setting per run."
         },
         {
-          "description": "Each round retrains the base model, and the number of rounds needed grows with the square of the inverse of the tolerance, so halving the tolerance roughly quadruples training cost. Large datasets or slow models make tight tolerances expensive."
+          "description": "Each round retrains the base model, so large datasets or slow models make the method expensive. In the paper's worst case, halving the stopping accuracy (how close to the best solution the algorithm must get before it stops) can quadruple the number of rounds. This setting is separate from the fairness tolerance. Fairlearn stops after 50 rounds by default, which may be before the stopping accuracy is reached."
         },
         {
-          "description": "Constraint violation is controlled only up to sampling error, which is larger for small groups. In one credit-scoring comparison the best-performing constraint differed between datasets, so the right criterion has to be found by experiment on the data in hand."
+          "description": "In Fairlearn the tolerance (difference_bound) limits each group's distance from the overall average, so two groups can differ by up to twice the value set. The limit also holds only up to sampling error, which is larger for small groups, so the gap needs measuring on held-out data. In one credit-scoring comparison, the constraint that performed best differed between the two datasets, so performance under each constraint needs checking on the data in hand."
         }
       ],
       "resources": [
@@ -600,7 +585,7 @@
             "John Langford",
             "Hanna Wallach"
           ],
-          "publication_date": "2018-03-06",
+          "publication_date": "2018",
           "citationKey": "agarwalReductionsApproachFair2018",
           "abstract": "We present a systematic approach for achieving fairness in a binary classification setting. While we focus on two well-known quantitative definitions of fairness, our approach encompasses many other previously studied definitions as special cases. The key idea is to reduce fair classification to a sequence of cost-sensitive classification problems, whose solutions yield a randomized classifier with the lowest (empirical) error subject to the desired constraints. We introduce two reductions that work for any representation of the cost-sensitive classifier and compare favorably to prior baselines on a variety of data sets, while overcoming several of their disadvantages."
         },
@@ -627,7 +612,7 @@
           "authors": [
             "Darie Moldovan"
           ],
-          "publication_date": "2022-09-16",
+          "publication_date": "2023",
           "citationKey": "moldovanAlgorithmicDecisionMaking2022",
           "abstract": "The effectiveness of machine learning in evaluating the creditworthiness of loan applicants has been demonstrated for a long time. However, there is concern that the use of automated decision-making processes may result in unequal treatment of groups or individuals, potentially leading to discriminatory outcomes. This paper seeks to address this issue by evaluating the effectiveness of 12 leading bias mitigation methods across 5 different fairness metrics, as well as assessing their accuracy and potential profitability for financial institutions. Through our analysis, we have identified the challenges associated with achieving fairness while maintaining accuracy and profitabiliy, and have highlighted both the most successful and least successful mitigation methods. Ultimately, our research serves to bridge the gap between experimental machine learning and its practical applications in the finance industry."
         },
@@ -651,27 +636,27 @@
       "computational_cost_rating": 3,
       "related_techniques": [
         "fair-bayesian-optimisation",
-        "adversarial-debiasing",
-        "meta-fair-classifier"
+        "meta-fair-classifier",
+        "adversarial-debiasing"
       ],
       "sample_claims": [
         {
-          "text": "The lending model satisfies demographic parity constraints with quantifiable bounds on both error rate and fairness violation",
+          "text": "The lending model's approval rates for any two ethnic groups differ by no more than 4 percentage points.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "On held-out data, the shortlisting model's selection rates differ between gender groups by no more than the agreed tolerance.",
+          "text": "Of the candidates whom the shortlisting model accepts, at least 99% are accepted again whenever it scores the same application.",
           "domain": "employment",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The recidivism model's true-positive and false-positive rates differ across racial groups by less than the agreed tolerance, and the accuracy cost against the unconstrained model is reported.",
+          "text": "The share of non-reoffenders that the recidivism model wrongly flags as high risk differs across racial groups by no more than 3 percentage points.",
           "domain": "public sector",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "Across a sweep of tolerance settings, the model's error and fairness violation trace out a reported trade-off curve, and the deployed setting is justified from it.",
+          "text": "In every ethnic group, training the tenant-screening model to limit acceptance gaps cuts the number of accepted tenants who pay their rent in full by no more than 5%.",
           "domain": "general",
           "assuranceGoal": "fairness"
         }
@@ -680,7 +665,7 @@
     {
       "slug": "learning-adversarially-fair-and-transferable-representations",
       "name": "Learning Adversarially Fair and Transferable Representations",
-      "description": "Learning Adversarially Fair and Transferable Representations (LAFTR) trains an encoder that turns each record into a representation, a vector of learned features, from which a protected attribute is hard to recover, so that models later built on that representation by other parties, including for prediction tasks not known in advance, also treat groups fairly. It was designed for a data owner who shares encoded data with downstream model builders and cannot control how they train. During training, the encoder, a decoder that reconstructs the input and a classifier for the original task play against an adversary network that tries to predict the protected attribute from the representation; the encoder is updated to defeat the adversary while keeping the information the other two need. The adversary's objective is matched to demographic parity, equalised odds or equal opportunity, and the authors prove that an optimal adversary's objective bounds that unfairness measure for any classifier trained on the representation (for the two error-rate measures the adversary also sees the labels used in training, so the attribute is hidden given the label, and the bound is with respect to those labels). The output is a frozen encoder, delivered with the accuracy and fairness of classifiers trained on top of it.",
+      "description": "Learning Adversarially Fair and Transferable Representations (LAFTR) trains an encoder, a neural network that turns each record into a representation (a vector of learned features) from which a protected attribute is hard to recover, so that models others later build on it, including for new tasks, also treat groups fairly. It was designed for a data owner who shares encoded data and cannot control how downstream models are trained. The encoder, a decoder that reconstructs the input and a classifier for the original task are trained against an adversary network that tries to predict the protected attribute from the representation. The adversary's objective is matched to demographic parity (equal rates of positive predictions across groups), equalised odds (equal false positive and false negative rates) or equal opportunity (equal error rates among cases whose true label is the favourable outcome); the authors prove that no classifier trained on the representation can be more unfair, on the chosen measure, than the score of the best possible adversary, with error rates judged against the labels used in training. The output is a frozen encoder (used unchanged afterwards), with the accuracy and fairness of classifiers trained on top of it.",
       "assurance_goals": [
         "Fairness"
       ],
@@ -689,8 +674,6 @@
         "applicable-models/paradigm/parametric",
         "applicable-models/paradigm/supervised",
         "applicable-models/requirements/gradient-access",
-        "applicable-models/requirements/model-internals",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/in-processing",
         "data-requirements/access-to-training-data",
@@ -699,12 +682,13 @@
         "data-type/image",
         "data-type/tabular",
         "evidence-type/model-artefact",
-        "expertise-needed/deep-learning",
-        "expertise-needed/ml-engineering",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
         "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
-        "technique-type/algorithmic"
+        "technique-type/algorithmic",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/deep-learning"
       ],
       "example_use_cases": [
         {
@@ -722,16 +706,16 @@
       ],
       "limitations": [
         {
-          "description": "The fairness bound holds only for an optimal adversary. A weak or under-trained adversary underestimates how much protected information the representation still carries, so downstream models can be less fair than training suggested; the authors report uneven results in places, which they attribute to unstable adversarial training. Audit downstream models directly, including with a fresh classifier trained to recover the protected attribute from the representation."
+          "description": "The fairness guarantee holds only for an optimal adversary. A weak or under-trained adversary underestimates how much protected information the representation still carries, so downstream models can be less fair than training suggested; the authors report uneven results in places, which they attribute to unstable adversarial training. Audit downstream models directly, and train a fresh classifier, with groups weighted equally, to recover the protected attribute from the representation."
         },
         {
-          "description": "Transfer to new tasks is not guaranteed for the error-rate criteria. The equalised-odds and equal-opportunity adversaries use the original task's labels, so fairness on a new task with different labels is an empirical result: in the paper's health-data experiment LAFTR was the fairest method on seven of ten transfer tasks, and the authors leave open which tasks transfer fairly."
+          "description": "Transfer to new tasks is not guaranteed for the error-rate criteria. The equalised-odds and equal-opportunity adversaries also see the original task's labels, so the protected attribute is hidden only among cases with the same label, and fairness on a new task with different labels is an empirical result: in the paper's health-data experiment LAFTR was the fairest method on seven of ten transfer tasks, and the authors leave open which tasks transfer fairly."
         },
         {
           "description": "As formulated, it handles one binary protected attribute and a binary task label; intersectional groups, several attributes or multi-class outcomes need an extension. Training needs the protected attribute and, for the error-rate criteria, the task labels. In the paper's experiments the encoder also took the protected attribute as input, so it is needed whenever new records are encoded; no results are reported without it."
         },
         {
-          "description": "Measured gains can be small in practice. MEDFAIR, a peer-reviewed benchmark of eleven bias-mitigation methods including LAFTR on medical imaging datasets, found the methods did not significantly improve fairness over standard training when trained and tested on the same task, including across datasets (it did not test transfer to new tasks), and that the model-selection criterion changed fairness results substantially. Compare against a standard model under a selection rule stated in advance."
+          "description": "Measured gains can be small in practice. MEDFAIR, a peer-reviewed benchmark of ten bias-mitigation methods including LAFTR on medical imaging datasets, found that none significantly improved fairness over standard training when trained and tested on the same task, including across datasets (it did not test transfer to new tasks), and that the model-selection criterion changed fairness results substantially. Compare against a standard model under a selection rule stated in advance."
         },
         {
           "description": "Up to four networks (encoder, decoder, classifier, adversary) are trained against each other, with three weights balancing accuracy, reconstruction and fairness. The paper argues reconstruction is needed for transfer and used different weights for fair classification (accuracy 1, reconstruction 0) and for transfer (accuracy 0, reconstruction 1), so settings do not carry over. The 2018 reference code pins Python 3.6 and TensorFlow 1.9; reimplementations sit inside research benchmarks."
@@ -756,7 +740,6 @@
           "title": "laftr: Learning Adversarially Fair and Transferable Representations (VectorInstitute/laftr)",
           "url": "https://github.com/VectorInstitute/laftr",
           "source_type": "software_package",
-          "publication_date": "2025-09-26T19:35:33Z",
           "citationKey": "LaftrLearningAdversarially2025",
           "abstract": "Learning Adversarially Fair and Transferable Representations"
         },
@@ -784,22 +767,22 @@
       ],
       "sample_claims": [
         {
-          "text": "Classifiers trained by external parties on the released representation show a demographic parity difference below the agreed threshold on every downstream task audited.",
+          "text": "On each task the shared representation is licensed for, every classifier that the project builds from it gives women and men a positive result at rates less than 5 percentage points apart.",
           "assuranceGoal": "fairness",
           "domain": "general"
         },
         {
-          "text": "A classifier trained to recover the protected attribute from the representation released under the demographic parity objective does no better than always predicting the majority group, within an agreed margin.",
+          "text": "The released representation gives a newly trained classifier no more than 55% balanced accuracy at predicting a person's sex, where guessing gives 50%.",
           "assuranceGoal": "fairness",
           "domain": "general"
         },
         {
-          "text": "The fairness of downstream risk models built on the shared encoded data was measured on each new prediction task rather than assumed from the task the encoder was trained on.",
+          "text": "For each of three conditions that the encoder was not trained on, the risk model built on it misses cases in men and in women at rates less than 4 percentage points apart.",
           "assuranceGoal": "fairness",
           "domain": "healthcare"
         },
         {
-          "text": "Under a model-selection rule fixed in advance, the debiased imaging model narrows the gap in error rates between patient groups relative to standard training by a measured margin.",
+          "text": "The debiased chest-imaging model misses no larger a share of disease in any age group than the same network does under standard training.",
           "assuranceGoal": "fairness",
           "domain": "healthcare"
         }
@@ -808,14 +791,13 @@
     {
       "slug": "fair-bayesian-optimisation",
       "name": "Fair Bayesian Optimisation",
-      "description": "Fair Bayesian Optimisation (FairBO) tunes a model's hyperparameters, the settings fixed before training such as tree depth or regularisation strength, to find the most accurate model that also meets a fairness threshold chosen in advance, for example a difference in positive-prediction rates between two groups of at most 0.05. Because it only changes hyperparameters and retrains, it treats the model and its training pipeline as a black box, so it works with any model class and any group fairness metric, can enforce several metrics at once, and returns a model that need not use the protected attribute at prediction time (the attribute is still needed to measure fairness during the search). Each step trains a model with a candidate configuration and measures its validation accuracy and fairness, and two Gaussian processes (statistical models that predict a value together with its uncertainty) are fitted to the results of the configurations tried so far. The next configuration is the one with the highest expected improvement in accuracy weighted by the predicted probability of meeting the fairness constraint; until a fair configuration has been found, the search maximises that probability alone. The output is the best configuration that met the constraint, with its accuracy and fairness measurements.",
+      "description": "Fair Bayesian Optimisation (FairBO) tunes a model's hyperparameters, the settings fixed before training such as tree depth or regularisation strength, to find the most accurate model that meets a fairness threshold chosen in advance, such as a gap of at most 0.05 in positive-prediction rates between two groups. It only changes hyperparameters and retrains, treating the training pipeline as a black box, so it works with any model class and any group fairness metric, can enforce several metrics at once, and returns a model that need not use the protected attribute at prediction time (it is still needed to measure fairness during the search). Each step trains a model with one candidate configuration and measures its accuracy and fairness on validation data, and two Gaussian processes (statistical models that predict a value together with its uncertainty) are fitted to the results so far. The next configuration is the one with the highest expected improvement in accuracy weighted by the predicted probability of meeting the fairness constraint; until a fair configuration has been found, the search maximises that probability alone. The output is the best configuration that met the constraint, with its accuracy and fairness measurements.",
       "assurance_goals": [
         "Fairness"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
         "applicable-models/paradigm/supervised",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/in-processing",
         "data-requirements/access-to-training-data",
@@ -823,11 +805,12 @@
         "data-requirements/sensitive-attributes",
         "data-type/tabular",
         "evidence-type/model-artefact",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/statistics",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
-        "technique-type/algorithmic"
+        "technique-type/algorithmic",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
@@ -855,16 +838,37 @@
           "description": "The fairness metric and its threshold must be fixed before the search, and the result says nothing about metrics that were not constrained. Choosing them is a normative decision the method does not make. If decision-makers need to see the whole accuracy-fairness trade-off before picking a threshold, a multi-objective search is needed, which the paper found slower to reach a model meeting a given threshold."
         },
         {
-          "description": "A constraint can be met by a model that barely distinguishes between anyone. The paper argues that as regularisation grows, predictions approach a constant and satisfy every group fairness metric, and in its example run on the Adult dataset (random forest, parity gap at most 0.05) random search found fair models only at the accuracy of always predicting the majority class. Check accuracy and error rates within each group, not only the fairness gap, before accepting the result."
+          "description": "A constraint can be met by a model that barely distinguishes between anyone. The paper argues that as regularisation (settings that keep a model simple) grows, predictions approach a constant and meet every group fairness metric. In its example run on the Adult dataset, random search, a rival method that tries settings at random, met the limit only at the accuracy of always predicting the larger class. FairBO did better, but check accuracy and error rates in each group before accepting a result."
         },
         {
           "description": "Every step trains a full model, so the cost is the training cost multiplied by the number of evaluations (the paper used up to 100), which is expensive for large models. The fairness value guiding the search is estimated on the validation split used during tuning, so it carries sampling error that is large when a group is small; confirm the gap on held-out data before relying on it."
         },
         {
-          "description": "It has little evidence behind it and no maintained implementation. The paper tests only binary classification with a binary protected attribute on three tabular datasets, leaving regression, image and language tasks to future work. The code shipped in AutoGluon 0.3.1 (2021) and was dropped in 0.4.0; Syne Tune moved it to a legacy folder in 0.14 and removed it in 0.15 (December 2025), though its documentation still describes it. Use means pinning an old release or rebuilding it."
+          "description": "It has little evidence behind it and no maintained implementation of its own. The paper tests only binary classification with a binary protected attribute on three tabular datasets, not regression, image or language tasks. The code last shipped in the libraries AutoGluon 0.3.1 (2021) and Syne Tune 0.14 (2025), though Syne Tune's documentation still describes it. Use means pinning an old release or building on a general library such as BoTorch, which maintains the same search rule."
         }
       ],
       "resources": [
+        {
+          "title": "Syne Tune v0.13.0: constrained Bayesian optimisation searcher (ConstrainedGPFIFOSearcher)",
+          "url": "https://github.com/syne-tune/syne-tune/tree/v0.13.0/syne_tune/optimizer/schedulers/searchers/constrained",
+          "source_type": "software_package",
+          "citationKey": "SyneTuneV0130",
+          "abstract": "Large scale and asynchronous Hyperparameter and Architecture Optimization at your fingertips. - syne-tune/syne-tune"
+        },
+        {
+          "title": "AutoGluon v0.3.1: constrained GP FIFO searcher (constrained_bayesopt)",
+          "url": "https://github.com/autogluon/autogluon/blob/v0.3.1/core/src/autogluon/core/searcher/bayesopt/autogluon/constrained_gp_fifo_searcher.py",
+          "source_type": "software_package",
+          "citationKey": "AutoGluonV031Constrained",
+          "abstract": "Fast and Accurate ML in 3 Lines of Code. Contribute to autogluon/autogluon development by creating an account on GitHub."
+        },
+        {
+          "title": "BoTorch: Bayesian optimisation in PyTorch",
+          "url": "https://github.com/meta-pytorch/botorch",
+          "source_type": "software_package",
+          "citationKey": "BoTorchBayesianOptimisation2026",
+          "abstract": "Bayesian optimization in PyTorch"
+        },
         {
           "title": "Fair Bayesian Optimization",
           "url": "https://doi.org/10.1145/3461702.3462629",
@@ -880,20 +884,6 @@
           "publication_date": "2021",
           "citationKey": "perroneFairBayesianOptimization2020",
           "abstract": "Given the increasing importance of machine learning (ML) in our lives, several algorithmic fairness techniques have been proposed to mitigate biases in the outcomes of the ML models. However, most of these techniques are specialized to cater to a single family of ML models and a specific definition of fairness, limiting their adaptibility in practice. We introduce a general constrained Bayesian optimization (BO) framework to optimize the performance of any ML model while enforcing one or multiple fairness constraints. BO is a model-agnostic optimization method that has been successfully applied to automatically tune the hyperparameters of ML models. We apply BO with fairness constraints to a range of popular models, including random forests, gradient boosting, and neural networks, showing that we can obtain accurate and fair solutions by acting solely on the hyperparameters. We also show empirically that our approach is competitive with specialized techniques that enforce model-specific fairness constraints, and outperforms preprocessing methods that learn fair representations of the input data. Moreover, our method can be used in synergy with such specialized fairness techniques to tune their hyperparameters. Finally, we study the relationship between fairness and the hyperparameters selected by BO. We observe a correlation between regularization and unbiased models, explaining why acting on the hyperparameters leads to ML models that generalize well and are fair."
-        },
-        {
-          "title": "Syne Tune v0.13.0: constrained Bayesian optimisation searcher (ConstrainedGPFIFOSearcher)",
-          "url": "https://github.com/syne-tune/syne-tune/tree/v0.13.0/syne_tune/optimizer/schedulers/searchers/constrained",
-          "source_type": "software_package",
-          "citationKey": "SyneTuneV0130",
-          "abstract": "Large scale and asynchronous Hyperparameter and Architecture Optimization at your fingertips. - syne-tune/syne-tune"
-        },
-        {
-          "title": "AutoGluon v0.3.1: constrained GP FIFO searcher (constrained_bayesopt)",
-          "url": "https://github.com/autogluon/autogluon/blob/v0.3.1/core/src/autogluon/core/searcher/bayesopt/autogluon/constrained_gp_fifo_searcher.py",
-          "source_type": "software_package",
-          "citationKey": "AutoGluonV031Constrained",
-          "abstract": "Fast and Accurate ML in 3 Lines of Code. Contribute to autogluon/autogluon development by creating an account on GitHub."
         },
         {
           "title": "Fair Bayesian Optimization (AutoGluon 0.3.1 tutorial)",
@@ -912,22 +902,22 @@
       ],
       "sample_claims": [
         {
-          "text": "The credit model is the most accurate of the hyperparameter configurations searched whose approval-rate difference between groups was at most 0.05 on validation data, and the gap was confirmed on held-out data.",
+          "text": "The credit model is the most accurate of the versions tried in tuning whose approval rates for men and women differ by 3 percentage points or less.",
           "assuranceGoal": "fairness",
           "domain": "finance"
         },
         {
-          "text": "The screening model meets the agreed limits on both the true-positive-rate gap and the selection-rate gap between groups when measured on held-out data.",
+          "text": "Among applicants whom the charity's own assessors accept, the volunteer-screening model's acceptance rates for men and women differ by no more than 4 percentage points.",
           "assuranceGoal": "fairness",
           "domain": "general"
         },
         {
-          "text": "The deployed model meets the fairness threshold without needing the protected attribute at prediction time.",
+          "text": "Among claims with nothing wrong, the benefit-review model selects no ethnic group for review at more than 1.1 times its rate for all other claimants.",
           "assuranceGoal": "fairness",
           "domain": "public sector"
         },
         {
-          "text": "The accuracy given up to meet the fairness threshold has been measured against unconstrained tuning of the same model and is documented.",
+          "text": "For both men and women, the job-advert model picks out at least 95% as many suitable adverts as the best version tuned without a fairness limit.",
           "assuranceGoal": "fairness",
           "domain": "general"
         }

@@ -1,6 +1,7 @@
 import type { Technique } from '@/lib/types';
 import { wizardConfig } from './config';
 import {
+  matchesModelAccessAnswer,
   matchesModelTypeAnswer,
   matchesOptionTag,
   matchesTagPath,
@@ -393,6 +394,12 @@ export class WizardStateMachine {
       }
 
       // Special handling for applicable-models hierarchical tags
+      if (filterTag === 'applicable-models/requirements') {
+        return answers.some((ans) =>
+          matchesModelAccessAnswer(technique.tags ?? [], ans)
+        );
+      }
+
       if (filterTag.startsWith('applicable-models/')) {
         return answers.some((ans) => {
           // For architecture/requirements/paradigm tags, check if tag contains the answer

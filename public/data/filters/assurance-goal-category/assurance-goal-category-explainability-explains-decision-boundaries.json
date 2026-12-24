@@ -2,14 +2,14 @@
   "tag": {
     "name": "assurance-goal-category/explainability/explains/decision-boundaries",
     "slug": "assurance-goal-category-explainability-explains-decision-boundaries",
-    "count": 7,
+    "count": 5,
     "category": "assurance-goal-category"
   },
   "techniques": [
     {
       "slug": "local-interpretable-model-agnostic-explanations",
       "name": "Local Interpretable Model-Agnostic Explanations",
-      "description": "LIME (Local Interpretable Model-agnostic Explanations) explains individual predictions by approximating the complex model's behaviour in a small neighbourhood around a specific instance. It works by creating perturbed versions of the input (e.g., removing words from text, changing pixel values in images, or varying feature values), obtaining the model's predictions for these variations, and training a simple interpretable model (typically linear regression) weighted by proximity to the original instance. The coefficients of this local surrogate model reveal which features most influenced the specific prediction.",
+      "description": "LIME (Local Interpretable Model-agnostic Explanations) explains one prediction at a time by fitting a simple model that imitates the complex model close to that case. It works with any type of model, because it needs only the scores the model returns and not its internal workings. It makes many altered copies of the input, for example by removing words from a text, greying out patches of similar pixels in an image, or drawing new feature values for a row in a table, and asks the complex model for its prediction on each one. It then fits the simple model, usually a linear one with only a few features, to those predictions, counting copies closer to the original more heavily. The weights in the simple model show which words, patches or features pushed the prediction up or down near that case, as far as the simple model matches the complex one there.",
       "assurance_goals": [
         "Explainability",
         "Transparency"
@@ -26,22 +26,22 @@
         "data-requirements/no-special-requirements",
         "data-type/any",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/local",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "technique-type/algorithmic",
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box"
+        "applicable-models/requirements/black-box",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "Explaining why a specific patient received a high-risk diagnosis by showing which symptoms (fever, blood pressure, age) contributed most to the prediction, helping doctors validate the AI's reasoning."
+          "description": "A hospital's clinical safety team is deciding whether to pilot a model that flags patients at high risk of deterioration. For a sample of flagged patients it uses LIME to list the features, such as temperature, blood pressure and age, that weighed most in each flag, repeating each run to check that the list is stable. Doctors review the lists, and flags that rest on clinically implausible features are sent back to the developers to investigate before the pilot goes ahead."
         },
         {
           "goal": "Explainability",
-          "description": "Debugging a text classifier's misclassification of a movie review by highlighting which words (e.g., sarcastic phrases) confused the model, enabling targeted model improvements."
+          "description": "A film review site's data science team finds that its sentiment model scores some scathing reviews as positive. It runs LIME on a sample of these errors to see which words carried most weight. If single words of praise used sarcastically, such as 'brilliant', dominate, the team adds sarcastic reviews to the training data. If the weight falls on irrelevant words, such as reviewers' names, it removes them from the input instead."
         },
         {
           "goal": "Transparency",
@@ -50,16 +50,16 @@
       ],
       "limitations": [
         {
-          "description": "Explanations can be unstable due to random sampling, producing different results across multiple runs."
+          "description": "The altered copies are drawn at random, so two runs on the same prediction can name different top features. That matters most when an explanation is given to an affected person or kept as evidence, because the reasons may change if someone repeats the analysis. Repeat each explanation with different random seeds, and do not rely on features that come and go between runs."
         },
         {
-          "description": "The linear surrogate may poorly approximate highly non-linear model behaviour in the local region, and the neighbourhood size and perturbation strategy need careful tuning for each data type."
+          "description": "The simple model may match the complex one badly, even close to the case being explained, if the complex model's behaviour changes sharply there. The explanation may then give reasons the model did not use. The result also depends on how copies are made and how close counts as nearby, settings that need tuning for each type of data. The original Python package reports how well the simple model fits (an R-squared score), and a poorly fitting explanation should not be used as evidence."
         },
         {
-          "description": "Can be computationally expensive for explaining many instances due to repeated model queries."
+          "description": "Each explanation needs many model queries, 5,000 by default for tables in the original Python package. The authors reported in 2016 under 3 seconds for a random forest but about 10 minutes for a large image network, so explaining every case may be impractical for slow or paid models. For classifiers that package needs class probabilities, so a model that returns only a decision is not supported. For tables it needs the training data, or summary statistics of it, to make the altered copies."
         },
         {
-          "description": "Assumes features are independent when generating perturbations, producing unrealistic out-of-distribution samples for datasets with correlated features. This can generate misleading attribution scores when inputs share strong correlations (e.g., age and income in credit scoring, comorbidities in clinical data)."
+          "description": "Assumes features are independent when making its altered copies, so for datasets with correlated features the copies can be unrealistic cases. This can make an explanation misleading when inputs are strongly correlated (e.g., age and income in credit scoring, comorbidities in clinical data)."
         },
         {
           "description": "A model's builder can hide its bias from LIME. Slack et al. (2020) built classifiers that decided on race or gender alone but gave unbiased answers on the artificial points LIME generates, which an ordinary classifier can tell from real data. On three tabular datasets with one decoy feature, LIME ranked the decoy first for every held-out point in two and for 91% in the third, with predictions on real data unchanged. So a clean LIME result is not proof of an unbiased model."
@@ -141,333 +141,42 @@
       "computational_cost_rating": 3,
       "acronym": "LIME",
       "related_techniques": [
-        "anchor",
-        "shapley-additive-explanations"
+        "permutation-importance",
+        "shapley-additive-explanations",
+        "ridge-regression-surrogates"
       ],
       "sample_claims": [
         {
-          "text": "For the transactions the fraud model flags, the features that the explanation ranks highest are ones fraud analysts judge relevant to the flag.",
+          "text": "For each transaction the fraud model flags, the input that pushes its score up most is on the fraud team's list of known warning signs.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Explanations of the same prediction, repeated with fresh random samples, name the same top features, so the stated reasons do not depend on chance.",
+          "text": "For at least 95% of predictions, the model's explanation tool gives the same three main reasons whichever random seed it uses.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The explanation for each high-risk patient prediction rests on recognised clinical risk factors and not on artefacts such as the recording site or record format.",
+          "text": "For every patient that the hospital's risk model scores, neither the recording site nor the record format is among the five inputs that change the prediction most.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The content moderation system provides interpretable explanations for individual moderation decisions without requiring access to model internals",
+          "text": "In at least 90% of cases where one word is deleted from a flagged post, the word weights shown to moderators predict the moderation model's new score to within 5 points out of 100.",
           "domain": "general",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "Customers receive the main reasons for an individual automated claim decision, drawn from a local explanation of that decision and checked by a reviewer for plausibility.",
+          "text": "Every letter about an automated insurance claim decision states the three details of that claim that counted most towards the outcome.",
           "domain": "finance",
           "assuranceGoal": "transparency"
-        }
-      ]
-    },
-    {
-      "slug": "ridge-regression-surrogates",
-      "name": "Ridge Regression Surrogates",
-      "description": "A ridge regression surrogate approximates a complex model with a linear equation fitted to the complex model's own predictions. The complex model is run on a set of inputs, and ridge regression, a linear model with a penalty that keeps coefficients stable when features are correlated, is fitted to reproduce its outputs. Each coefficient then shows roughly how far a feature moves the complex model's output, averaged over those inputs. Fidelity, often reported as R-squared (the share of the model's variation the surrogate reproduces on held-out inputs), shows how far the coefficients can be trusted. They describe the complex model, not the real world.",
-      "assurance_goals": [
-        "Explainability",
-        "Transparency"
-      ],
-      "tags": [
-        "assurance-goal-category/explainability",
-        "assurance-goal-category/explainability/surrogate-models/global-surrogates",
-        "assurance-goal-category/explainability/explains/feature-importance",
-        "assurance-goal-category/explainability/explains/decision-boundaries",
-        "assurance-goal-category/explainability/property/fidelity",
-        "assurance-goal-category/explainability/property/comprehensibility",
-        "assurance-goal-category/transparency",
-        "assurance-goal-category/transparency/decision-reasons",
-        "data-requirements/no-special-requirements",
-        "data-type/tabular",
-        "evidence-type/structured-output",
-        "expertise-needed/ml-engineering",
-        "explanatory-scope/global",
-        "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation",
-        "technique-type/algorithmic",
-        "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box"
-      ],
-      "example_use_cases": [
-        {
-          "goal": "Explainability",
-          "description": "A model-risk team at a bank fits a ridge surrogate to a gradient-boosted credit-scoring model's scores on a held-out sample, reports how closely the surrogate reproduces them, and uses the standardised coefficients to brief the model-risk committee on which inputs drive scores overall."
-        },
-        {
-          "goal": "Explainability",
-          "description": "A hospital analytics team fits a ridge surrogate to a neural network that predicts readmission risk from tabular records, to check that the features driving the network's predictions overall, such as age and prior admissions, are plausible to clinicians. The findings concern the network, not what causes readmission."
-        },
-        {
-          "goal": "Explainability",
-          "description": "An energy company's forecasting team fits a ridge surrogate to a neural-network load forecaster using a year of hourly weather and calendar inputs, and reads the standardised coefficients to confirm that temperature and time of day dominate. A low R-squared during heatwaves leads the team to record that the surrogate does not describe the model in that regime."
-        },
-        {
-          "goal": "Transparency",
-          "description": "An insurer's compliance team gives a regulator a ridge surrogate of its pricing model together with held-out R-squared and a table of each feature's contribution to a sample of quotes, so the regulator can check the stated drivers against the model's actual outputs."
-        }
-      ],
-      "limitations": [
-        {
-          "description": "A linear surrogate cannot represent interactions or thresholds. Where the complex model relies on them, the surrogate fits its predictions poorly and its coefficients describe a different model. Report held-out R-squared and treat a low value as a failed surrogate."
-        },
-        {
-          "description": "A good average fit can hide poor fit in parts of the input space, such as rare groups or extreme values, so the coefficients may be wrong for exactly the cases that matter. Check fidelity within subgroups and near decision boundaries."
-        },
-        {
-          "description": "There is no agreed fidelity level above which a surrogate can be trusted. Whether 50%, 80% or 99% of variance explained is enough depends on the use, so the reviewer has to set and justify a cut-off."
-        },
-        {
-          "description": "Ridge shrinks every coefficient and shares weight between correlated features. Coefficient sizes depend on the penalty strength and on feature scaling, so compare them only after standardising the features, and report the penalty used."
-        },
-        {
-          "description": "The surrogate explains the complex model's behaviour on the sampled inputs, not the real-world link between features and outcomes. Reading its coefficients as causes, or as evidence about the data, will mislead."
-        }
-      ],
-      "resources": [
-        {
-          "title": "scikit-learn Ridge Regression Documentation",
-          "url": "https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html",
-          "source_type": "documentation",
-          "authors": [
-            "Scikit-learn Developers"
-          ],
-          "publication_date": "2007",
-          "citationKey": "scikit-learndevelopersScikitlearnRidgeRegression2007"
-        },
-        {
-          "title": "scikit-learn",
-          "url": "https://github.com/scikit-learn/scikit-learn",
-          "source_type": "software_package",
-          "citationKey": "Scikitlearn",
-          "abstract": "scikit-learn: machine learning in Python. Contribute to scikit-learn/scikit-learn development by creating an account on GitHub."
-        },
-        {
-          "title": "Ridge Regression: Biased Estimation for Nonorthogonal Problems",
-          "url": "https://doi.org/10.1080/00401706.1970.10488634",
-          "source_type": "technical_paper",
-          "authors": [
-            "Arthur E. Hoerl",
-            "Robert W. Kennard"
-          ],
-          "publication_date": "1970-2",
-          "citationKey": "hoerlRidgeRegressionBiased1970"
-        },
-        {
-          "title": "Interpretable Machine Learning: A Guide for Making Black Box Models Explainable",
-          "url": "https://christophm.github.io/interpretable-ml-book/global.html",
-          "source_type": "tutorial",
-          "publication_date": "2019",
-          "citationKey": "InterpretableMachineLearning2019"
-        }
-      ],
-      "complexity_rating": 3,
-      "computational_cost_rating": 2,
-      "related_techniques": [
-        "rulefit"
-      ],
-      "sample_claims": [
-        {
-          "text": "A ridge surrogate reproduces the credit model's scores on held-out applications with an R-squared of at least 0.9, and its five largest standardised coefficients identify the inputs that drive scores overall.",
-          "domain": "finance",
-          "assuranceGoal": "explainability"
-        },
-        {
-          "text": "The surrogate of the readmission-risk model reproduces the model's predictions closely within every age band tested, so its coefficients describe the model's behaviour for each of those bands.",
-          "domain": "healthcare",
-          "assuranceGoal": "explainability"
-        },
-        {
-          "text": "The demand-forecasting model depends mainly on temperature and time of day overall, as shown by a linear surrogate whose fit to the model has been measured, with the lower fit during heatwaves reported as a limit.",
-          "domain": "energy",
-          "assuranceGoal": "explainability"
-        },
-        {
-          "text": "Where the linear surrogate's fit to the model falls below the stated threshold, the model is recorded as not summarised by a linear surrogate, and no coefficient is cited as an explanation of it.",
-          "domain": "general",
-          "assuranceGoal": "explainability"
-        },
-        {
-          "text": "The regulator holds the pricing model's ridge surrogate with its held-out R-squared and a table of each feature's contribution to a sample of quotes, and can check the stated drivers against the model's outputs.",
-          "domain": "insurance",
-          "assuranceGoal": "transparency"
-        }
-      ]
-    },
-    {
-      "slug": "prototype-and-criticism-models",
-      "name": "Prototype and Criticism Models",
-      "description": "Prototype and criticism methods summarise a dataset with a small set of real examples. Prototypes are instances chosen to represent the bulk of the data, so that together they match its overall distribution as closely as possible. Criticisms are the instances the prototypes represent worst, which shows what the summary leaves out. In a set of customer transactions, prototypes might be the usual buying patterns and criticisms might be bulk buyers or one-off high-value customers. A reviewer can read a few dozen examples instead of the whole dataset, but the method describes the data only, so how a model performs on the unusual cases needs a separate check.",
-      "assurance_goals": [
-        "Explainability"
-      ],
-      "tags": [
-        "applicable-models/architecture/model-agnostic",
-        "applicable-models/paradigm/supervised",
-        "applicable-models/paradigm/unsupervised",
-        "applicable-models/requirements/black-box",
-        "data-requirements/access-to-training-data",
-        "assurance-goal-category/explainability",
-        "assurance-goal-category/explainability/explains/data-patterns",
-        "assurance-goal-category/explainability/explains/decision-boundaries",
-        "assurance-goal-category/explainability/instance-based/prototypes",
-        "assurance-goal-category/explainability/property/comprehensibility",
-        "assurance-goal-category/explainability/property/sparsity",
-        "data-type/any",
-        "evidence-type/dataset-analysis",
-        "evidence-type/structured-output",
-        "expertise-needed/ml-engineering",
-        "explanatory-scope/global",
-        "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation",
-        "technique-type/algorithmic"
-      ],
-      "example_use_cases": [
-        {
-          "goal": "Explainability",
-          "description": "A radiology team summarises a medical imaging dataset with prototypes and criticisms. The prototypes show the typical scans that dominate the data, and the criticisms show rare presentations the data covers thinly. The team uses the criticisms to choose cases for a separate check of how accurate the model is on rare presentations."
-        },
-        {
-          "goal": "Explainability",
-          "description": "A credit risk team summarises its borrower records with prototypes (typical low-risk profiles) and criticisms (unusual but legitimate patterns, such as irregular self-employed income). It passes the criticism cases to a separate accuracy check, to see whether the scoring model handles them as well as typical borrowers."
-        },
-        {
-          "goal": "Explainability",
-          "description": "An engineer preparing a visual inspection model for a production line computes prototypes and criticisms for each defect class on the model's image embeddings. The criticisms show unusual captures, such as odd lighting or partial views, which the team adds to the test set so the model is checked on them."
-        }
-      ],
-      "limitations": [
-        {
-          "description": "Which examples are chosen depends on the similarity measure and its settings, so different reasonable choices give different prototypes and criticisms. The original paper lists the effect of the kernel choice as future work, so there is no settled guidance."
-        },
-        {
-          "description": "The method needs a similarity score between every pair of examples, so memory and time grow with the square of the dataset size. Large datasets may need to be sampled before the method is run."
-        },
-        {
-          "description": "The user sets the number of prototypes and criticisms. Too few leaves large parts of the data unrepresented, and too many defeats the purpose of a summary short enough for a person to read."
-        },
-        {
-          "description": "It describes the data, not the model. Criticisms are the examples the prototypes represent worst, which is not the same as the examples the model gets wrong, so a separate evaluation is needed to learn how the model performs on them."
-        },
-        {
-          "description": "The original evidence that criticisms help people understand a dataset is a pilot study with four participants. Those who saw prototypes and criticisms were more accurate but slower than those who saw prototypes alone, so the benefit for a given audience is untested."
-        }
-      ],
-      "resources": [
-        {
-          "title": "Alibi Explain Documentation",
-          "url": "https://docs.seldon.ai/alibi-explain/prototypes/methods",
-          "source_type": "documentation",
-          "publication_date": "2019",
-          "citationKey": "AlibiExplainDocumentation2019"
-        },
-        {
-          "title": "alibi",
-          "url": "https://github.com/SeldonIO/alibi",
-          "source_type": "software_package",
-          "publication_date": "2019-02-26",
-          "citationKey": "seldonioAlibi2019",
-          "abstract": "Algorithms for explaining machine learning models"
-        },
-        {
-          "title": "MMD-Critic (BeenKim/MMD-Critic)",
-          "url": "https://github.com/BeenKim/MMD-Critic",
-          "source_type": "software_package",
-          "publication_date": "2026-02-27T10:02:29Z",
-          "citationKey": "kimMMDCriticBeenKimMMDCritic2026"
-        },
-        {
-          "title": "Examples are not Enough, Learn to Criticize! Criticism for Interpretability",
-          "url": "https://proceedings.neurips.cc/paper/2016/hash/5680522b8e2bb01943234bce7bf84534-Abstract.html",
-          "source_type": "technical_paper",
-          "authors": [
-            "Been Kim",
-            "Rajiv Khanna",
-            "Oluwasanmi O. Koyejo"
-          ],
-          "publication_date": "2016-12-05",
-          "citationKey": "kimExamplesAreNot2016",
-          "abstract": "Example-based explanations are widely used in the effort to improve the interpretability of highly complex distributions. However, prototypes alone are rarely sufficient to represent the gist of the complexity. In order for users to construct better mental models and understand complex data distributions, we also need criticism to explain what are not captured by prototypes. Motivated by the Bayesian model criticism framework, we develop MMD-critic which efficiently learns prototypes and criticism, designed to aid human interpretability. A human subject pilot study shows that the MMD-critic selects prototypes and criticism that are useful to facilitate human understanding and reasoning. We also evaluate the prototypes selected by MMD-critic via a nearest prototype classifier, showing competitive performance compared to baselines."
-        },
-        {
-          "title": "Prototype selection for interpretable classification",
-          "url": "https://doi.org/10.1214/11-AOAS495",
-          "source_type": "technical_paper",
-          "authors": [
-            "Jacob Bien",
-            "Robert Tibshirani"
-          ],
-          "publication_date": "2012-02-27",
-          "citationKey": "bienPrototypeSelectionInterpretable2012",
-          "abstract": "Prototype methods seek a minimal subset of samples that can serve as a distillation or condensed view of a data set. As the size of modern data sets grows, being able to present a domain specialist with a short list of \"representative\" samples chosen from the data set is of increasing interpretative value. While much recent statistical research has been focused on producing sparse-in-the-variables methods, this paper aims at achieving sparsity in the samples. We discuss a method for selecting prototypes in the classification setting (in which the samples fall into known discrete categories). Our method of focus is derived from three basic properties that we believe a good prototype set should satisfy. This intuition is translated into a set cover optimization problem, which we solve approximately using standard approaches. While prototype selection is usually viewed as purely a means toward building an efficient classifier, in this paper we emphasize the inherent value of having a set of prototypical elements. That said, by using the nearest-neighbor rule on the set of prototypes, we can of course discuss our method as a classifier as well."
-        },
-        {
-          "title": "Prototypes and Criticisms — Interpretable Machine Learning (Molnar)",
-          "url": "https://christophm.github.io/interpretable-ml-book/proto.html",
-          "source_type": "tutorial",
-          "citationKey": "PrototypesCriticismsInterpretable"
-        },
-        {
-          "title": "ProtoSelect on Adult Census and CIFAR10 — Alibi Explain",
-          "url": "https://docs.seldon.ai/alibi-explain/prototypes/examples/protoselect_adult_cifar10",
-          "source_type": "tutorial",
-          "publication_date": "2024-07-08",
-          "citationKey": "ProtoSelectAdultCensus2024"
-        },
-        {
-          "title": "A Novel MMD-Critic-XAI-Based Intrusion Detection System for Cyber-Physical Microgrids",
-          "url": "https://doi.org/10.1109/ticps.2026.3731921",
-          "source_type": "application_paper",
-          "authors": [
-            "Gurmaan S. Panesar",
-            "Matthew Oinonen",
-            "Walid G. Morsi"
-          ],
-          "publication_date": "2026",
-          "citationKey": "panesarNovelMMDCriticXAIBasedIntrusion2026"
-        }
-      ],
-      "complexity_rating": 4,
-      "computational_cost_rating": 3,
-      "related_techniques": [],
-      "sample_claims": [
-        {
-          "text": "The training scans have been summarised by a reviewed set of prototypes and criticisms, and radiologists have confirmed that the criticisms are genuine rare presentations and not artefacts or mislabelled cases.",
-          "domain": "healthcare",
-          "assuranceGoal": "explainability"
-        },
-        {
-          "text": "Every borrower profile flagged as a criticism has been reviewed by credit risk staff and either documented as legitimate or corrected, so the scoring model's evaluation can include atypical applicants.",
-          "domain": "finance",
-          "assuranceGoal": "explainability"
-        },
-        {
-          "text": "The monitoring system's training data covers the common measurement conditions shown by its prototypes, and the unusual conditions shown by its criticisms are reflected in the test set.",
-          "domain": "environmental",
-          "assuranceGoal": "explainability"
-        },
-        {
-          "text": "A short, reviewable summary of the training data (the prototypes) represents its typical contents, and what the summary leaves out (the criticisms) has been listed alongside it.",
-          "domain": "general",
-          "assuranceGoal": "explainability"
         }
       ]
     },
     {
       "slug": "contrastive-explanation-method",
       "name": "Contrastive Explanation Method",
-      "description": "The Contrastive Explanation Method (CEM) explains one prediction of a classifier, such as a neural network, by describing what is present and what is absent in the input. A pertinent positive is the smallest set of features already present that is enough for the model to give the same prediction. A pertinent negative is the smallest set of features not currently present that would change the prediction to a different class if they were added. CEM finds both by solving an optimisation problem that searches for the smallest change to the input, and it can use an autoencoder (a model trained to reconstruct realistic inputs) to keep the changed inputs realistic. An explanation reads like 'this digit is a 3 because these strokes are present and because a short bar at the top is absent', since adding that bar would make it a 5.",
+      "description": "The Contrastive Explanation Method (CEM) explains one prediction of a classifier, such as a neural network, by describing what is present and what is absent in the input. A pertinent positive is the smallest set of features already present that is enough for the model to give the same prediction. A pertinent negative is the smallest set of features not currently present that would change the prediction to a different class if they were added. CEM finds each by solving its own optimisation problem, one searching for the smallest part of the input that keeps the prediction and the other for the smallest addition that changes it, and it can use an autoencoder (a model trained to reconstruct realistic inputs) to keep the results realistic. An explanation reads like 'this digit is a 3 because these strokes are present and because a short bar at the top is absent', since adding that bar would make it a 5.",
       "assurance_goals": [
         "Explainability",
         "Transparency"
@@ -478,7 +187,6 @@
         "applicable-models/paradigm/supervised",
         "applicable-models/requirements/differentiable",
         "applicable-models/requirements/gradient-access",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/attribution-methods/perturbation-based",
         "assurance-goal-category/explainability/explains/decision-boundaries",
@@ -490,13 +198,15 @@
         "assurance-goal-category/transparency",
         "assurance-goal-category/transparency/notice-and-recourse",
         "data-requirements/no-special-requirements",
-        "data-type/any",
         "evidence-type/structured-output",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/local",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/domain-expertise",
+        "data-type/image",
+        "data-type/tabular"
       ],
       "example_use_cases": [
         {
@@ -514,7 +224,7 @@
       ],
       "limitations": [
         {
-          "description": "Each explanation needs its own optimisation run for a single instance, so explaining many decisions is slow. Models whose gradients cannot be accessed need numerical gradient estimates, which slows it further."
+          "description": "Each explanation needs separate optimisation runs for that one instance, one for the pertinent positive and one for the pertinent negative, so explaining many decisions is slow. Models whose gradients cannot be accessed need numerical gradient estimates, which slows it further."
         },
         {
           "description": "Several settings shape the result, including how strongly the search favours small changes, how confident the model must be in the new class, and whether an autoencoder is used. Different settings can give different pertinent positives and negatives for the same instance, so they need checking with someone who knows the domain."
@@ -523,7 +233,7 @@
           "description": "Changed inputs can be unrealistic. Without an autoencoder trained on good-quality data, a pertinent negative may describe an input that could never occur, so the explanation says little about real cases. Where data is scarce or poor, a good autoencoder may not be possible."
         },
         {
-          "description": "Absence has to be defined by the user. CEM adds or removes features relative to a value that stands for no signal, such as a blank pixel, and a poor choice gives meaningless pertinent negatives. This is natural for images and binary indicators, and needs domain judgement for continuous or categorical tabular data."
+          "description": "Absence has to be defined by the user. CEM adds or removes features relative to a value that stands for no signal, such as a blank pixel, and a poor choice gives meaningless pertinent negatives. This is natural for images and yes/no indicators and needs domain judgement for continuous data. Features with several categories, such as occupation, fit poorly: the documentation of the Alibi software says its version is most suitable for images and tabular data without categorical features."
         },
         {
           "description": "A pertinent negative is the smallest change the model responds to, not advice a person can act on. It may involve a feature that cannot be changed, such as age, and nothing in the method checks that the change is feasible. It is most useful when the two classes are close; if they are very different, there can be too many pertinent negatives to read."
@@ -549,7 +259,6 @@
           "title": "AI Explainability 360 (Trusted-AI/AIX360)",
           "url": "https://github.com/Trusted-AI/AIX360",
           "source_type": "software_package",
-          "publication_date": "2026-10-06T08:52:44Z",
           "citationKey": "AIExplainability3602026",
           "abstract": "Interpretability and explainability of data and machine learning models"
         },
@@ -598,32 +307,32 @@
       "acronym": "CEM",
       "related_techniques": [
         "diverse-counterfactual-explanations",
-        "local-interpretable-model-agnostic-explanations",
-        "gnnexplainer"
+        "gnnexplainer",
+        "local-interpretable-model-agnostic-explanations"
       ],
       "sample_claims": [
         {
-          "text": "For the invoices the risk model rates high, compliance reviewers judge that the pertinent positives are sufficient grounds for the rating and the pertinent negatives are events that would lower it.",
+          "text": "For at least 95% of the invoices that the risk model rates as high risk, every detail in the smallest set that is enough for the rating is a warning sign in the fraud policy.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "For each flagged patient record, the pertinent positives and negatives match the findings clinicians use to tell the model's diagnosis from the nearest alternative.",
+          "text": "For at least 95% of patients, the smallest set of added findings that would switch the diagnostic model to another diagnosis contains only findings that the clinical guideline lists in favour of that diagnosis.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "On the instances tested, keeping only the pertinent positive leaves the model's prediction unchanged, and adding the pertinent negative changes it to a different class.",
+          "text": "For at least 95% of handwritten digits, the smallest part that is enough for the form reader to give its answer is also enough for a person to read the same digit.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Each applicant declined for credit is told which absent factors, if present, would have changed the model's decision, and a reviewer has confirmed that each is something the applicant could change.",
+          "text": "Where a decline notice from the lender gives missing items as the reason, adding exactly those items to the application leads the credit model to approve it.",
           "domain": "finance",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "Caseworkers can tell an applicant which missing information, if provided, would change the eligibility model's outcome for that application.",
+          "text": "The facts that the eligibility service shows as the reason for a refusal still lead its model to refuse when every other fact is set to the most common value among eligible claimants.",
           "domain": "public sector",
           "assuranceGoal": "transparency"
         }
@@ -632,7 +341,7 @@
     {
       "slug": "anchor",
       "name": "ANCHOR",
-      "description": "ANCHOR explains one prediction of a black-box classifier with an if-then rule, called an anchor, such as 'age > 30 AND income < £50k'. An anchor names a small set of feature conditions under which the model keeps giving the same prediction, whatever the other features are. To find one, the method fixes the conditions, varies the other features by sampling, asks the model for a prediction each time, and searches for the broadest rule that holds in at least a chosen share of the samples, commonly 95%. Each anchor comes with its estimated precision and its coverage, the share of cases to which it applies. Both figures describe the model's behaviour on the sampled variations, not on real cases, and continuous features are first grouped into ranges.",
+      "description": "ANCHOR explains one prediction of a black-box classifier, a model that sorts cases into classes and is examined only through its inputs and outputs, with an if-then rule called an anchor. The rule names a small set of conditions under which the model almost always gives the same prediction, whatever the other features are: 'age > 30 AND income < £50k' for tabular data, certain words being present for text, or certain regions being kept for images. To find it, the method fixes the conditions, varies everything else by sampling, asks the model for a prediction each time, and searches for the broadest rule that holds in at least a chosen share of the samples, commonly 95%. Each anchor comes with its estimated precision, the share of sampled variations that keep the prediction, and its coverage, the share of cases to which the rule applies. Precision describes the model's behaviour on sampled variations, not on real cases, while for tabular data the common tools estimate coverage from rows of the training data.",
       "assurance_goals": [
         "Explainability",
         "Transparency"
@@ -656,7 +365,9 @@
         "explanatory-scope/local",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "technique-type/algorithmic"
+        "technique-type/algorithmic",
+        "data-type/text",
+        "data-type/image"
       ],
       "example_use_cases": [
         {
@@ -677,7 +388,7 @@
           "description": "The stated precision is measured on perturbed samples from a chosen sampling distribution, not on real cases. If that distribution produces unrealistic inputs, or is skewed by an unbalanced training set, the figure can overstate how far the rule can be relied on."
         },
         {
-          "description": "An anchor covers only the inputs its conditions match, often a small share. In the original experiments average coverage ranged from about 1% to 29% on tabular data, so one anchor says little about the model as a whole. Choosing a set of anchors helps but adds effort."
+          "description": "An anchor covers only the inputs its conditions match, often a small share: in the original experiments average coverage ranged from about 1% to 29% on tabular data. One anchor therefore says little about the whole model, and choosing a set of them helps but adds effort. A rule states what is enough for the prediction, not everything the model uses, and one prediction can have several rules. A feature missing from the rule, such as sex, has not been shown to be unused."
         },
         {
           "description": "Predictions close to the model's decision boundary, or of rare classes, need long, very specific rules with little coverage, which add little insight. Strict precision thresholds make this more likely."
@@ -764,27 +475,27 @@
       ],
       "sample_claims": [
         {
-          "text": "For a sample of declined loan applications, each decision of the credit model is held in place by a short rule over policy-relevant features, with estimated precision of at least 95% under the stated sampling distribution.",
+          "text": "For at least 90% of the applications that the credit model declines, the if-then rule recorded as the reason has no more than four conditions.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Sepsis alerts raised by the risk model are each explained by a rule over clinical measurements, and a clinician reviewed a sample of rules and found none that relies on an administrative field such as ward or admission time.",
+          "text": "For at least 90% of sepsis alerts, conditions on vital signs and blood results alone are enough for the model to raise the alert.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The set of rules chosen to explain the classifier covers at least half of the validation cases, so the main patterns it relies on have been examined.",
+          "text": "One set of ten if-then rules gives the support-ticket classifier's answer for at least half of the tickets in every category.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Each shortlisting decision from the screening model can be given to a reviewer as a rule with its precision and coverage, so that the reviewer can test the rule on other applications.",
+          "text": "When an applicant's details are varied at random, keeping the rule given to the reviewer satisfied cuts the share of shortlisting decisions that change by at least 80%.",
           "domain": "employment",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "Every reason given for an individual model output states its own coverage, so a reviewer knows which other cases the reason applies to and which it does not.",
+          "text": "Every reason that the service gives a customer for a model output is a condition met by between 1% and 50% of the service's past cases.",
           "domain": "general",
           "assuranceGoal": "transparency"
         }
@@ -793,7 +504,7 @@
     {
       "slug": "rulefit",
       "name": "RuleFit",
-      "description": "RuleFit builds a predictive model that a person can read: a short list of if-then rules plus a few ordinary feature weights. It first trains an ensemble of decision trees (many small trees whose outputs are combined) and turns each branch into a candidate rule, such as 'IF age > 50 AND income < £30k'. It then fits a linear model over those rules and the original features using the lasso, a penalty that sets many weights to exactly zero, so only the most useful terms remain. The surviving rules and weights can be read directly, and each term has an importance score, overall and for single predictions. Fitted to real outcomes, the result can replace an opaque model; fitted to an opaque model's predictions, it is a surrogate that approximates that model, and its fit should then be checked.",
+      "description": "RuleFit builds a predictive model from if-then rules and ordinary feature weights, both of which a person can read. It first trains an ensemble of decision trees (many small trees whose outputs are combined) and turns each branch into a candidate rule, such as 'IF age > 50 AND income < £30k'. It then fits a linear model over those rules and the original features using the lasso, a penalty that sets many weights to exactly zero and so drops the least useful terms. How many terms remain depends on the data and the settings, and can run to hundreds; each one has an importance score, overall and for single predictions. Fitted to real outcomes, the result can replace an opaque model; fitted to an opaque model's predictions, it is a surrogate that approximates that model, and its fit should then be checked.",
       "assurance_goals": [
         "Explainability",
         "Transparency"
@@ -801,7 +512,6 @@
       "tags": [
         "applicable-models/architecture/model-agnostic",
         "applicable-models/paradigm/supervised",
-        "applicable-models/requirements/black-box",
         "data-requirements/access-to-training-data",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/explains/decision-boundaries",
@@ -815,13 +525,15 @@
         "assurance-goal-category/transparency/readable-by-design",
         "data-type/tabular",
         "evidence-type/structured-output",
-        "expertise-needed/statistics",
         "explanatory-scope/global",
         "explanatory-scope/local",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/statistics",
+        "expertise-needed/ml-engineering"
       ],
       "example_use_cases": [
         {
@@ -839,10 +551,10 @@
       ],
       "limitations": [
         {
-          "description": "The lasso can leave many rules active, and a model with hundreds of active terms is no longer readable. Rules also approximate smooth linear trends poorly and need many pieces to do so. Count the non-zero terms before calling the model interpretable."
+          "description": "The lasso can leave many terms active (with a weight other than zero): the original paper's two examples kept 351 and 215. A model that size is hard to read as a whole, so limit or count the active terms before calling it interpretable. Keep the linear terms switched on as well. Rules alone approximate straight-line trends poorly and need many pieces to do so, and some software offers a rules-only setting that brings this weakness back."
         },
         {
-          "description": "Rules overlap and are often correlated, so a rule's weight cannot be read on its own. 'Temperature above 15' is also true wherever 'temperature above 10' is. With correlated inputs, rules can also suggest interactions that are not in the real relationship."
+          "description": "Rules overlap and are often correlated, so a rule's weight cannot be read on its own. For example, 'temperature above 10' is true whenever 'temperature above 15' is, so the two weights act together. With correlated inputs, rules can also suggest interactions that are not in the real relationship."
         },
         {
           "description": "Tree size sets how long rules can be and which interactions can appear. Shallow trees give short, readable rules but miss high-order interactions, and deep trees capture them at the cost of long rules. No single depth suits every problem."
@@ -857,14 +569,6 @@
           "url": "https://docs.h2o.ai/h2o/latest-stable/h2o-docs/data-science/rulefit.html",
           "source_type": "documentation",
           "citationKey": "RuleFitH2ODocumentation"
-        },
-        {
-          "title": "rulefit",
-          "url": "https://github.com/christophM/rulefit",
-          "source_type": "software_package",
-          "publication_date": "2015-10-16",
-          "citationKey": "christophmRulefit2015",
-          "abstract": "Python implementation of the rulefit algorithm"
         },
         {
           "title": "imodels",
@@ -917,27 +621,27 @@
       "computational_cost_rating": 3,
       "related_techniques": [
         "anchor",
-        "ridge-regression-surrogates",
-        "generalized-additive-models"
+        "generalized-additive-models",
+        "ridge-regression-surrogates"
       ],
       "sample_claims": [
         {
-          "text": "The credit risk model's decision logic is expressible as a sparse set of interpretable if-then rules combined with linear feature weights",
+          "text": "The credit risk model works out every score from a total of no more than 20 if-then rules and weighted inputs.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The patient risk score can be reconstructed from its intercept, active clinical-input rules and linear terms using the recorded clipping and weights.",
+          "text": "Every patient's risk score can be recalculated exactly from the patient's record and the model's published rules, weights and caps on extreme values.",
           "domain": "healthcare",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The fraud detection model identifies risk through comprehensible rules that stakeholders can validate against domain knowledge",
+          "text": "No rule in the fraud detection model combines more than three conditions.",
           "domain": "finance",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The churn-score approximation exposes its weighted rules and linear terms, with agreement assessed against the original model on the stated dataset.",
+          "text": "The rules published to explain the churn model agree with it on at least 90% of the new customers that it puts in each risk band.",
           "domain": "general",
           "assuranceGoal": "explainability"
         }
@@ -946,7 +650,7 @@
     {
       "slug": "diverse-counterfactual-explanations",
       "name": "Diverse Counterfactual Explanations",
-      "description": "Diverse Counterfactual Explanations (DiCE) explains one decision of a classifier by generating several altered versions of the input, called counterfactuals, each changed just enough that the model would have given the other outcome, and chosen to differ from one another so that a person sees several distinct ways the result could have been different. Where the contrastive explanation method returns, for one input, a minimal set of features that must be present and a minimal set that must stay absent, DiCE returns several complete alternative inputs at once, within limits the user sets on which features may change and over what range. In the original method all the counterfactuals are optimised together by gradient descent on a loss with three parts: a hinge loss that pushes each across the model's decision threshold, a distance term (each continuous feature's change divided by its median absolute deviation in the training data, plus the share of categorical features changed) that keeps each close to the original, and a diversity term, the determinant of a similarity matrix between them, that rewards them for differing. Afterwards, small changes are reset to their original values for as long as the counterfactual still gets the other outcome, to make it sparser, and counterfactuals that break causal rules supplied by the user, such as gaining a degree without growing older, can be filtered out. The method as published needs a differentiable model such as a neural network; the reference library adds random-sampling, genetic-algorithm and nearest-training-example searches that need only the model's predictions.",
+      "description": "Diverse Counterfactual Explanations (DiCE) explains one decision of a classifier by generating several altered versions of the input, called counterfactuals, that the model would have decided differently. Each is a complete alternative input, whereas the contrastive explanation method returns a minimal set of features that must be present and another that must stay absent. Each is meant to stay close to the original, within limits the user sets on which features may change and how far, and to differ from the others. The original method, published for models with two outcomes, needs a differentiable model, such as a neural network: it adjusts all the counterfactuals together, step by step, following the slope of the model's output, to improve one score that rewards crossing the model's decision threshold, staying close to the original and differing from each other, then resets small changes that prove unnecessary. The reference library adds searches that need only the model's predictions (random sampling, a genetic algorithm and nearest training examples) and handles several classes and numerical outputs, but none of these searches scores the set for diversity, and random sampling does not score closeness either, so a user should check both.",
       "assurance_goals": [
         "Explainability",
         "Transparency"
@@ -965,14 +669,13 @@
         "data-requirements/no-special-requirements",
         "data-type/tabular",
         "evidence-type/structured-output",
-        "expertise-needed/domain-expertise",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/local",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/system-use-and-monitoring"
+        "lifecycle-stage/system-deployment/system-use-and-monitoring",
+        "expertise-needed/domain-expertise"
       ],
       "example_use_cases": [
         {
@@ -984,7 +687,7 @@
           "goal": "Explainability"
         },
         {
-          "description": "A consumer lender puts up to three counterfactuals in each refusal letter, generated against the model version that made the decision and limited to features the applicant can change (income, balances, loan amount and term), each shown as an application that would have been approved. Before rollout it tests a draft letter with applicants, checking that they can name a change that would have worked and understand that the options are not a promise of approval if they reapply.",
+          "description": "A consumer lender puts up to three counterfactuals in each refusal letter, generated against the model version that made the decision and limited to features the applicant can change (income, balances, loan amount and term), each an application that would have been approved. If none is found, the letter says so. Before rollout it tests a draft with applicants, checking that they can name a change that would have worked and understand that the options do not promise approval if they reapply.",
           "goal": "Transparency"
         }
       ],
@@ -993,10 +696,10 @@
           "description": "A counterfactual is only valid for the model version that produced it. The method assumes the model does not change, and after retraining a previously suggested change can stop flipping the decision, so a person who acts on it may still be refused. Counterfactuals shown to people should be dated, tied to a model version and re-checked whenever the model is updated."
         },
         {
-          "description": "Feasibility depends on constraints the user supplies. Without them, counterfactuals can change attributes a person cannot change, such as race or sex, or propose impossible combinations: in the original experiments over a third of the counterfactuals that changed education were infeasible, most raising the degree without raising age. Causal rules can only be applied afterwards, as a filter."
+          "description": "Feasibility depends on constraints the user supplies. Without them, counterfactuals can change fixed attributes such as race or sex, or propose impossible combinations: in the original experiments over a third of those that changed education were infeasible, most raising the degree without raising age. Causal rules can only be applied afterwards, as a filter. The search can also return fewer counterfactuals than requested, or none, so some people may be left without an explanation."
         },
         {
-          "description": "The set returned is not unique. It depends on the weights on distance and diversity, per-feature weights, the number requested and random starting points, and with the library's random-sampling method a different seed gives a different set. The authors note that showing people counterfactuals produced with different settings is a problem, so fix and record settings and seeds."
+          "description": "The set returned is not unique. It depends on the search method, its settings, the number requested and random starting points. The diversity weight acts only in the original gradient method: the library's genetic search accepts it but does not use it. Random sampling takes a seed, but the genetic search has no seed setting of its own. The authors see a problem in giving people counterfactuals made with different settings, so fix and record the method, the settings and any seed."
         },
         {
           "description": "Distance is measured feature by feature (scaled change for numbers, changed or not for categories), so it ignores how features move together, treats every category change as equally hard, and can place counterfactuals where there is little real data. In a study of 9,613 patient records, DiCE's counterfactuals were closer and sparser but less plausible than those of a sampling-based alternative."
@@ -1016,7 +719,6 @@
           "title": "DiCE (interpretml/DiCE)",
           "url": "https://github.com/interpretml/DiCE",
           "source_type": "software_package",
-          "publication_date": "2026-10-09T17:49:07Z",
           "citationKey": "DiCEInterpretmlDiCE2026",
           "abstract": "Generate Diverse Counterfactual Explanations for any machine learning model."
         },
@@ -1064,32 +766,32 @@
       ],
       "sample_claims": [
         {
-          "text": "For 500 sampled refused applications, no counterfactual reached approval by changing only the postcode or another field on the agreed list of proxies for protected characteristics.",
+          "text": "The credit model refuses no applicant whom it would approve at a different postcode with all other details the same.",
           "assuranceGoal": "explainability",
           "domain": "finance"
         },
         {
-          "text": "Every refusal letter issued since the model release contains at least two counterfactuals that change only features on the agreed list of applicant-changeable features, each re-scored against the model version in use on the day the letter was sent and confirmed to reach approval.",
+          "text": "At least 95% of the lender's refusal letters set out two or more different changes within the applicant's control that would each have led to approval.",
           "assuranceGoal": "transparency",
           "domain": "finance"
         },
         {
-          "text": "For 100 sampled patients, clinicians found no case in which the cardiovascular-risk classifier's counterfactuals, restricted to modifiable risk factors, reached a lower risk category through a change contrary to clinical guidance.",
+          "text": "Every change that the cardiovascular-risk tool shows patients as a way to a lower risk category is one that clinical guidelines recommend for lowering that risk.",
           "assuranceGoal": "explainability",
           "domain": "healthcare"
         },
         {
-          "text": "Re-running counterfactual generation with the recorded settings and seed reproduces the counterfactual sets given to applicants for all audited cases.",
+          "text": "Each set of suggested changes given to a refused applicant can be reproduced exactly from the record kept of that decision.",
           "assuranceGoal": "transparency",
           "domain": "finance"
         },
         {
-          "text": "In a comprehension test of the draft refusal letter with 50 recent applicants, at least 80% named a change that would have led to approval, and at least 80% correctly said that the options do not guarantee approval if they reapply.",
+          "text": "Each alternative set of changes that a refusal letter has suggested in the past six months would lead the credit model now in use to approve the application.",
           "assuranceGoal": "transparency",
           "domain": "finance"
         }
       ]
     }
   ],
-  "count": 7
+  "count": 5
 }

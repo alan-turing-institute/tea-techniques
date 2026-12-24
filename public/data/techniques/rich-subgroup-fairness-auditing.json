@@ -1,7 +1,7 @@
 {
   "slug": "rich-subgroup-fairness-auditing",
   "name": "Rich Subgroup Fairness Auditing",
-  "description": "Rich subgroup fairness auditing checks whether a binary classifier treats any subgroup much better or much worse than the population as a whole, where the subgroups are not a short list chosen in advance but every group that rules of a chosen kind over several protected attributes can describe, such as everyone for whom a weighted sum of age, sex and ethnicity indicators exceeds a threshold. Kearns, Neel, Roth and Wu (2018) proposed it to detect what they call fairness gerrymandering: a classifier can have equal false positive rates for men and for women, and for each ethnic group, yet very unequal rates for particular combinations, such as women of one ethnicity. For a chosen rate (the false positive or false negative rate, or in the paper also the rate of positive decisions), each subgroup is scored by the gap between its rate and the overall rate multiplied by the share of all records that are in the subgroup and count towards that rate (for the false positive rate, those with a negative true outcome), so a gap counts for more the larger the group, and the audit searches for the subgroup with the highest score. Exact search is computationally hard in the worst case, so it is posed as a weighted (cost-sensitive) classification problem over the protected attributes and solved approximately: the reference implementation fits two linear regressions that propose a candidate worst subgroup as a linear threshold rule, using only those attributes, the true outcomes and the classifier's decisions, not the model itself. The output is that rule with the subgroup's size, rate and weighted gap (called gamma), compared with a limit set beforehand; unlike reporting metrics for groups listed in advance, the audit finds subgroups nobody listed, and unlike multiaccuracy boosting, which checks a score's average error in each subgroup and then corrects the model, it compares a decision rate with the overall rate and changes nothing.",
+  "description": "Rich subgroup fairness auditing checks whether a model that makes yes/no decisions treats any subgroup much better or worse than the whole population. It searches every subgroup that a chosen kind of rule over several protected attributes can describe, listed in advance or not, to detect what Kearns et al. (2018) call fairness gerrymandering: error rates that are equal by sex and by ethnic group, yet very unequal for a combination such as women of one ethnicity. Each subgroup is scored on one chosen rate, such as the false positive rate (how often people whose true outcome is negative are flagged): its gap from the overall rate, multiplied by the share of all records that are in the subgroup and count towards that rate, so larger groups weigh more. Exact search can be too slow, so the AIF360 toolkit uses linear regression, which fits a weighted sum of the protected attributes, to propose a worst subgroup: everyone whose sum passes a threshold (a linear threshold rule). The result is that rule with the subgroup's size, rate and weighted gap (gamma), compared with a limit set beforehand; unlike multiaccuracy boosting, the audit does not correct the model.",
   "assurance_goals": [
     "Fairness"
   ],
@@ -16,14 +16,12 @@
     "data-type/tabular",
     "evidence-type/fairness-metric",
     "evidence-type/structured-output",
-    "expertise-needed/domain-expertise",
-    "expertise-needed/ml-engineering",
-    "expertise-needed/statistics",
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/model-testing-and-validation",
     "lifecycle-stage/system-deployment",
     "lifecycle-stage/system-deployment/system-use-and-monitoring",
-    "technique-type/testing"
+    "technique-type/testing",
+    "expertise-needed/statistics"
   ],
   "example_use_cases": [
     {
@@ -47,13 +45,13 @@
       "description": "Gaps are weighted by subgroup size, which the authors require for reliable estimates and which lets small groups pass with large gaps: a subgroup holding 2% of the records whose false positive rate is 20 percentage points above the overall rate scores at most 0.004, under the 0.005 limit used in the AIF360 demonstration. The audit cannot support a claim about a small named group; report that group's own rate, with an interval, instead."
     },
     {
-      "description": "Only subgroups that the rule class can describe, over the attributes designated as protected, are searched; the reference implementation uses linear threshold rules. The class has to be limited because, as the authors note, any imperfect classifier could be accused of unfairness to the set of people it misclassifies. A protected attribute that is not recorded or not designated is invisible, so the attributes used and their encoding must be stated with the finding."
+      "description": "Only subgroups that the rule class can describe, over the attributes designated as protected, are searched; AIF360 uses linear threshold rules. The class has to be limited because, as the authors note, any imperfect classifier could be accused of unfairness to the set of people it misclassifies. A protected attribute that is not recorded or not designated is invisible, so the attributes used and their encoding must be stated with the finding."
     },
     {
       "description": "Error-rate audits need the protected attributes and the true outcome for every audited record, which a deployed system may not supply, for example when outcomes are seen only for approved applications. Reliable estimates need more data the richer the subgroup class, the authors' experiments report in-sample results, and the tools give no confidence interval, so audit on held-out data and repeat on fresh data before relying on a worst-case figure."
     },
     {
-      "description": "It tests parity of one rate at a time for binary decisions, each subgroup's rate against the overall rate. A pass on false positives says nothing about false negatives, the AIF360 auditor implements only those two error rates, and other criteria, such as whether scores mean the same in every subgroup (calibration), need a different test. The rate must be chosen to match the fairness claim before the audit."
+      "description": "It tests one rate at a time for yes/no decisions, so a pass on false positives says nothing about false negatives, and whether scores mean the same in every subgroup (calibration) needs a different test. Choose the rate to match the fairness claim before the audit. AIF360 covers only those two error rates. Its metric function returns only the weighted gap; its Auditor class gives the rule but reports the rate outside the subgroup, so calculate the subgroup's own rate from the data."
     }
   ],
   "resources": [
@@ -111,21 +109,21 @@
   "related_techniques": [
     "predictive-parity-and-calibration-within-groups",
     "demographic-parity-assessment",
-    "causal-discrimination-testing"
+    "equal-opportunity-difference"
   ],
   "sample_claims": [
     {
-      "text": "On a held-out sample of 40,000 previously approved applicants with known repayment, the rich subgroup audit over age, sex, ethnicity and disability status found no subgroup whose size-weighted false positive rate gap exceeded the 0.005 limit agreed with the risk committee.",
+      "text": "In any subgroup by age, sex, ethnicity and disability that holds at least 500 borrowers, the credit model wrongly flags repayers at a rate no more than 3 percentage points above its overall rate.",
       "assuranceGoal": "fairness",
       "domain": "finance"
     },
     {
-      "text": "Before rollout, neither the heuristic audit over age, sex and ethnicity nor a brute-force grid over age and ethnicity found a subgroup whose size-weighted gap in the rate of missed sepsis cases exceeded 0.003.",
+      "text": "In any combination of age band, sex and ethnicity that holds at least 200 sepsis patients, the sepsis model misses a share of cases no more than 5 percentage points above its overall share.",
       "assuranceGoal": "fairness",
       "domain": "healthcare"
     },
     {
-      "text": "In each of the last four quarterly re-audits, on a random sample of claims reviewed whether or not they were flagged, the worst subgroup found had a size-weighted false positive rate gap below the agreed limit, and its description and size were recorded.",
+      "text": "In any combination of sex, ethnicity and disability that holds at least 500 claimants, the benefit-fraud model wrongly flags genuine claims at no more than 1.2 times its overall rate.",
       "assuranceGoal": "fairness",
       "domain": "public sector"
     }

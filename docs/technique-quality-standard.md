@@ -52,8 +52,9 @@ Records that failed the test (all retired in February 2026):
 
 - Accurate. It describes the mechanism correctly, gets the scope right, and
   claims nothing the technique does not do.
-- Three to five sentences. One or two give an overview. The rest explain the
-  mechanism and what it produces.
+- Three to eight sentences, at most 200 words. One or two give an overview. The
+  rest explain the mechanism and what it produces. Two short sentences are
+  better than one long one.
 - Written for a reader with general AI assurance literacy and no specialist
   background (e.g. statistics, behavioural science). It explains any term beyond
   that the first time it uses it.
@@ -137,6 +138,16 @@ Rules:
   tags (each with its phase tag); `lifecycle-stage/other/cross-cutting` marks a
   practice that runs throughout the lifecycle and is carried alongside the
   stages where its evidence is produced, never alone.
+- The `applicable-models/requirements/` tags say what access the user needs. Give
+  the least access that still lets a user carry the technique out.
+  `no-model-access` is for work on documents, data or files, including a method
+  that only changes the training data. `black-box` needs the model's outputs,
+  saved ones included. `model-internals` needs to read the model, and
+  `white-box` needs to train or change it.
+- A technique that cannot run without prepared test cases, prompts or scenarios
+  carries `data-requirements/test-scenarios`, never `no-special-requirements`.
+- A record carries one or two `expertise-needed` tags: the areas without which a
+  user could not carry the technique out.
 - A parent tag on its own (such as
   `applicable-models/architecture/neural-networks`) means the technique applies
   to every sub-type below it, so the guided search shows it for a sub-type
@@ -171,8 +182,29 @@ scoring like those of any other goal. Nobody hand-edits the field.
   when a scale with a stated basis exists.
 - `sample_claims` holds three to five assurance claims the technique can
   support, each tagged with a goal. The techniques server uses these to match a
-  claim to a technique, so each reads as a practitioner would write a claim in
-  an assurance case, not as a restatement of the description.
+  claim to a technique, so each reads as a practitioner would write a property
+  claim in an assurance case, not as a restatement of the description. Each
+  claim:
+  - is one sentence of at most 40 words that states one property;
+  - has the system, a part of it, its data, or the project that runs it as its
+    subject, not a user or a regulator;
+  - can be checked, through a number, a comparison or a plain yes-or-no fact.
+    "Within the agreed tolerance" leaves the limit open and does not pass;
+  - states the property and leaves out how it was shown: sample sizes,
+    confidence intervals, who judged the results, or that they were reported;
+  - names a technique or its score only when the property cannot be said without
+    it, as with "satisfies differential privacy with epsilon 2";
+  - is one that the technique's result could support and could also count
+    against, within the limitations the record states;
+  - would be false of a system that is clearly poor on the property. "No less
+    accurate than before" says little when the earlier system was inaccurate;
+  - sets a limit that people in the field would accept, and gives a rate, not
+    "never", for how often a language model misbehaves, unless a fixed rule
+    outside the model enforces it;
+  - states a different property from the record's other claims where the
+    technique can support more than one, not the same property in a new setting.
+
+  Figures in sample claims are examples. They are not recommended limits.
 
 ## 9. How a record is checked
 

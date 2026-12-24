@@ -1,7 +1,7 @@
 {
   "slug": "local-interpretable-model-agnostic-explanations",
   "name": "Local Interpretable Model-Agnostic Explanations",
-  "description": "LIME (Local Interpretable Model-agnostic Explanations) explains individual predictions by approximating the complex model's behaviour in a small neighbourhood around a specific instance. It works by creating perturbed versions of the input (e.g., removing words from text, changing pixel values in images, or varying feature values), obtaining the model's predictions for these variations, and training a simple interpretable model (typically linear regression) weighted by proximity to the original instance. The coefficients of this local surrogate model reveal which features most influenced the specific prediction.",
+  "description": "LIME (Local Interpretable Model-agnostic Explanations) explains one prediction at a time by fitting a simple model that imitates the complex model close to that case. It works with any type of model, because it needs only the scores the model returns and not its internal workings. It makes many altered copies of the input, for example by removing words from a text, greying out patches of similar pixels in an image, or drawing new feature values for a row in a table, and asks the complex model for its prediction on each one. It then fits the simple model, usually a linear one with only a few features, to those predictions, counting copies closer to the original more heavily. The weights in the simple model show which words, patches or features pushed the prediction up or down near that case, as far as the simple model matches the complex one there.",
   "assurance_goals": [
     "Explainability",
     "Transparency"
@@ -18,22 +18,22 @@
     "data-requirements/no-special-requirements",
     "data-type/any",
     "evidence-type/quantitative-metric",
-    "expertise-needed/ml-engineering",
     "explanatory-scope/local",
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/model-testing-and-validation",
     "technique-type/algorithmic",
     "applicable-models/architecture/model-agnostic",
-    "applicable-models/requirements/black-box"
+    "applicable-models/requirements/black-box",
+    "expertise-needed/statistics"
   ],
   "example_use_cases": [
     {
       "goal": "Explainability",
-      "description": "Explaining why a specific patient received a high-risk diagnosis by showing which symptoms (fever, blood pressure, age) contributed most to the prediction, helping doctors validate the AI's reasoning."
+      "description": "A hospital's clinical safety team is deciding whether to pilot a model that flags patients at high risk of deterioration. For a sample of flagged patients it uses LIME to list the features, such as temperature, blood pressure and age, that weighed most in each flag, repeating each run to check that the list is stable. Doctors review the lists, and flags that rest on clinically implausible features are sent back to the developers to investigate before the pilot goes ahead."
     },
     {
       "goal": "Explainability",
-      "description": "Debugging a text classifier's misclassification of a movie review by highlighting which words (e.g., sarcastic phrases) confused the model, enabling targeted model improvements."
+      "description": "A film review site's data science team finds that its sentiment model scores some scathing reviews as positive. It runs LIME on a sample of these errors to see which words carried most weight. If single words of praise used sarcastically, such as 'brilliant', dominate, the team adds sarcastic reviews to the training data. If the weight falls on irrelevant words, such as reviewers' names, it removes them from the input instead."
     },
     {
       "goal": "Transparency",
@@ -42,16 +42,16 @@
   ],
   "limitations": [
     {
-      "description": "Explanations can be unstable due to random sampling, producing different results across multiple runs."
+      "description": "The altered copies are drawn at random, so two runs on the same prediction can name different top features. That matters most when an explanation is given to an affected person or kept as evidence, because the reasons may change if someone repeats the analysis. Repeat each explanation with different random seeds, and do not rely on features that come and go between runs."
     },
     {
-      "description": "The linear surrogate may poorly approximate highly non-linear model behaviour in the local region, and the neighbourhood size and perturbation strategy need careful tuning for each data type."
+      "description": "The simple model may match the complex one badly, even close to the case being explained, if the complex model's behaviour changes sharply there. The explanation may then give reasons the model did not use. The result also depends on how copies are made and how close counts as nearby, settings that need tuning for each type of data. The original Python package reports how well the simple model fits (an R-squared score), and a poorly fitting explanation should not be used as evidence."
     },
     {
-      "description": "Can be computationally expensive for explaining many instances due to repeated model queries."
+      "description": "Each explanation needs many model queries, 5,000 by default for tables in the original Python package. The authors reported in 2016 under 3 seconds for a random forest but about 10 minutes for a large image network, so explaining every case may be impractical for slow or paid models. For classifiers that package needs class probabilities, so a model that returns only a decision is not supported. For tables it needs the training data, or summary statistics of it, to make the altered copies."
     },
     {
-      "description": "Assumes features are independent when generating perturbations, producing unrealistic out-of-distribution samples for datasets with correlated features. This can generate misleading attribution scores when inputs share strong correlations (e.g., age and income in credit scoring, comorbidities in clinical data)."
+      "description": "Assumes features are independent when making its altered copies, so for datasets with correlated features the copies can be unrealistic cases. This can make an explanation misleading when inputs are strongly correlated (e.g., age and income in credit scoring, comorbidities in clinical data)."
     },
     {
       "description": "A model's builder can hide its bias from LIME. Slack et al. (2020) built classifiers that decided on race or gender alone but gave unbiased answers on the artificial points LIME generates, which an ordinary classifier can tell from real data. On three tabular datasets with one decoy feature, LIME ranked the decoy first for every held-out point in two and for 91% in the third, with predictions on real data unchanged. So a clean LIME result is not proof of an unbiased model."
@@ -133,32 +133,33 @@
   "computational_cost_rating": 3,
   "acronym": "LIME",
   "related_techniques": [
-    "anchor",
-    "shapley-additive-explanations"
+    "permutation-importance",
+    "shapley-additive-explanations",
+    "ridge-regression-surrogates"
   ],
   "sample_claims": [
     {
-      "text": "For the transactions the fraud model flags, the features that the explanation ranks highest are ones fraud analysts judge relevant to the flag.",
+      "text": "For each transaction the fraud model flags, the input that pushes its score up most is on the fraud team's list of known warning signs.",
       "domain": "finance",
       "assuranceGoal": "explainability"
     },
     {
-      "text": "Explanations of the same prediction, repeated with fresh random samples, name the same top features, so the stated reasons do not depend on chance.",
+      "text": "For at least 95% of predictions, the model's explanation tool gives the same three main reasons whichever random seed it uses.",
       "domain": "general",
       "assuranceGoal": "explainability"
     },
     {
-      "text": "The explanation for each high-risk patient prediction rests on recognised clinical risk factors and not on artefacts such as the recording site or record format.",
+      "text": "For every patient that the hospital's risk model scores, neither the recording site nor the record format is among the five inputs that change the prediction most.",
       "domain": "healthcare",
       "assuranceGoal": "explainability"
     },
     {
-      "text": "The content moderation system provides interpretable explanations for individual moderation decisions without requiring access to model internals",
+      "text": "In at least 90% of cases where one word is deleted from a flagged post, the word weights shown to moderators predict the moderation model's new score to within 5 points out of 100.",
       "domain": "general",
       "assuranceGoal": "transparency"
     },
     {
-      "text": "Customers receive the main reasons for an individual automated claim decision, drawn from a local explanation of that decision and checked by a reviewer for plausibility.",
+      "text": "Every letter about an automated insurance claim decision states the three details of that claim that counted most towards the outcome.",
       "domain": "finance",
       "assuranceGoal": "transparency"
     }

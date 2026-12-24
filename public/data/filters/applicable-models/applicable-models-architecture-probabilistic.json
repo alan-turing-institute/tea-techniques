@@ -9,7 +9,7 @@
     {
       "slug": "prejudice-remover-regulariser",
       "name": "Prejudice Remover Regulariser",
-      "description": "The Prejudice Remover Regulariser, proposed by Kamishima and colleagues (2012), trains a classifier with an extra fairness penalty that discourages its predictions from carrying information about a sensitive attribute such as gender or race. The penalty approximates the 'mutual information' between the predicted label and the sensitive attribute, which measures how much knowing one tells you about the other. It is added to the usual training objective, so the model is pushed to fit the labels while keeping that dependence low. The authors built it into logistic regression and describe it as applicable to other classifiers that output probabilities. One parameter sets the penalty strength, so a practitioner can trade some accuracy for a smaller dependence on the sensitive attribute.",
+      "description": "The Prejudice Remover Regulariser, proposed by Kamishima and colleagues (2012), trains a classifier with an extra fairness penalty that discourages its predictions from carrying information about a sensitive attribute such as gender or race. The penalty approximates the 'mutual information' between the predicted label and the sensitive attribute, which measures how much knowing one tells you about the other. It is calculated from the model's predicted probabilities on the training data and added to the usual training objective, so the model is pushed to fit the labels while keeping that dependence low. The authors built it into logistic regression and describe it as applicable to other classifiers that output probabilities. One parameter sets the penalty strength, so a practitioner can trade some accuracy for a smaller dependence on the sensitive attribute.",
       "assurance_goals": [
         "Fairness"
       ],
@@ -40,7 +40,7 @@
         },
         {
           "goal": "Fairness",
-          "description": "A health-system analytics team building a postpartum depression risk model on insurance claims trains it with the penalty, with race as the sensitive attribute. It compares disparate impact and equal opportunity difference with an unpenalised model on the same held-out data, to decide whether the penalised model is good enough or another bias-reduction method is needed."
+          "description": "A health-system analytics team building a postpartum depression risk model on insurance claims trains it with the penalty, with race, recorded as two groups, as the sensitive attribute. On the same held-out data it compares disparate impact (the ratio of the groups' positive-prediction rates) and equal opportunity difference (the gap in the share of true cases found) with an unpenalised model, to decide whether the penalised model is good enough or another bias-reduction method is needed."
         },
         {
           "goal": "Fairness",
@@ -49,19 +49,19 @@
       ],
       "limitations": [
         {
-          "description": "The penalty strength has to be tuned, and no setting is right in advance. In the original experiments on census income data, the strongest penalty tested cut the difference in positive-prediction rates between men and women from 0.19 to 0.01, but accuracy fell from about 85% to 77%. The choice is a judgement about how much accuracy to give up."
+          "description": "The penalty strength must be tuned, and no setting is right in advance. On census income data, the strongest setting reported cut the gap in positive-prediction rates between men and women from 0.19 to 0.01, but accuracy fell from about 85% to 77%. Training can also settle on a poor solution, and the authors saw unstable results at very strong penalties on synthetic data. Compare several strengths, and check that nearby ones agree, before choosing how much accuracy to give up."
         },
         {
-          "description": "The sensitive attribute is an input to the model at training and at prediction time, in the original method and in the AIF360 implementation. The technique cannot be used where the attribute is not collected or cannot be used when decisions are made."
+          "description": "The sensitive attribute is an input to the model at training and at prediction time, both in the original method and in AIF360, an open-source fairness toolkit. The technique cannot be used where the attribute is not collected or cannot be used when decisions are made."
         },
         {
           "description": "The penalty measures only how much predictions depend on the sensitive attribute, not whether errors fall evenly across groups. Where groups really differ in outcome rates in the data, pushing the dependence down misclassifies some individuals to meet the target, and no equal-error-rate guarantee follows."
         },
         {
-          "description": "The original method and the AIF360 implementation cover logistic regression only. Using the penalty with a neural network or another model means deriving and implementing it yourself, and the optimisation was designed for the logistic form."
+          "description": "The published method and AIF360 cover logistic regression with a two-class outcome. Another model, such as a neural network, needs its own implementation. The sensitive attribute must take a small set of separate values, so age in years would need banding. AIF360 handles one attribute at a time and reduces it to two groups, privileged and not privileged, so a gap between racial groups that were merged into the same one is hidden from the penalty."
         },
         {
-          "description": "Reduced dependence is measured on the training sample. With little data, the model can depend on the sensitive attribute more on new cases than on the training data, which the original paper calls underestimation, so the dependence should be re-measured on held-out data."
+          "description": "The penalty lowers dependence in the model's average predicted probabilities on the training sample. It does not act on the final yes or no decisions made by applying a cut-off, and it does not guarantee the same result on new cases, especially when training data are few. Decisions can therefore still differ between groups when the penalty looks satisfied. Measure the dependence again on held-out data, using the decisions as they will be made."
         }
       ],
       "resources": [
@@ -92,7 +92,6 @@
           "title": "kamfadm: Fairness-aware Data Mining (tkamishima/kamfadm)",
           "url": "https://github.com/tkamishima/kamfadm",
           "source_type": "software_package",
-          "publication_date": "2023-07-10T01:37:11Z",
           "citationKey": "kamishimaKamfadmFairnessawareData2023",
           "abstract": "Fairness-aware Data Mining"
         },
@@ -155,26 +154,26 @@
       "related_techniques": [
         "meta-fair-classifier",
         "adversarial-debiasing",
-        "exponentiated-gradient-reduction"
+        "fair-bayesian-optimisation"
       ],
       "sample_claims": [
         {
-          "text": "On held-out applications, the mutual information between the credit model's approval decisions and applicant gender is lower than for an otherwise identical unpenalised model, at a penalty strength chosen with its accuracy cost documented.",
+          "text": "The credit model's average predicted chance of default for women is between 90% and 110% of its average for men.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The gap in shortlisting rates between men and women on held-out data is below the agreed tolerance, with the penalty strength and the accuracy given up at that setting reported.",
+          "text": "Trained with the fairness penalty, the apprenticeship screening model shortlists women at between 95% and 105% of the rate at which it shortlists men.",
           "domain": "general",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The postpartum depression risk model's disparate impact ratio between racial groups is closer to 1 than that of the unpenalised model on the same held-out data.",
+          "text": "The fairness penalty does not increase the share of postpartum depression cases that the model misses among Black patients.",
           "domain": "healthcare",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The student-support flagging model's flag rates differ less between genders than those of the unpenalised baseline on held-out students, and the accuracy lost is reported to the student-support board.",
+          "text": "The support-flagging model's predictions reveal whether a student is male or female with a balanced accuracy of no more than 53%, where guessing gives 50%.",
           "domain": "education",
           "assuranceGoal": "fairness"
         }
@@ -183,7 +182,7 @@
     {
       "slug": "meta-fair-classifier",
       "name": "Meta Fair Classifier",
-      "description": "The meta fair classifier is a general-purpose training algorithm for fair classification. The user chooses a fairness metric, such as the statistical rate (each group's share of favourable outcomes) or the false discovery rate (the share of positive predictions that are wrong), and a target between 0 and 1 for how close to equal the groups' values must be. From labelled training examples that include the protected attribute, the algorithm fits a model of the data, solves a series of constrained optimisation problems, and returns the most accurate classifier that meets the target. It trains a new classifier rather than adjusting an existing one. The original paper proves the result comes close to the best classifier that meets the target, up to the error in the fitted model of the data.",
+      "description": "The meta fair classifier is a general-purpose training algorithm for fair two-way (yes or no) classification. The user chooses a fairness metric, such as the statistical rate (each group's share of favourable outcomes) or the false discovery rate (the share of positive predictions that are wrong), and a target between 0 and 1 for the lowest group's value divided by the highest, where 1 means equal. From labelled training examples that include the protected attribute (such as sex or race), the algorithm fits a statistical model of the data, solves a series of constrained optimisation problems on it, and trains a new classifier rather than adjusting an existing one: the most accurate one that meets the target on that fitted model. The original paper proves that, when the fitted model is close to reality, accuracy comes close to that of the best fair classifier and fairness comes close to the target. When it is not, the target can be missed, so the achieved ratio must be measured on held-out data.",
       "assurance_goals": [
         "Fairness"
       ],
@@ -195,26 +194,26 @@
         "assurance-goal-category/fairness/in-processing",
         "data-requirements/labelled-data",
         "data-requirements/sensitive-attributes",
-        "data-type/any",
         "expertise-needed/ml-engineering",
         "expertise-needed/statistics",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
         "technique-type/algorithmic",
-        "evidence-type/model-artefact"
+        "evidence-type/model-artefact",
+        "data-type/tabular"
       ],
       "example_use_cases": [
         {
           "goal": "Fairness",
-          "description": "A recruitment platform trains a shortlisting classifier with a statistical-rate target of 0.8, so that the selection rate for any gender group is at least 80% of the highest group's rate, and measures how much accuracy it gives up to reach that target."
+          "description": "A recruitment platform trains a shortlisting classifier with a statistical-rate target of 0.8, aiming for the lower of two gender groups' selection rates to be at least 80% of the higher. It then checks on held-out applications whether that ratio was reached, and measures how much accuracy it gave up."
         },
         {
           "goal": "Fairness",
-          "description": "A probation service building a recidivism risk classifier constrains false discovery rate parity, so that among people flagged as high risk, the share who do not go on to reoffend is similar across racial groups."
+          "description": "A probation service building a recidivism risk classifier constrains false discovery rate parity, aiming for the share of people flagged as high risk who do not go on to reoffend to be similar in two racial groups. It measures the achieved ratio on held-out records and compares it with other methods before choosing one."
         },
         {
           "goal": "Fairness",
-          "description": "A hospital building a classifier for heart conditions constrains false discovery rate parity, so that false alarms, which send people for unnecessary medical attention, do not fall more heavily on women than on men."
+          "description": "A hospital building a classifier for heart conditions constrains false discovery rate parity, aiming for a positive result to be about as likely to be wrong for women as for men, and measures the ratio reached on held-out patients. It also compares the share of healthy women and of healthy men who are wrongly flagged, because equal false discovery rates do not make those shares equal, and each false alarm sends someone for unnecessary medical attention."
         }
       ],
       "limitations": [
@@ -222,13 +221,13 @@
           "description": "It is a self-contained learner, not a wrapper. It cannot adjust a model you already run, and the paper lists extension to other classifier types as future work. It also needs the protected attribute for every training example, and teams must be willing to replace their model with the one it produces."
         },
         {
-          "description": "The AIF360 implementation supports only statistical rate and false discovery rate, and raises an error for any other metric. The paper's framework covers more, but other criteria, such as equalised odds, mean extra implementation work or choosing a different technique."
+          "description": "The implementation in AIF360 (an open-source fairness toolkit) handles only two-way classification, one protected attribute split into two groups, and two metrics: statistical rate and false discovery rate. It raises an error for any other metric. The paper's framework covers more groups and metrics, but using them, for example for equalised odds (equal error rates across groups), means extra implementation work or choosing a different technique."
         },
         {
-          "description": "The guarantee depends on how well the fitted model of the data matches the real distribution, and the paper's bound carries error terms for any mismatch. In its experiments, a simple fitted model gave lower accuracy than competing methods at the same fairness level."
+          "description": "The guarantee depends on how well the fitted model of the data matches the real distribution. In the paper, a simple fitted model gave lower accuracy than two competing methods when equalising selection rates on income data. On the COMPAS recidivism data, the false discovery rate ratio between racial groups reached only about 0.80, against 0.98 for a competing method, and the authors think the poor fit of the model is the reason."
         },
         {
-          "description": "Results can vary from run to run. In a credit-scoring comparison, repeated runs sometimes missed the fairness target, which made averaging the results unusable."
+          "description": "It can miss the fairness target. In one credit-scoring comparison repeated runs sometimes failed it, and in another the method lowered profit and predictive performance without improving fairness. The AIF360 and Holistic AI code also accepts a classifier whose ratio on the training data is up to 0.2 below the target, and returns an unconstrained one without warning if none qualifies. Measure the achieved ratio on held-out data."
         },
         {
           "description": "The method solves a separate constrained optimisation problem for each value on a grid set by the tolerance, and the number multiplies for each additional fairness metric constrained at once. Combining several criteria quickly makes training slow."
@@ -299,7 +298,7 @@
           "authors": [
             "Darie Moldovan"
           ],
-          "publication_date": "2022-09-16",
+          "publication_date": "2023",
           "citationKey": "moldovanAlgorithmicDecisionMaking2022",
           "abstract": "The effectiveness of machine learning in evaluating the creditworthiness of loan applicants has been demonstrated for a long time. However, there is concern that the use of automated decision-making processes may result in unequal treatment of groups or individuals, potentially leading to discriminatory outcomes. This paper seeks to address this issue by evaluating the effectiveness of 12 leading bias mitigation methods across 5 different fairness metrics, as well as assessing their accuracy and potential profitability for financial institutions. Through our analysis, we have identified the challenges associated with achieving fairness while maintaining accuracy and profitabiliy, and have highlighted both the most successful and least successful mitigation methods. Ultimately, our research serves to bridge the gap between experimental machine learning and its practical applications in the finance industry."
         },
@@ -320,23 +319,23 @@
       "complexity_rating": 5,
       "computational_cost_rating": 4,
       "related_techniques": [
+        "fair-bayesian-optimisation",
         "prejudice-remover-regulariser",
-        "exponentiated-gradient-reduction",
-        "fair-bayesian-optimisation"
+        "exponentiated-gradient-reduction"
       ],
       "sample_claims": [
         {
-          "text": "On held-out data, the shortlisting classifier's selection rate for each gender group is at least 80% of the highest group's rate.",
+          "text": "The shortlisting classifier's selection rate for each gender group is at least 95% of the highest group's rate.",
           "domain": "employment",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "Among people the recidivism model flags as high risk, the share who do not reoffend differs between racial groups by no more than the agreed tolerance.",
+          "text": "The share of people rated high risk by the recidivism model who do not reoffend within two years differs by no more than 2 percentage points between any two racial groups.",
           "domain": "public sector",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The share of false alarms among the heart-condition classifier's positive predictions is similar for women and men, with the accuracy cost against an unconstrained classifier reported.",
+          "text": "For both women and men, the share of heart-condition cases that the classifier finds is at most 2 percentage points below that of the classifier trained without a fairness limit.",
           "domain": "healthcare",
           "assuranceGoal": "fairness"
         }

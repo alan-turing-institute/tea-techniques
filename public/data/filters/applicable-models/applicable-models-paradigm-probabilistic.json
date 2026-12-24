@@ -19,7 +19,6 @@
         "applicable-models/paradigm/supervised",
         "applicable-models/requirements/architecture-specific",
         "applicable-models/requirements/model-internals",
-        "applicable-models/requirements/probabilistic-output",
         "assurance-goal-category/reliability",
         "assurance-goal-category/reliability/uncertainty-quantification",
         "data-requirements/no-special-requirements",
@@ -36,7 +35,7 @@
       "example_use_cases": [
         {
           "goal": "Reliability",
-          "description": "Quantifying diagnostic uncertainty in medical imaging models by running 50+ Monte Carlo forward passes to detect when a chest X-ray classification is highly uncertain, prompting radiologist review for borderline cases."
+          "description": "A radiology department validating a chest X-ray classifier that was trained with dropout runs each held-out image through it 100 times. It checks whether the images with the widest spread contain more of the classifier's errors. It uses the result to decide whether to refer uncertain cases to a radiologist, and at what level of spread."
         },
         {
           "goal": "Reliability",
@@ -52,16 +51,16 @@
           "description": "The spread across passes reflects uncertainty about the model's parameters, not noise in the data that varies from input to input. An input in a very noisy region can still show a narrow spread, so a narrow spread does not mean the outcome is predictable."
         },
         {
-          "description": "Each prediction needs many forward passes, typically 50 to 100, so inference costs that many times more compute, and too few passes make the spread itself unstable. The passes can run in parallel, which limits added delay but not total compute, so real-time or edge deployments with tight budgets may not afford it."
+          "description": "Each prediction needs many passes, often tens to a hundred, and too few make the spread itself unstable. If dropout is used throughout the network, compute rises by that multiple. If it appears only in the final layers, the earlier layers can be run once and their result reused, which can cost much less. Passes can run in parallel, which limits added delay but not total compute, so real-time or edge deployments with tight budgets may not afford it."
         },
         {
-          "description": "The network must have been trained with dropout, and the derivation assumes it sits before every weight layer. A model trained without dropout has to be retrained, so the technique is often unavailable for models already built or bought in."
+          "description": "The network must have been trained with dropout, and the derivation assumes it sits before every weight layer. Where only the last layers have dropout, the spread leaves out uncertainty about the earlier layers. A model trained without dropout has to be retrained, so the technique is often unavailable for models already built or bought in."
         },
         {
           "description": "The size of the spread depends on the dropout probability and weight decay, which the developer sets or tunes on validation data rather than learns from the data. The uncertainty scale is partly a design choice and needs checking against held-out errors."
         },
         {
-          "description": "The spread is an approximation, and its behaviour depends on the architecture. In the original paper's regression experiments, uncertainty kept growing away from the training data with ReLU activations but stayed bounded with TanH, so a narrow spread on unfamiliar inputs is not proof of familiarity."
+          "description": "The spread may not widen on unfamiliar inputs. In the original paper's regression experiments it grew away from the training data with ReLU units but stayed bounded with TanH units (two common building blocks of networks). A later study of small ReLU networks (Djupskås et al., 2025) found it roughly constant even where there was no training data. A narrow spread is therefore not proof of familiarity, so test the model on inputs known to be unlike its training data."
         }
       ],
       "resources": [
@@ -128,21 +127,23 @@
       "complexity_rating": 3,
       "computational_cost_rating": 3,
       "related_techniques": [
-        "deep-ensembles"
+        "deep-ensembles",
+        "bootstrapping",
+        "conformal-prediction"
       ],
       "sample_claims": [
         {
-          "text": "On held-out chest X-ray cases, the classifier's error rate among the 10% of cases with the highest Monte Carlo dropout uncertainty is at least double its error rate on the remaining cases.",
+          "text": "The 10% of new chest X-ray cases with the highest Monte Carlo dropout uncertainty contain at least 40% of the classifier's errors.",
           "domain": "healthcare",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "The fraud model's Monte Carlo dropout variance is higher on transaction types held out of training than on types it was trained on, in a held-out check run before deployment.",
+          "text": "The fraud model's uncertainty on at least 90% of transactions of types it was never trained on is higher than its median uncertainty on types it was trained on.",
           "domain": "finance",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "Object detections flagged as high-uncertainty by Monte Carlo dropout are missed or mislabelled more often than unflagged detections when recorded driving scenes are replayed offline.",
+          "text": "In each 20-metre band of distance up to 100 metres, the driving system's 90% range for the distance to the vehicle ahead contains the true distance between 88% and 92% of the time.",
           "domain": "autonomous systems",
           "assuranceGoal": "reliability"
         }
@@ -151,7 +152,7 @@
     {
       "slug": "prejudice-remover-regulariser",
       "name": "Prejudice Remover Regulariser",
-      "description": "The Prejudice Remover Regulariser, proposed by Kamishima and colleagues (2012), trains a classifier with an extra fairness penalty that discourages its predictions from carrying information about a sensitive attribute such as gender or race. The penalty approximates the 'mutual information' between the predicted label and the sensitive attribute, which measures how much knowing one tells you about the other. It is added to the usual training objective, so the model is pushed to fit the labels while keeping that dependence low. The authors built it into logistic regression and describe it as applicable to other classifiers that output probabilities. One parameter sets the penalty strength, so a practitioner can trade some accuracy for a smaller dependence on the sensitive attribute.",
+      "description": "The Prejudice Remover Regulariser, proposed by Kamishima and colleagues (2012), trains a classifier with an extra fairness penalty that discourages its predictions from carrying information about a sensitive attribute such as gender or race. The penalty approximates the 'mutual information' between the predicted label and the sensitive attribute, which measures how much knowing one tells you about the other. It is calculated from the model's predicted probabilities on the training data and added to the usual training objective, so the model is pushed to fit the labels while keeping that dependence low. The authors built it into logistic regression and describe it as applicable to other classifiers that output probabilities. One parameter sets the penalty strength, so a practitioner can trade some accuracy for a smaller dependence on the sensitive attribute.",
       "assurance_goals": [
         "Fairness"
       ],
@@ -182,7 +183,7 @@
         },
         {
           "goal": "Fairness",
-          "description": "A health-system analytics team building a postpartum depression risk model on insurance claims trains it with the penalty, with race as the sensitive attribute. It compares disparate impact and equal opportunity difference with an unpenalised model on the same held-out data, to decide whether the penalised model is good enough or another bias-reduction method is needed."
+          "description": "A health-system analytics team building a postpartum depression risk model on insurance claims trains it with the penalty, with race, recorded as two groups, as the sensitive attribute. On the same held-out data it compares disparate impact (the ratio of the groups' positive-prediction rates) and equal opportunity difference (the gap in the share of true cases found) with an unpenalised model, to decide whether the penalised model is good enough or another bias-reduction method is needed."
         },
         {
           "goal": "Fairness",
@@ -191,19 +192,19 @@
       ],
       "limitations": [
         {
-          "description": "The penalty strength has to be tuned, and no setting is right in advance. In the original experiments on census income data, the strongest penalty tested cut the difference in positive-prediction rates between men and women from 0.19 to 0.01, but accuracy fell from about 85% to 77%. The choice is a judgement about how much accuracy to give up."
+          "description": "The penalty strength must be tuned, and no setting is right in advance. On census income data, the strongest setting reported cut the gap in positive-prediction rates between men and women from 0.19 to 0.01, but accuracy fell from about 85% to 77%. Training can also settle on a poor solution, and the authors saw unstable results at very strong penalties on synthetic data. Compare several strengths, and check that nearby ones agree, before choosing how much accuracy to give up."
         },
         {
-          "description": "The sensitive attribute is an input to the model at training and at prediction time, in the original method and in the AIF360 implementation. The technique cannot be used where the attribute is not collected or cannot be used when decisions are made."
+          "description": "The sensitive attribute is an input to the model at training and at prediction time, both in the original method and in AIF360, an open-source fairness toolkit. The technique cannot be used where the attribute is not collected or cannot be used when decisions are made."
         },
         {
           "description": "The penalty measures only how much predictions depend on the sensitive attribute, not whether errors fall evenly across groups. Where groups really differ in outcome rates in the data, pushing the dependence down misclassifies some individuals to meet the target, and no equal-error-rate guarantee follows."
         },
         {
-          "description": "The original method and the AIF360 implementation cover logistic regression only. Using the penalty with a neural network or another model means deriving and implementing it yourself, and the optimisation was designed for the logistic form."
+          "description": "The published method and AIF360 cover logistic regression with a two-class outcome. Another model, such as a neural network, needs its own implementation. The sensitive attribute must take a small set of separate values, so age in years would need banding. AIF360 handles one attribute at a time and reduces it to two groups, privileged and not privileged, so a gap between racial groups that were merged into the same one is hidden from the penalty."
         },
         {
-          "description": "Reduced dependence is measured on the training sample. With little data, the model can depend on the sensitive attribute more on new cases than on the training data, which the original paper calls underestimation, so the dependence should be re-measured on held-out data."
+          "description": "The penalty lowers dependence in the model's average predicted probabilities on the training sample. It does not act on the final yes or no decisions made by applying a cut-off, and it does not guarantee the same result on new cases, especially when training data are few. Decisions can therefore still differ between groups when the penalty looks satisfied. Measure the dependence again on held-out data, using the decisions as they will be made."
         }
       ],
       "resources": [
@@ -234,7 +235,6 @@
           "title": "kamfadm: Fairness-aware Data Mining (tkamishima/kamfadm)",
           "url": "https://github.com/tkamishima/kamfadm",
           "source_type": "software_package",
-          "publication_date": "2023-07-10T01:37:11Z",
           "citationKey": "kamishimaKamfadmFairnessawareData2023",
           "abstract": "Fairness-aware Data Mining"
         },
@@ -297,26 +297,26 @@
       "related_techniques": [
         "meta-fair-classifier",
         "adversarial-debiasing",
-        "exponentiated-gradient-reduction"
+        "fair-bayesian-optimisation"
       ],
       "sample_claims": [
         {
-          "text": "On held-out applications, the mutual information between the credit model's approval decisions and applicant gender is lower than for an otherwise identical unpenalised model, at a penalty strength chosen with its accuracy cost documented.",
+          "text": "The credit model's average predicted chance of default for women is between 90% and 110% of its average for men.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The gap in shortlisting rates between men and women on held-out data is below the agreed tolerance, with the penalty strength and the accuracy given up at that setting reported.",
+          "text": "Trained with the fairness penalty, the apprenticeship screening model shortlists women at between 95% and 105% of the rate at which it shortlists men.",
           "domain": "general",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The postpartum depression risk model's disparate impact ratio between racial groups is closer to 1 than that of the unpenalised model on the same held-out data.",
+          "text": "The fairness penalty does not increase the share of postpartum depression cases that the model misses among Black patients.",
           "domain": "healthcare",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The student-support flagging model's flag rates differ less between genders than those of the unpenalised baseline on held-out students, and the accuracy lost is reported to the student-support board.",
+          "text": "The support-flagging model's predictions reveal whether a student is male or female with a balanced accuracy of no more than 53%, where guessing gives 50%.",
           "domain": "education",
           "assuranceGoal": "fairness"
         }

@@ -1,7 +1,7 @@
 {
   "slug": "explanation-max-sensitivity",
   "name": "Explanation Max-Sensitivity",
-  "description": "Explanation max-sensitivity measures how stable an explanation is: whether inputs that differ only slightly, in ways that should not change the answer, receive very different explanations. For each input, the evaluator samples many nearby points within a small radius (for example, no feature moved by more than 0.02 on a 0 to 1 scale), recomputes the explanation at each with the same explanation method, and records the largest distance between a recomputed explanation and the original; Yeh et al. (2019) defined the measure and estimated it by random sampling. Dividing each change in the explanation by the distance the input moved, and taking the largest ratio, gives the closely related local Lipschitz estimate of Alvarez-Melis and Jaakkola (2018), which they maximised with an optimiser rather than by sampling; the two are not interchangeable, because the ratio is dominated by the smallest input changes and can be unbounded where max-sensitivity is finite, so they can rank methods differently. Lower scores mean a more stable explanation, and scores are compared across explanation methods, or across settings of one method, on the same inputs, radius and distance measure. The test treats the explanation method as a black box, so it applies to attribution scores from any method, but on its own it says nothing about faithfulness: a constant explanation that ignores the model is perfectly stable.",
+  "description": "Explanation max-sensitivity measures how stable an explanation is: whether inputs that differ only slightly, in ways that should not change the answer, receive very different explanations. It applies to explanations given as attribution scores, a list of numbers saying how much each input feature contributed to a prediction, from any method that can be rerun. For each input, the evaluator samples many nearby points within a small radius (for example, no feature moved by more than 0.02 on a 0 to 1 scale), recomputes the scores at each and records the largest distance from the original scores, which common tools divide by the original's size; Yeh et al. (2019) defined the measure and estimated it by random sampling. The related local Lipschitz estimate of Alvarez-Melis and Jaakkola (2018) takes the largest ratio of that change to the distance the input moved, which tiny input changes can dominate, so the two can rank methods differently and are not interchangeable. Lower scores mean a more stable explanation, compared on the same inputs, radius and distance measure, but say nothing about faithfulness, meaning whether the explanation reflects how the model behaves: a constant explanation that ignores the model is perfectly stable.",
   "assurance_goals": [
     "Explainability"
   ],
@@ -32,7 +32,7 @@
       "goal": "Explainability"
     },
     {
-      "description": "A vehicle perception team averages gradient heatmaps over noisy copies of each camera frame to steady them for safety reviewers. It sets the noise level by tracking max-sensitivity and infidelity together on validation frames as the level rises, and picks the point where sensitivity has levelled off before infidelity starts to increase, since too much smoothing produces stable maps that no longer reflect the detector.",
+      "description": "A vehicle perception team averages gradient heatmaps over noisy copies of each camera frame to steady them for safety reviewers. As it raises the noise level on validation frames it tracks max-sensitivity and infidelity (how far the explanation misjudges the change in the model's output when the input is altered; lower is better). It picks the point where sensitivity has levelled off before infidelity starts to rise, since too much smoothing gives stable maps that no longer reflect the detector.",
       "goal": "Explainability"
     }
   ],
@@ -41,16 +41,16 @@
       "description": "A low score does not mean the explanation is right. The most stable explanation possible is a constant one that ignores the model, and heavy smoothing keeps lowering sensitivity while eventually making the explanation less faithful. Max-sensitivity should be reported with a measure of faithfulness on the same inputs, and a method should not be chosen for stability alone."
     },
     {
-      "description": "The sampled maximum is a lower bound on the true worst case: with a handful of random samples per input (Captum's default is 10), the largest change found can be far below the largest that exists. Deliberately chosen perturbations that leave the prediction unchanged can alter explanations dramatically, so a low score does not show that explanations resist manipulation."
+      "description": "The sampled maximum is a lower bound on the true worst case: with a handful of samples per input (Captum's default is 10), the largest change found can be far below the largest that exists. More samples narrow the gap, but each means running the explainer again, which is costly for slow explainers and large images. Deliberately chosen perturbations that leave the prediction unchanged can alter explanations dramatically, so a low score does not show that explanations resist manipulation."
     },
     {
-      "description": "The number depends on settings that differ between tools: the radius, the distance measure for inputs and explanations, the number of samples and whether explanations are normalised first. By default Captum samples 10 points within a radius of 0.02 and Quantus 200 points within 0.2, ten times wider, while Yeh et al. used 50 points within 0.1 and normalised explanations to unit length. Scores are comparable only under identical settings and identically scaled inputs."
+      "description": "The number depends on settings that differ between tools: the radius, the distance measure, the number of samples and how explanations are scaled. By default Captum samples 10 points within a radius of 0.02 and Quantus 200 within 0.2; both divide the change by the size of the original explanation, so 0.5 means a change half that size. Yeh et al. used 50 points within 0.1 and scaled each explanation to unit length. Scores are comparable only under identical settings and identically scaled inputs."
     },
     {
-      "description": "A high score can come from the model rather than the explanation method. Near a decision boundary, or where the model's output changes quickly, a faithful explanation should change, and Yeh et al. note that explanations built from the model's own sensitivity can be more sensitive than the model. Perturbations that change the prediction should be excluded or reported separately."
+      "description": "A high score need not mean the explainer over-reacts to small input changes. Where the model's output changes quickly, or its decision flips, a faithful explanation should change too, so perturbations that change the prediction should be excluded or reported separately. Explainers that sample at random, such as Kernel SHAP, can also give different explanations when rerun on the same input. Rerunning them on unchanged inputs gives an idea of how much of the score is this noise."
     },
     {
-      "description": "The test assumes inputs can be nudged by small continuous amounts. For words, categories or other discrete inputs no such small change exists, and the fallback of comparing explanations of similar examples already in the test data is weaker and depends on how many close neighbours the data contain. The per-unit Lipschitz form can be unbounded for gradient explanations of ReLU networks, one reason Yeh et al. prefer the undivided maximum, which stays finite."
+      "description": "The test assumes inputs can be nudged by small continuous amounts. For words, categories or other discrete inputs no such small change exists, and the fallback of comparing explanations of similar examples already in the test data is weaker and depends on how many close neighbours the data contain. The related local Lipschitz estimate can be unbounded for gradient explanations of ReLU networks, one reason Yeh et al. prefer max-sensitivity, which stays finite."
     }
   ],
   "resources": [
@@ -130,21 +130,22 @@
   "complexity_rating": 2,
   "computational_cost_rating": 3,
   "related_techniques": [
-    "explanation-infidelity"
+    "explanation-infidelity",
+    "occlusion-sensitivity"
   ],
   "sample_claims": [
     {
-      "text": "On a held-out sample of declined applications, the largest change in normalised attribution scores under perturbations within the lending policy's immaterial bounds stays below the agreed threshold for at least 95% of applications.",
+      "text": "For at least 95% of declined applications, random changes of up to 1% in the applicant's income, balances and debts alter the credit model's reason scores by no more than a tenth of their total size.",
       "assuranceGoal": "explainability",
       "domain": "finance"
     },
     {
-      "text": "The attribution method used for land-cover analysts has the lowest mean max-sensitivity of the candidate methods on the validation patches at the stated radius and sample count, and a steeper deletion curve than a random ranking.",
+      "text": "Random changes of up to 2% in every pixel's value alter the heatmaps shown to land-cover analysts by less than the average difference between the heatmaps of two images of the same land-cover type.",
       "assuranceGoal": "explainability",
       "domain": "environmental"
     },
     {
-      "text": "At the noise level used to smooth the perception system's heatmaps, mean infidelity on validation frames is no higher than at any lower level tested, and mean max-sensitivity is within the tolerance stated in the test plan of the lowest value reached across the levels tested.",
+      "text": "Smoothing at least halves the change that random camera noise of up to 2% causes in the perception system's heatmaps.",
       "assuranceGoal": "explainability",
       "domain": "autonomous systems"
     }

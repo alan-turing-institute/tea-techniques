@@ -2,14 +2,14 @@
   "tag": {
     "name": "assurance-goal-category/reliability/calibration",
     "slug": "assurance-goal-category-reliability-calibration",
-    "count": 5,
+    "count": 6,
     "category": "assurance-goal-category"
   },
   "techniques": [
     {
       "slug": "platt-scaling",
       "name": "Platt Scaling",
-      "description": "Platt scaling turns a classifier's raw scores into calibrated probabilities, meaning that among the cases given a probability of 0.3, about 30 per cent turn out to be positive. It was introduced for support vector machines, whose outputs are distances from a decision boundary rather than probabilities, and applies to any binary classifier that produces a real-valued score. After the classifier is trained, a two-parameter logistic (sigmoid) curve, P(y = 1 | f) = 1 / (1 + exp(A·f + B)), is fitted by maximum likelihood to map each score f to a probability, using labelled cases the classifier was not trained on, taken from a held-out set or from cross-validation folds. The fitted curve is strictly monotonic, so the order of cases and ranking measures such as the area under the ROC curve (how well the scores separate the two classes) are unchanged; only the probability attached to each case moves. The output is a recalibrated model, assessed before and after with a reliability diagram (predicted probability plotted against observed frequency) and with the Brier score or log loss (two measures of how far predicted probabilities fall from what happened).",
+      "description": "Platt scaling turns a classifier's raw scores into calibrated probabilities, meaning that among cases given a probability of 0.3, about 30 per cent turn out positive. It was introduced for support vector machines, whose outputs are distances from a decision boundary, and applies to any binary classifier with a real-valued score. After training, a two-parameter logistic (sigmoid) curve, P(y = 1 | f) = 1 / (1 + exp(A·f + B)), is fitted by maximum likelihood to map each score f to a probability, using labelled cases the classifier was not trained on; a model's own probabilities can first be converted to log-odds, log(p / (1 - p)), which lets the curve correct more kinds of error. One fitted curve keeps the order of cases, so the area under the ROC curve (how well the scores separate the two classes) is unchanged, but averaging several models and curves from cross-validation can alter it. The output is a recalibrated model, compared with the original on further unseen cases using a reliability diagram (predicted probability plotted against observed frequency) and the Brier score or log loss (two measures of how far predicted probabilities fall from what happened).",
       "assurance_goals": [
         "Reliability",
         "Transparency"
@@ -31,11 +31,12 @@
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning"
+        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning",
+        "data-requirements/labelled-data"
       ],
       "example_use_cases": [
         {
-          "description": "A retail bank's credit-risk team finds that its gradient-boosted default model ranks applicants well but squeezes predicted default probabilities towards the middle of the range. Before the probabilities feed expected-loss provisioning, the team fits Platt scaling on a held-out year of loan outcomes and checks on a reliability diagram that predicted and observed default rates agree in every score decile.",
+          "description": "A retail bank's credit-risk team finds that its gradient-boosted default model ranks applicants well but squeezes predicted default probabilities towards the middle of the range. Before the probabilities feed expected-loss provisioning, the team fits Platt scaling on one held-out year of loan outcomes. It then checks on a reliability diagram for the following year, which was not used to fit the curve, that predicted and observed default rates agree in every score decile.",
           "goal": "Reliability"
         },
         {
@@ -45,16 +46,16 @@
       ],
       "limitations": [
         {
-          "description": "The sigmoid shape is an assumption. It corrects the S-shaped distortion typical of support vector machines and boosted trees, whose probabilities bunch towards the middle, but not the reverse distortion of overconfident models such as naive Bayes, whose probabilities pile up near 0 and 1. Where the reliability diagram shows that pattern, a flexible method such as isotonic regression is needed."
+          "description": "The curve has a fixed shape, and what it can correct depends on its input. Fitted to raw probabilities, it suits models whose probabilities bunch towards the middle, as those of some boosted trees do, but can make overconfident ones, such as naive Bayes, worse. Fitted to log-odds, as scikit-learn does from version 1.10, it can correct both. Check which input your software uses. If the reliability diagram still shows errors, isotonic regression is more flexible but needs more data."
         },
         {
-          "description": "It works best when the classifier's scores for the two classes are spread in a similar way (roughly normal with equal variance). In highly imbalanced problems the scores of the two classes do not have equal spread, so the sigmoid can be a poor match for the data."
+          "description": "It works best when the classifier's scores for the two classes are spread in a similar way (roughly normal with equal variance). In highly imbalanced problems, where one outcome is much rarer than the other, the scores of the two classes do not have equal spread, so the sigmoid can be a poor match for the data. The scikit-learn guide gives no cut-off for this, so check the reliability diagram on unseen cases."
         },
         {
           "description": "The curve should be fitted on labelled cases that played no part in training. The classifier separates its own training data better than new data, so a curve fitted to training scores overstates confidence in use; the cost is a held-out calibration set taken from scarce labelled data, or cross-validation with several model fits."
         },
         {
-          "description": "A single curve fitted across the whole population does not make the model calibrated within each subgroup. In a deployed malnutrition-risk model, recalibration improved calibration within each race and sex group, yet intercepts and slopes still differed significantly between Black and White patients. Fitting a curve per group needs group membership at prediction time, which may be unavailable or unlawful to use, and enough labelled cases in every group."
+          "description": "A single curve fitted across the whole population may not leave the model calibrated within each subgroup. In a deployed malnutrition-risk model, recalibration helped each race and sex group. Calibration intercepts and slopes still differed significantly between Black and White patients, but measures of the gap between predicted and observed risk did not. A curve per group needs group membership at prediction time, which may be unavailable or unlawful to use, and enough labelled cases in each."
         },
         {
           "description": "Recalibration changes every probability, so a decision threshold chosen on the raw scores no longer flags the same cases. After logistic recalibration of a deployed malnutrition-risk model, specificity rose from 0.74 to 0.93 and sensitivity fell from 0.75 to 0.35, so the cut-off has to be reset against the cost of each kind of error and the downstream process checked again."
@@ -122,17 +123,17 @@
       ],
       "sample_claims": [
         {
-          "text": "After Platt scaling on a held-out year of loan outcomes, the default model's predicted probabilities agree with observed default rates in every score decile, within the tolerance set in the model risk policy.",
+          "text": "In each tenth of loans ranked by predicted risk, the number that default within 12 months is between 0.8 and 1.2 times the number the default model predicts.",
           "assuranceGoal": "reliability",
           "domain": "finance"
         },
         {
-          "text": "After Platt scaling, the defect classifier's log loss on the held-out test set is lower than before, and its reliability diagram shows predicted defect rates within the tolerance set in the quality plan.",
+          "text": "The defect classifier's recalibrated probabilities fall closer to what inspection finds on new parts, measured by log loss, than its original ones.",
           "assuranceGoal": "reliability",
           "domain": "manufacturing"
         },
         {
-          "text": "Each flagged claim is shown to caseworkers with a probability calibrated against held-out review outcomes, and the calibration curve and its meaning are published in the caseworker guidance, so a displayed 30 per cent corresponds to roughly 30 in 100 similar claims needing correction.",
+          "text": "The probability shown beside each flagged claim can be recomputed from the model's raw score with the two numbers published in the caseworker guidance.",
           "assuranceGoal": "transparency",
           "domain": "public sector"
         }
@@ -141,7 +142,7 @@
     {
       "slug": "temperature-scaling",
       "name": "Temperature Scaling",
-      "description": "Temperature scaling is a correction applied after training to a classifier that is more confident than it is accurate, a common problem in modern neural networks. It divides the model's raw scores (logits) by a single number, the temperature, before they are turned into probabilities, so a temperature above one lowers confidence and one below one raises it. The temperature is fitted on a labelled validation set kept apart from training by minimising negative log-likelihood, a measure that penalises confident wrong answers, and the model's own weights are not changed. Because dividing by one positive number never changes which class scores highest, predictions and accuracy stay the same. Stated confidence usually moves much closer to observed accuracy on data like the validation set, which a reliability diagram (a chart of stated confidence against how often the model was right) can show, but some miscalibration remains.",
+      "description": "Temperature scaling is a correction applied after training to a classifier that is more confident than it is accurate, a common problem in modern neural networks. It divides the model's raw scores (logits) by a single number, the temperature, before they are turned into probabilities, so a temperature above one lowers confidence and one below one raises it. The temperature is fitted on a labelled validation set kept apart from training by minimising negative log-likelihood, a measure that penalises confident wrong answers, and the model's own weights are not changed. Because dividing by one positive number never changes which class scores highest, the predicted class and accuracy stay the same. Stated confidence usually moves much closer to observed accuracy on data like the validation set, which a reliability diagram (a chart of stated confidence against how often the model was right) can show, but some miscalibration remains.",
       "assurance_goals": [
         "Reliability",
         "Transparency"
@@ -151,21 +152,20 @@
         "applicable-models/paradigm/discriminative",
         "applicable-models/paradigm/supervised",
         "applicable-models/requirements/probabilistic-output",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/reliability",
         "assurance-goal-category/reliability/calibration",
         "assurance-goal-category/transparency",
         "assurance-goal-category/transparency/confidence-and-limits",
-        "applicable-models/requirements/model-internals",
         "data-requirements/calibration-set",
         "data-type/any",
         "evidence-type/quantitative-metric",
         "evidence-type/model-artefact",
-        "expertise-needed/statistics",
-        "explanatory-scope/global",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "technique-type/algorithmic"
+        "technique-type/algorithmic",
+        "applicable-models/requirements/black-box",
+        "expertise-needed/statistics",
+        "data-requirements/labelled-data"
       ],
       "example_use_cases": [
         {
@@ -178,7 +178,7 @@
         },
         {
           "goal": "Transparency",
-          "description": "A hospital radiology department displays the model's confidence beside each chest X-ray finding. Before display, the team fits a temperature on held-out scans from its own hospital and reports expected calibration error on a test set, so that clinicians can read a displayed 70% as roughly 70 correct findings in 100 similar cases."
+          "description": "A hospital radiology department displays the model's confidence beside each chest X-ray finding. Before display, the team fits a temperature on held-out scans from its own hospital. On a separate test set it then compares stated confidence with observed accuracy in each confidence band, so that clinicians can be told that, of all findings shown at about 70%, roughly 70 in 100 are correct."
         }
       ],
       "limitations": [
@@ -186,7 +186,7 @@
           "description": "A single temperature is fitted for the whole dataset, so it corrects average overconfidence but not differences between groups or regions of the input space. A minority group can stay overconfident while overall calibration looks good, and only a per-group calibration check shows it."
         },
         {
-          "description": "It leaves predicted classes unchanged, so accuracy and the model's mistakes stay as they were. A weak model remains weak and only becomes more honest about it, so calibration cannot substitute for improving the model."
+          "description": "It leaves the highest-scoring class unchanged, so accuracy and the model's mistakes stay as they were. A weak model only becomes more honest about being weak, so calibration cannot substitute for improving it. Decisions that compare confidence with a fixed cut-off, such as 'act above 95%', can still change, because the confidence itself moves. Any such cut-off has to be re-checked after scaling."
         },
         {
           "description": "The temperature is fitted on data resembling the training distribution, and calibration can degrade when deployment data shifts. In one large benchmark, error in stated confidence rose significantly as shift increased, even though it was low on unshifted data."
@@ -195,7 +195,7 @@
           "description": "It needs labelled held-out data that resembles deployment, separate from the training data, and a further separate set to measure the result, because scoring calibration on the data used to fit the temperature flatters it. Small datasets may not leave enough for both."
         },
         {
-          "description": "Calibration is judged on the confidence of the predicted class only. The probabilities given to the other classes are not checked by that measure, so uses that read the whole probability list, such as ranking several likely diagnoses, need separate testing."
+          "description": "Calibration is usually judged on the confidence of the predicted class only. The probabilities given to the other classes are not checked by that measure, so uses that read the whole probability list, such as ranking several likely diagnoses, need separate testing."
         }
       ],
       "resources": [
@@ -206,12 +206,11 @@
           "citationKey": "TemperatureScalerTorchUncertaintyDocs"
         },
         {
-          "title": "temperature_scaling",
-          "url": "https://github.com/gpleiss/temperature_scaling",
+          "title": "torch-uncertainty",
+          "url": "https://github.com/torch-uncertainty/torch-uncertainty",
           "source_type": "software_package",
-          "publication_date": "2017-08-03",
-          "citationKey": "gpleissTemperature_scaling2017",
-          "abstract": "A simple way to calibrate your neural network."
+          "citationKey": "Torchuncertainty",
+          "abstract": "Open-source framework for uncertainty and deep learning models in PyTorch 🌱  - torch-uncertainty/torch-uncertainty"
         },
         {
           "title": "On Calibration of Modern Neural Networks",
@@ -237,36 +236,36 @@
       "complexity_rating": 1,
       "computational_cost_rating": 1,
       "related_techniques": [
-        "isotonic-regression-calibration",
-        "platt-scaling"
+        "platt-scaling",
+        "isotonic-regression-calibration"
       ],
       "sample_claims": [
         {
           "assuranceGoal": "reliability",
           "domain": "healthcare",
-          "text": "On a test set not used to fit the temperature, the diagnostic model's expected calibration error is below the agreed threshold, and observed accuracy in each confidence band is within tolerance of its stated confidence."
+          "text": "In each 10-point band of stated confidence, the diagnostic model's accuracy is within 5 percentage points of its average stated confidence."
         },
         {
           "assuranceGoal": "reliability",
           "domain": "finance",
-          "text": "Calibrating the credit risk model with a single temperature left its predicted classes, and therefore its accuracy, unchanged, while its default probabilities now track the observed default rates on held-out data."
+          "text": "The credit risk model's recalibrated default probabilities rank applicants from lowest to highest risk in the same order as its original ones."
         },
         {
           "assuranceGoal": "transparency",
           "domain": "general",
-          "text": "A displayed confidence of 80% corresponds to about 80 correct predictions in 100, as shown by a reliability diagram on data not used to fit the temperature."
+          "text": "The confidence figure shown to users beside every prediction is the model's recalibrated one, not its original one."
         },
         {
           "assuranceGoal": "reliability",
           "domain": "environmental",
-          "text": "After refitting the temperature on a labelled sample from the new region, the land-cover classifier's calibration error on that region's test data is no worse than on the original region."
+          "text": "Recalibrating the land-cover classifier for the new region at least halves the average gap between its stated confidence and its accuracy there."
         }
       ]
     },
     {
       "slug": "calibration-with-equality-of-opportunity",
       "name": "Calibration with Equality of Opportunity",
-      "description": "Calibration with equality of opportunity is a post-processing step that adjusts a classifier's scores so that two groups face the same error rate, in a score-based form of the equal opportunity criterion, while the scores stay calibrated. Calibrated means that, within each group, about 70% of the people given a score of 0.7 really have the outcome. The error rate is computed from the scores rather than from yes-or-no decisions, and for equality of opportunity it is how far, on average, the scores of people who truly have the outcome fall short of 1. Starting from scores already calibrated within each group, the step replaces a randomly chosen share of the scores in the group with the lower error rate by that group's overall rate of the outcome, which makes those predictions less informative until the two error rates match. Calibration is kept at a cost in accuracy for that group, and matching this score-based rate does not guarantee equal true positive rates once a decision threshold is applied.",
+      "description": "Calibration with equality of opportunity is a post-processing step that adjusts a classifier's scores so that two groups face the same error rate, in a score-based form of the equal opportunity criterion, while the scores stay calibrated. Calibrated means that, within each group, about 70% of the people given a score of 0.7 really have the outcome. The error rate is computed from the scores, not from yes-or-no decisions: it is how far, on average, the scores of people who truly have the outcome fall short of 1 (the score-based false negative rate). Starting from scores already calibrated within each group, the step replaces a randomly chosen share of the scores in the group with the lower error rate by that group's overall rate of the outcome (its base rate), which makes those predictions less informative until the two error rates match. Calibration is kept at a cost in accuracy for that group, and once scores are turned into yes-or-no decisions at a cut-off, the groups can still differ in their true positive rates (the share of people who truly have the outcome who receive a yes).",
       "assurance_goals": [
         "Fairness",
         "Reliability"
@@ -284,12 +283,11 @@
         "data-requirements/labelled-data",
         "data-requirements/sensitive-attributes",
         "data-type/any",
-        "expertise-needed/regulatory-compliance",
-        "expertise-needed/statistics",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "technique-type/algorithmic",
-        "evidence-type/model-artefact"
+        "evidence-type/model-artefact",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
@@ -303,13 +301,13 @@
       ],
       "limitations": [
         {
-          "description": "The target can be infeasible. If even replacing every score in the lower-error group with that group's base rate leaves its error below the other group's, the two rates cannot be matched while staying calibrated. This happens when the other group's classifier is close to uninformative."
+          "description": "The target can be infeasible. If even replacing every score in the lower-error group with its base rate (its overall rate of the outcome) leaves its error below the other group's, the rates cannot be matched while staying calibrated. That error can rise only to 1 minus the base rate, so this happens when the lower-error group has the higher base rate and the other group's scores are too weak. If the base rates are far apart, it can happen even when those scores are useful."
         },
         {
           "description": "Equality is reached by making predictions worse for the group with the lower error rate, not by improving them for the other group. A random share of that group's scores is replaced by its base rate, and the loss grows with the gap between the groups' base rates."
         },
         {
-          "description": "Calibration can coexist with only one error constraint. Matching the score-based false negative rate leaves false positive rates free to diverge, so one group can face more false alarms, and equalising both while staying calibrated is impossible except in trivial cases."
+          "description": "When the groups' base rates differ, scores that stay calibrated can meet only one error constraint, which the user must choose. Equality of opportunity needs the score-based false negative rate, but the AIF360 software defaults to a weighted mix of both error types. Once false negative rates match, people without the outcome get higher scores, on average, in the group with the higher base rate, unless prediction is perfect. That group can therefore face more false alarms."
         },
         {
           "description": "Because the replaced predictions are chosen at random, two similar people in the same group can receive different outcomes. Those affected may reasonably object that a consequential decision was made by withholding information, which makes the method hard to justify in high-stakes settings."
@@ -392,36 +390,30 @@
       "complexity_rating": 4,
       "computational_cost_rating": 2,
       "related_techniques": [
-        "threshold-optimiser",
-        "reject-option-classification"
+        "threshold-optimiser"
       ],
       "sample_claims": [
         {
-          "text": "The screening model's score-based false negative rate differs between women and men by less than the tolerance in the fairness requirement, measured on held-out validation data",
+          "text": "Among patients who have the condition, the screening model's average risk score for women is between 90% and 110% of its average for men.",
           "domain": "healthcare",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "Within each student fee-status group, the dropout-risk scores remain calibrated after adjustment, so a score of 0.3 corresponds to roughly 30% of students in that group leaving",
+          "text": "In each fee-status group and each tenth of the risk scale, the average predicted dropout risk is within 3 percentage points of the share of students who withdraw before completing their course.",
           "domain": "education",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "The score-based error for students who go on to drop out is matched across fee-status groups within the stated tolerance, and each group's false positive rate is reported alongside",
+          "text": "The fairness adjustment replaces no more than 10% of either fee-status group's dropout scores with the group average.",
           "domain": "education",
           "assuranceGoal": "fairness"
-        },
-        {
-          "text": "The accuracy lost by the group whose predictions were randomised is documented, and the model still meets the clinical acceptance threshold for both groups",
-          "domain": "healthcare",
-          "assuranceGoal": "reliability"
         }
       ]
     },
     {
       "slug": "isotonic-regression-calibration",
       "name": "Isotonic Regression Calibration",
-      "description": "Isotonic regression calibration turns a classifier's scores into calibrated probabilities by fitting a step-shaped function that never decreases as the score rises. Unlike a fixed curve, it assumes nothing about the shape of the miscalibration except that a higher score should never mean a lower chance of the positive outcome, so it can correct any distortion that leaves the cases in the right order. It is fitted on labelled cases the classifier was not trained on: the cases are sorted by score, and the pool-adjacent-violators algorithm repeatedly merges neighbouring groups whose observed positive rates are out of order, until the rates rise steadily with the score. Each merged group's observed rate becomes the calibrated probability for scores in its range, and the result is assessed with a reliability diagram (predicted probability plotted against observed frequency) and the Brier score (a measure of how far predicted probabilities fall from what happened) before and after.",
+      "description": "Isotonic regression calibration turns a classifier's scores into calibrated probabilities, meaning that among cases given a probability of about 0.8, about 80 per cent turn out positive. It fits a step-shaped function that never decreases as the score rises, assuming only that a higher score should never mean a lower chance of the positive outcome, so unlike a fixed curve it can correct any distortion that leaves the cases in the right order. It is fitted on labelled cases the classifier was not trained on: the cases are sorted by score, and the pool-adjacent-violators algorithm repeatedly merges neighbouring groups whose observed positive rates are out of order, until the rates never fall as the score rises. Each merged group's observed rate becomes the calibrated probability for scores in its range. The result is assessed on separate cases, before and after calibration, with a reliability diagram (predicted probability plotted against observed frequency) and the Brier score (a measure of how far predicted probabilities fall from what happened, where lower is better).",
       "assurance_goals": [
         "Reliability",
         "Transparency"
@@ -471,6 +463,9 @@
         },
         {
           "description": "Probabilities at the extremes rest on little data. The outermost steps can be fitted from a handful of cases and may sit at or near 0 or 1, and common implementations clip scores beyond the range seen in calibration to the end values, so the most extreme predictions are the least trustworthy."
+        },
+        {
+          "description": "It calibrates one score for a yes-or-no outcome. With more than two classes, each class is usually calibrated separately and the results rescaled so that they add up to one. This needs enough labelled cases for every class, and calibration should be checked again after the rescaling."
         }
       ],
       "resources": [
@@ -526,21 +521,21 @@
       "related_techniques": [
         "platt-scaling",
         "temperature-scaling",
-        "conformal-prediction"
+        "calibration-with-equality-of-opportunity"
       ],
       "sample_claims": [
         {
-          "text": "The recalibrated suicide-attempt risk model's predicted probabilities match observed attempt rates across risk deciles in held-out records, with calibration slope and intercept within pre-agreed bounds.",
+          "text": "Among the tenth of patients with the highest predicted risk, the number who attempt suicide within 90 days is between 0.8 and 1.2 times the number the model predicts.",
           "assuranceGoal": "reliability",
           "domain": "healthcare"
         },
         {
-          "text": "Within each band of predicted claim probability, the average prediction on a later, held-out year of policies is within the tolerance in the pricing policy of the observed claim rate, so no band of policyholders systematically subsidises another.",
+          "text": "Against the following year's claims, the pricing model's recalibrated claim probabilities have a lower Brier score (average squared error) than its original probabilities do.",
           "assuranceGoal": "reliability",
           "domain": "finance"
         },
         {
-          "text": "The fraud probabilities shown to analysts were recalibrated on more than 10,000 labelled past cases and agree with observed fraud rates on held-out cases, and the reliability diagram is published alongside the review tool.",
+          "text": "Each fraud probability that the review tool shows to analysts is the observed share of fraud among at least 100 past transactions in the same score range.",
           "assuranceGoal": "transparency",
           "domain": "e-commerce"
         }
@@ -549,7 +544,7 @@
     {
       "slug": "reliability-diagram-with-expected-calibration-error",
       "name": "Reliability Diagram with Expected Calibration Error",
-      "description": "A reliability diagram with expected calibration error (ECE) measures whether a classifier's stated confidence matches how often it is right, so that a reader can tell whether predictions given a probability of 70 per cent come true about 70 per cent of the time. Using labelled cases the model was not trained on, each prediction's confidence (the probability given to the predicted class, or to an event such as rain above a threshold) is placed in one of a fixed number of bins, commonly ten or fifteen equal-width intervals between 0 and 1, and in each bin the average confidence is compared with the observed frequency, the share of its cases in which the predicted class or event actually occurred. The reliability diagram plots observed frequency against average confidence bin by bin, so that bins below the diagonal show overconfidence and bins above it underconfidence, and is usually shown with a histogram of how many cases fall in each bin, which the diagram itself does not show; the ECE condenses the same comparison into one number, the average gap between confidence and observed frequency weighted by each bin's share of the cases, and the maximum calibration error reports the largest gap in any bin. The technique measures and changes nothing: Platt scaling, isotonic regression calibration and temperature scaling repair a model's probabilities, and this measurement, run before and after on the same held-out cases, none of them used to fit the repair, is the evidence that a repair worked.",
+      "description": "A reliability diagram with expected calibration error (ECE) measures whether a classifier's stated probabilities match what happens: whether predictions given 70 per cent come true about 70 per cent of the time. Using labelled cases the model was not trained on, each prediction's confidence (the probability given to the predicted class, or to an event such as rain above a threshold) is placed in a bin (commonly ten or fifteen of equal width between 0 and 1), and each bin's average confidence is compared with its observed frequency, the share of cases where the class or event occurred. The diagram plots observed frequency against confidence: bins on the diagonal match, bins below it show probabilities that are too high (for the predicted class, overconfidence) and bins above it too low; a histogram beside it usually shows the number of cases per bin. The ECE is the average size of the gap, weighted by each bin's share of cases, so lower is better; the maximum calibration error is the largest gap. The technique repairs nothing; run before and after a repair such as temperature or Platt scaling, on held-out cases not used to fit it, it shows whether that worked.",
       "assurance_goals": [
         "Reliability"
       ],
@@ -617,7 +612,6 @@
           "title": "netcal: calibration-framework (EFS-OpenSource)",
           "url": "https://github.com/EFS-OpenSource/calibration-framework",
           "source_type": "software_package",
-          "publication_date": "2026-10-11T08:41:15Z",
           "citationKey": "NetcalCalibrationframeworkEFSOpenSource2026",
           "abstract": "The net:cal calibration framework is a Python 3 library for measuring and mitigating miscalibration of uncertainty estimates, e.g., by a neural network."
         },
@@ -686,31 +680,469 @@
       "computational_cost_rating": 1,
       "acronym": "ECE",
       "related_techniques": [
-        "isotonic-regression-calibration"
+        "continuous-ranked-probability-score",
+        "bootstrap-confidence-intervals-for-evaluation-metrics"
       ],
       "sample_claims": [
         {
-          "text": "On the held-out 2025 convective season, the nowcast's probabilities of exceeding 25 dBZ at 30-minute lead time have an expected calibration error below 0.01 over ten equal-width bins, no higher than that of the current extrapolation ensemble.",
+          "text": "In every ten-point band of stated probability, the nowcast's 30-minute rain forecasts are no further from the observed frequency of rain than those of the current forecasting system.",
           "assuranceGoal": "reliability",
           "domain": "meteorology"
         },
         {
-          "text": "After temperature scaling, the chest X-ray classifier's expected calibration error on the hospital's untouched test split is below 0.03 with 15 equal-width bins, and no bin holding more than 2 per cent of studies shows a gap above five percentage points.",
+          "text": "When this hospital's patients are grouped by the chest X-ray classifier's stated confidence, the gap between confidence and accuracy, ignoring its direction, averages no more than 3 percentage points.",
           "assuranceGoal": "reliability",
           "domain": "healthcare"
         },
         {
-          "text": "For each practice area with at least 300 evaluation questions, the research assistant's self-reported confidence has an expected calibration error below 0.08 against verified answers.",
+          "text": "In every practice area, the answers that the legal research assistant gives with at least 90% confidence are correct at least 85% of the time.",
           "assuranceGoal": "reliability",
           "domain": "legal"
         },
         {
-          "text": "In every month of 2026, in each high-score bin fixed at model sign-off, the fraud model's average predicted probability was within two percentage points of the observed fraud rate among transactions with confirmed outcomes.",
+          "text": "Among transactions it scores above 80%, the fraud model's average predicted probability is within 2 percentage points of the actual fraud rate in every month.",
           "assuranceGoal": "reliability",
           "domain": "finance"
         }
       ]
+    },
+    {
+      "slug": "prediction-interval-coverage-test",
+      "name": "Prediction Interval Coverage Test",
+      "description": "A prediction interval is a range meant to contain an unknown number, for example tomorrow's electricity demand, a stated share of the time, perhaps nine times in ten. This test checks whether a set of such ranges does so, whatever method produced them. The tester takes ranges that were fixed before the outcomes were known, counts how many contain the true value, and compares that share with the stated level. A binomial test, which gives the chance of a count at least this far from the stated level if the ranges were right, helps to separate a real fault from luck. The average width of the ranges is reported beside the share, because a range wide enough to hold almost anything passes easily and tells the user little. The count is repeated for each group, season or forecast distance that matters, and a second test looks at whether the misses come in runs. A share well above the stated level is also a fault, since the ranges are then wider than the stated level requires. The output is the share, its gap from the stated level, the test result and the width, for each of these conditions.",
+      "assurance_goals": [
+        "Reliability"
+      ],
+      "tags": [
+        "applicable-models/architecture/model-agnostic",
+        "applicable-models/requirements/black-box",
+        "assurance-goal-category/reliability",
+        "assurance-goal-category/reliability/calibration",
+        "data-requirements/labelled-data",
+        "data-type/tabular",
+        "data-type/time-series",
+        "evidence-type/quantitative-metric",
+        "evidence-type/statistical-test",
+        "expertise-needed/statistics",
+        "lifecycle-stage/model-development",
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "lifecycle-stage/system-deployment",
+        "lifecycle-stage/system-deployment/system-use-and-monitoring",
+        "technique-type/testing"
+      ],
+      "example_use_cases": [
+        {
+          "description": "Researchers checked the ranges given with weekly forecasts of COVID-19 deaths in the 50 US states, from 28 models over 79 weeks, by counting how many held the reported number. For the model with the lowest share, the 95% ranges held it 31% of the time. Those of the combined forecast held it 90% of the time overall, a little short, but less than 80% of the time in some state waves. The overall figure alone would have hidden those waves.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "Under the Basel bank rules (version in force from January 2023), a bank that uses its own market-risk model counts the days on which its loss passed the model's one-day 99% limit. The limit is a range with one open end. Over 250 trading days, up to four such days bring no penalty, five to nine raise the capital the bank must hold, and ten or more raise it further.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "An electricity network tests the 90% ranges issued with its forecasts of next-day peak demand before planners rely on them. One forecast a day gives about 90 results a season, too few to tell 85% from 90%. The team therefore pools four past years, none of them used to build the model, and reports the share and average width for each season and for the coldest days.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "A council's property tax office checks the 80% value ranges from its house-price model against later sale prices, district by district. It sets the share inside each range and the average width beside those of its current method. Only homes that sold have a known price, so the office states that the result covers homes like those and does not extend it to homes that seldom sell.",
+          "goal": "Reliability"
+        }
+      ],
+      "limitations": [
+        {
+          "description": "Wide ranges pass. In the study of COVID-19 forecasts, the combined forecast contained the reported deaths at least 95% of the time in some state waves, but with very wide ranges. A share at the stated level is therefore no sign that the ranges are useful. Report the average width beside it, compared with a simple reference method at the same level."
+        },
+        {
+          "description": "Small samples miss real faults. With 250 independent daily results, and five or more misses counted as a fail, a limit that should hold 99% of the time but holds only 98% still passes 44% of the time. Passing means that no fault was found, not that the ranges are right. Work out beforehand how many results are needed to detect a shortfall that would matter."
+        },
+        {
+          "description": "One overall share can hide opposite faults. Ranges of a fixed width can hold too many values where outcomes vary little and too few where they vary a lot, and still average out near the stated level. The failure then falls on the harder cases. Choose the groups to report before looking at the results, and expect some to fail by luck: if 20 groups are each tested at the 5% level, one fails on average even when all the ranges are right."
+        },
+        {
+          "description": "The simple test treats every miss as independent. Daily or overlapping forecasts can miss in runs, as when one storm or market shock spoils several in a row. The significance level is then wrong, and a good overall share can hide a period of repeated failure. Test the order of the misses as well, but the usual test sees only misses that directly follow one another, and finds little when misses are few. Plot the misses by date too."
+        },
+        {
+          "description": "The true value has to become known. Machines replaced before they fail, or homes that never sell, drop out of the count. If the missing cases are the unusual ones, the share describes only the easier cases. State how many ranges were issued, how many could be checked, and why the rest could not."
+        }
+      ],
+      "resources": [
+        {
+          "title": "Basel Framework, MAR99: Guidance on use of the internal models approach",
+          "url": "https://www.bis.org/committees/bcbs/basel-framework/standard/mar/99/inforce/2023-01-01/published/2020-03-27",
+          "source_type": "documentation",
+          "authors": [
+            "Basel Committee on Banking Supervision"
+          ],
+          "publication_date": "2020-03-27",
+          "citationKey": "baselCommitteeBankingSupBaselFrameworkMAR992020"
+        },
+        {
+          "title": "MAPIE",
+          "url": "https://github.com/scikit-learn-contrib/MAPIE",
+          "source_type": "software_package",
+          "publication_date": "2021-03-30",
+          "citationKey": "scikit-learn-contribMAPIE2021",
+          "abstract": "A scikit-learn-compatible library for estimating prediction intervals and controlling risks, based on conformal predictions."
+        },
+        {
+          "title": "Evaluating Interval Forecasts",
+          "url": "https://doi.org/10.2307/2527341",
+          "source_type": "technical_paper",
+          "authors": [
+            "Peter F. Christoffersen"
+          ],
+          "publication_date": "1998-11",
+          "citationKey": "christoffersenEvaluatingIntervalForecasts1998"
+        },
+        {
+          "title": "Conditional coverage metrics (MAPIE documentation)",
+          "url": "https://mapie.readthedocs.io/en/latest/generated/conditional_cp/2-advanced-analysis/plot_conditional_metrics/",
+          "source_type": "tutorial",
+          "authors": [
+            "MAPIE developers"
+          ],
+          "citationKey": "MAPIEDevelopersConditionalCoverageMetrics"
+        },
+        {
+          "title": "Exact finite-sample VaR backtesting (vignette of the R package ExactVaRTest)",
+          "url": "https://cran.r-project.org/web/packages/ExactVaRTest/vignettes/ExactVaRTest-intro.html",
+          "source_type": "tutorial",
+          "authors": [
+            "Yujian Chen"
+          ],
+          "citationKey": "chenExactFiniteSample"
+        },
+        {
+          "title": "Evaluation of individual and ensemble probabilistic forecasts of COVID-19 mortality in the United States",
+          "url": "https://doi.org/10.1073/pnas.2113561119",
+          "source_type": "application_paper",
+          "authors": [
+            "Estee Y. Cramer",
+            "Evan L. Ray",
+            "Velma K. Lopez",
+            "Johannes Bracher",
+            "Andrea Brennen",
+            "Alvaro J. Castro Rivadeneira",
+            "Aaron Gerding",
+            "Tilmann Gneiting",
+            "Katie H. House",
+            "Yuxin Huang",
+            "Dasuni Jayawardena",
+            "Abdul H. Kanji",
+            "Ayush Khandelwal",
+            "Khoa Le",
+            "Anja Mühlemann",
+            "Jarad Niemi",
+            "Apurv Shah",
+            "Ariane Stark",
+            "Yijin Wang",
+            "Nutcha Wattanachit",
+            "Martha W. Zorn",
+            "Youyang Gu",
+            "Sansiddh Jain",
+            "Nayana Bannur",
+            "Ayush Deva",
+            "Mihir Kulkarni",
+            "Srujana Merugu",
+            "Alpan Raval",
+            "Siddhant Shingi",
+            "Avtansh Tiwari",
+            "Jerome White",
+            "Neil F. Abernethy",
+            "Spencer Woody",
+            "Maytal Dahan",
+            "Spencer Fox",
+            "Kelly Gaither",
+            "Michael Lachmann",
+            "Lauren Ancel Meyers",
+            "James G. Scott",
+            "Mauricio Tec",
+            "Ajitesh Srivastava",
+            "Glover E. George",
+            "Jeffrey C. Cegan",
+            "Ian D. Dettwiller",
+            "William P. England",
+            "Matthew W. Farthing",
+            "Robert H. Hunter",
+            "Brandon Lafferty",
+            "Igor Linkov",
+            "Michael L. Mayo",
+            "Matthew D. Parno",
+            "Michael A. Rowland",
+            "Benjamin D. Trump",
+            "Yanli Zhang-James",
+            "Samuel Chen",
+            "Stephen V. Faraone",
+            "Jonathan Hess",
+            "Christopher P. Morley",
+            "Asif Salekin",
+            "Dongliang Wang",
+            "Sabrina M. Corsetti",
+            "Thomas M. Baer",
+            "Marisa C. Eisenberg",
+            "Karl Falb",
+            "Yitao Huang",
+            "Emily T. Martin",
+            "Ella McCauley",
+            "Robert L. Myers",
+            "Tom Schwarz",
+            "Daniel Sheldon",
+            "Graham Casey Gibson",
+            "Rose Yu",
+            "Liyao Gao",
+            "Yian Ma",
+            "Dongxia Wu",
+            "Xifeng Yan",
+            "Xiaoyong Jin",
+            "Yu-Xiang Wang",
+            "YangQuan Chen",
+            "Lihong Guo",
+            "Yanting Zhao",
+            "Quanquan Gu",
+            "Jinghui Chen",
+            "Lingxiao Wang",
+            "Pan Xu",
+            "Weitong Zhang",
+            "Difan Zou",
+            "Hannah Biegel",
+            "Joceline Lega",
+            "Steve McConnell",
+            "V. P. Nagraj",
+            "Stephanie L. Guertin",
+            "Christopher Hulme-Lowe",
+            "Stephen D. Turner",
+            "Yunfeng Shi",
+            "Xuegang Ban",
+            "Robert Walraven",
+            "Qi-Jun Hong",
+            "Stanley Kong",
+            "Axel van de Walle",
+            "James A. Turtle",
+            "Michal Ben-Nun",
+            "Steven Riley",
+            "Pete Riley",
+            "Ugur Koyluoglu",
+            "David DesRoches",
+            "Pedro Forli",
+            "Bruce Hamory",
+            "Christina Kyriakides",
+            "Helen Leis",
+            "John Milliken",
+            "Michael Moloney",
+            "James Morgan",
+            "Ninad Nirgudkar",
+            "Gokce Ozcan",
+            "Noah Piwonka",
+            "Matt Ravi",
+            "Chris Schrader",
+            "Elizabeth Shakhnovich",
+            "Daniel Siegel",
+            "Ryan Spatz",
+            "Chris Stiefeling",
+            "Barrie Wilkinson",
+            "Alexander Wong",
+            "Sean Cavany",
+            "Guido España",
+            "Sean Moore",
+            "Rachel Oidtman",
+            "Alex Perkins",
+            "David Kraus",
+            "Andrea Kraus",
+            "Zhifeng Gao",
+            "Jiang Bian",
+            "Wei Cao",
+            "Juan Lavista Ferres",
+            "Chaozhuo Li",
+            "Tie-Yan Liu",
+            "Xing Xie",
+            "Shun Zhang",
+            "Shun Zheng",
+            "Alessandro Vespignani",
+            "Matteo Chinazzi",
+            "Jessica T. Davis",
+            "Kunpeng Mu",
+            "Ana Pastore y Piontti",
+            "Xinyue Xiong",
+            "Andrew Zheng",
+            "Jackie Baek",
+            "Vivek Farias",
+            "Andreea Georgescu",
+            "Retsef Levi",
+            "Deeksha Sinha",
+            "Joshua Wilde",
+            "Georgia Perakis",
+            "Mohammed Amine Bennouna",
+            "David Nze-Ndong",
+            "Divya Singhvi",
+            "Ioannis Spantidakis",
+            "Leann Thayaparan",
+            "Asterios Tsiourvas",
+            "Arnab Sarker",
+            "Ali Jadbabaie",
+            "Devavrat Shah",
+            "Nicolas Della Penna",
+            "Leo A. Celi",
+            "Saketh Sundar",
+            "Russ Wolfinger",
+            "Dave Osthus",
+            "Lauren Castro",
+            "Geoffrey Fairchild",
+            "Isaac Michaud",
+            "Dean Karlen",
+            "Matt Kinsey",
+            "Luke C. Mullany",
+            "Kaitlin Rainwater-Lovett",
+            "Lauren Shin",
+            "Katharine Tallaksen",
+            "Shelby Wilson",
+            "Elizabeth C. Lee",
+            "Juan Dent",
+            "Kyra H. Grantz",
+            "Alison L. Hill",
+            "Joshua Kaminsky",
+            "Kathryn Kaminsky",
+            "Lindsay T. Keegan",
+            "Stephen A. Lauer",
+            "Joseph C. Lemaitre",
+            "Justin Lessler",
+            "Hannah R. Meredith",
+            "Javier Perez-Saez",
+            "Sam Shah",
+            "Claire P. Smith",
+            "Shaun A. Truelove",
+            "Josh Wills",
+            "Maximilian Marshall",
+            "Lauren Gardner",
+            "Kristen Nixon",
+            "John C. Burant",
+            "Lily Wang",
+            "Lei Gao",
+            "Zhiling Gu",
+            "Myungjin Kim",
+            "Xinyi Li",
+            "Guannan Wang",
+            "Yueying Wang",
+            "Shan Yu",
+            "Robert C. Reiner",
+            "Ryan Barber",
+            "Emmanuela Gakidou",
+            "Simon I. Hay",
+            "Steve Lim",
+            "Chris Murray",
+            "David Pigott",
+            "Heidi L. Gurung",
+            "Prasith Baccam",
+            "Steven A. Stage",
+            "Bradley T. Suchoski",
+            "B. Aditya Prakash",
+            "Bijaya Adhikari",
+            "Jiaming Cui",
+            "Alexander Rodríguez",
+            "Anika Tabassum",
+            "Jiajia Xie",
+            "Pinar Keskinocak",
+            "John Asplund",
+            "Arden Baxter",
+            "Buse Eylul Oruc",
+            "Nicoleta Serban",
+            "Sercan O. Arik",
+            "Mike Dusenberry",
+            "Arkady Epshteyn",
+            "Elli Kanal",
+            "Long T. Le",
+            "Chun-Liang Li",
+            "Tomas Pfister",
+            "Dario Sava",
+            "Rajarishi Sinha",
+            "Thomas Tsai",
+            "Nate Yoder",
+            "Jinsung Yoon",
+            "Leyou Zhang",
+            "Sam Abbott",
+            "Nikos I. Bosse",
+            "Sebastian Funk",
+            "Joel Hellewell",
+            "Sophie R. Meakin",
+            "Katharine Sherratt",
+            "Mingyuan Zhou",
+            "Rahi Kalantari",
+            "Teresa K. Yamana",
+            "Sen Pei",
+            "Jeffrey Shaman",
+            "Michael L. Li",
+            "Dimitris Bertsimas",
+            "Omar Skali Lami",
+            "Saksham Soni",
+            "Hamza Tazi Bouardi",
+            "Turgay Ayer",
+            "Madeline Adee",
+            "Jagpreet Chhatwal",
+            "Ozden O. Dalgic",
+            "Mary A. Ladd",
+            "Benjamin P. Linas",
+            "Peter Mueller",
+            "Jade Xiao",
+            "Yuanjia Wang",
+            "Qinxia Wang",
+            "Shanghong Xie",
+            "Donglin Zeng",
+            "Alden Green",
+            "Jacob Bien",
+            "Logan Brooks",
+            "Addison J. Hu",
+            "Maria Jahja",
+            "Daniel McDonald",
+            "Balasubramanian Narasimhan",
+            "Collin Politsch",
+            "Samyak Rajanala",
+            "Aaron Rumack",
+            "Noah Simon",
+            "Ryan J. Tibshirani",
+            "Rob Tibshirani",
+            "Valerie Ventura",
+            "Larry Wasserman",
+            "Eamon B. O’Dea",
+            "John M. Drake",
+            "Robert Pagano",
+            "Quoc T. Tran",
+            "Lam Si Tung Ho",
+            "Huong Huynh",
+            "Jo W. Walker",
+            "Rachel B. Slayton",
+            "Michael A. Johansson",
+            "Matthew Biggerstaff",
+            "Nicholas G. Reich"
+          ],
+          "publication_date": "2022-04-08",
+          "citationKey": "cramerEvaluationIndividualEnsemble2022"
+        }
+      ],
+      "related_techniques": [
+        "bootstrap-confidence-intervals-for-evaluation-metrics"
+      ],
+      "sample_claims": [
+        {
+          "text": "In each season, the demand forecast's 90% ranges contain the next day's actual peak between 82% and 98% of the time.",
+          "assuranceGoal": "reliability",
+          "domain": "energy"
+        },
+        {
+          "text": "The risk model's one-day 99% loss limit has not been passed twice within any two weeks of the past year.",
+          "assuranceGoal": "reliability",
+          "domain": "finance"
+        },
+        {
+          "text": "When both are set to contain the sale price 80% of the time, the house-price model's price ranges are no wider on average than the current valuation method's.",
+          "assuranceGoal": "reliability",
+          "domain": "public sector"
+        },
+        {
+          "text": "The lifetime model's 95% range starts too late, after the bearing has already failed, for no more than 5% of the bearings that run until they fail.",
+          "assuranceGoal": "reliability",
+          "domain": "manufacturing"
+        }
+      ]
     }
   ],
-  "count": 5
+  "count": 6
 }

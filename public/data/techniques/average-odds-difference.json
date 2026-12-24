@@ -1,7 +1,7 @@
 {
   "slug": "average-odds-difference",
   "name": "Average Odds Difference",
-  "description": "Average Odds Difference summarises how differently a model treats two demographic groups, using two error rates. The true positive rate is the share of people whose true outcome is positive whom the model also predicts as positive. The false positive rate is the share of people whose true outcome is negative whom the model wrongly predicts as positive. The score is the mean of the gap in each rate between the groups, usually the unprivileged group minus the privileged group, so 0 means the two gaps are absent or cancel out. Hardt, Price and Srebro (2016) call the stricter requirement that both gaps are zero equalised odds, and a score near 0 does not guarantee it.",
+  "description": "Average Odds Difference summarises how differently a model's yes-or-no predictions treat two demographic groups; if the model outputs a score, a threshold must first turn it into yes or no, and the result holds only for that threshold. It compares two rates, using cases whose true outcome is known: the true positive rate, the share of truly positive cases that the model predicts as positive, and the false positive rate, the share of truly negative cases that it wrongly predicts as positive. The measure is the mean of the gap in each rate, usually the unprivileged group minus the privileged group (the one with a historical advantage), and runs from -1 to 1. A negative value means the unprivileged group's rates are lower on average, which can count against that group if a positive prediction is a benefit, such as a loan, or in its favour if it is a burden, such as a high-risk rating. A value of 0 means the two gaps are absent or cancel out, so it does not guarantee equalised odds, the stricter requirement of Hardt, Price and Srebro (2016) that both gaps are zero.",
   "assurance_goals": [
     "Fairness"
   ],
@@ -18,8 +18,7 @@
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/model-testing-and-validation",
     "technique-type/metric",
-    "expertise-needed/statistics",
-    "expertise-needed/domain-expertise"
+    "expertise-needed/statistics"
   ],
   "example_use_cases": [
     {
@@ -28,25 +27,25 @@
     },
     {
       "goal": "Fairness",
-      "description": "A recruitment firm audits its CV-screening tool on past applications whose suitability hiring managers later confirmed. For men and women it compares how often suitable applicants were advanced and how often unsuitable applicants were advanced, and it tracks the average of the two gaps each quarter to decide whether the tool needs retraining."
+      "description": "A recruitment firm audits its CV-screening tool on past applications whose suitability hiring managers later confirmed. For men and women it compares how often suitable applicants were advanced and how often unsuitable applicants were advanced, and it tracks both gaps and their average each quarter to decide whether the tool needs retraining."
     },
     {
       "goal": "Fairness",
-      "description": "A hospital compares a sepsis early-warning model across patient ethnic groups before rollout. It checks the share of true sepsis cases flagged and the share of non-sepsis patients falsely flagged, since missed cases and false alarms both carry costs, and uses the average gap to rank candidate models."
+      "description": "A hospital compares candidate sepsis early-warning models across patient ethnic groups before rollout, at the alert threshold it plans to use. For each group against a chosen reference group, it checks the share of true sepsis cases flagged and the share of non-sepsis patients falsely flagged, since missed cases and false alarms both carry costs. It compares the models on the average of the two absolute gaps, so that opposite gaps cannot cancel, and reviews each gap before choosing."
     }
   ],
   "limitations": [
     {
-      "description": "Averaging effect can mask important disparities when false positive and true positive rate differences compensate for each other, potentially hiding significant bias in one direction."
+      "description": "Averaging can hide a disparity: if one gap is positive and the other negative, they cancel, and the result can be 0 beside two large gaps. Averaging the absolute gaps avoids this, as AIF360's average_odds_error and Fairlearn's equalized_odds_difference with agg='mean' do, but those figures do not show which group has the higher rates. State which version was used, do not compare across versions, and report both gaps."
     },
     {
-      "description": "The rates are only as trustworthy as the outcome labels, which can differ in quality between groups. Where outcomes are recorded only for people previously approved or hired, such as repayment for granted loans, the gaps describe a selected subset rather than the whole applicant pool. The sensitive attribute must also be available and lawful to use."
+      "description": "The rates are only as trustworthy as the outcome labels, which can differ in quality between groups. Where outcomes are known only for people previously approved or hired, such as repayment of granted loans, the gaps describe that subset, not all applicants. Each rate is estimated within one group and one outcome, so small groups or rare outcomes give unstable results; report a confidence interval (a range of plausible values). The sensitive attribute must also be available and lawful to use."
     },
     {
-      "description": "When groups differ in how many members truly have the positive outcome, equal error rates generally cannot be achieved together with scores that mean the same thing in every group (Hardt et al. discuss this result of Kleinberg et al.). Pushing the metric towards 0 can therefore leave a risk score less well calibrated for one group, a trade-off the metric does not weigh."
+      "description": "When groups differ in how many members truly have the positive outcome, a risk score that is well calibrated in each group (a stated 30% risk comes true about 30% of the time) generally cannot also give equal average scores for each true outcome, the score version of equalised odds (Hardt et al. discuss this result of Kleinberg et al.). Adjusting a score to push the metric towards 0 can therefore make it less reliable as a statement of risk for one group, a trade-off the metric does not weigh."
     },
     {
-      "description": "A score of 0 does not show that the model is fair. The measure uses only predictions, true outcomes and group membership, and Hardt et al. show that situations with very different fairness readings can give identical numbers, so any result needs scrutiny of how the outcome was produced."
+      "description": "A value of 0 does not show that the model is fair, and the measure sets no pass mark: -0.1 to 0.1 is sometimes treated as fair, but the tolerance needs justifying for each use. The measure uses only predictions, true outcomes and group membership, and Hardt et al. show that situations with very different fairness readings can give identical numbers, so any result needs scrutiny of how the outcome was produced."
     },
     {
       "description": "Closing the gaps can mean degrading the better-served group instead of improving the other. Hardt et al. show that a predictor meeting equalised odds is only as good as the weakest group's performance, so reaching a score of 0 this way can cost accuracy for everyone."
@@ -176,17 +175,17 @@
   ],
   "sample_claims": [
     {
-      "text": "On the validation cases, the pre-trial risk tool's true positive and false positive rate gaps between racial groups are each within the agreed tolerance, and their average is reported alongside them.",
+      "text": "Averaged equally over defendants who reoffend and those who do not, the size of the pre-trial risk tool's gap between racial groups in high-risk ratings is no more than 2 percentage points.",
       "domain": "public sector",
       "assuranceGoal": "fairness"
     },
     {
-      "text": "The CV-screening tool's average odds difference between men and women is within the agreed tolerance, and neither its true positive nor its false positive rate gap exceeds the limit set for it.",
+      "text": "The CV-screening tool passes women and men at rates no more than 3 percentage points apart, both among qualified candidates and among unqualified ones.",
       "domain": "general",
       "assuranceGoal": "fairness"
     },
     {
-      "text": "The credit scoring model's average odds difference across protected groups on the validation sample is within the agreed tolerance, with creditworthy and non-creditworthy applicants each approved at similar rates in every group.",
+      "text": "Among past borrowers who defaulted, the share that the credit scoring model would approve differs by no more than 3 percentage points between any two ethnic groups.",
       "domain": "finance",
       "assuranceGoal": "fairness"
     }

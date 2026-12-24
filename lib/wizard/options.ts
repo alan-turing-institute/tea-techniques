@@ -2,6 +2,7 @@ import { tagDefinitions } from '@/lib/data/tag-definitions';
 import { formatSlugToTitle } from '@/lib/technique-utils';
 import type { Technique } from '@/lib/types';
 import {
+  matchesModelAccessAnswer,
   matchesModelTypeAnswer,
   matchesOptionTag,
   matchesTagPath,
@@ -140,6 +141,10 @@ function countTechniquesForOption(
 
     if (filterTag === 'applicable-models/architecture') {
       return matchesModelTypeAnswer(technique.tags ?? [], value);
+    }
+
+    if (filterTag === 'applicable-models/requirements') {
+      return matchesModelAccessAnswer(technique.tags ?? [], value);
     }
 
     // For tag-based filters

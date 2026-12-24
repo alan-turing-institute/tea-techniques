@@ -81,15 +81,17 @@ export const tagDefinitions: Record<string, string> = {
   'applicable-models/requirements/gradient-access':
     'Requires access to model gradients',
   'applicable-models/requirements/model-internals':
-    'Requires access to weights, neurons, or internal representations',
+    "Requires reading the model's weights, neurons or internal representations, without needing to change them",
   'applicable-models/requirements/architecture-specific':
     'Requires specific architectural components to function',
   'applicable-models/requirements/white-box':
-    'Requires full model transparency and access',
+    'The user must be able to train or change the model',
   'applicable-models/requirements/gray-box':
     'Requires partial model access (between black-box and white-box)',
   'applicable-models/requirements/black-box':
     'Only requires input-output access, no internal model access needed',
+  'applicable-models/requirements/no-model-access':
+    'Works on documents, data or files, without running the model',
   'applicable-models/requirements/differentiable':
     'Model must be differentiable',
   'applicable-models/requirements/probabilistic-output':
@@ -109,7 +111,7 @@ export const tagDefinitions: Record<string, string> = {
   'lifecycle-stage/project-design/problem-formulation':
     'The formulation of a clear statement about the overarching problem the system or project addresses (e.g. a research statement or system specification) and a lower level description of the computational procedure that instantiates it',
   'lifecycle-stage/project-design/data-extraction-or-procurement':
-    'The design of an experimental method or decisions about data gathering and collection, based on the planning and problem formulation from the previous steps',
+    'The design of an experimental method or decisions about data gathering and collection, based on the planning and problem formulation from the previous steps, and the documenting or release of the resulting dataset',
   'lifecycle-stage/project-design/data-analysis':
     'Stages of exploratory and confirmatory data analysis designed to help researchers or developers identify relevant associations between input variables and target variables',
 
@@ -153,7 +155,7 @@ export const tagDefinitions: Record<string, string> = {
   'expertise-needed/regulatory-compliance':
     'Requires understanding of the legal and regulatory requirements that apply to the system',
   'expertise-needed/cryptography':
-    'Requires cryptographic knowledge for privacy-preserving techniques',
+    'Requires cryptographic knowledge, such as encryption, digital signatures or zero-knowledge proofs',
   'expertise-needed/security':
     'Requires security expertise for threat analysis and mitigation',
   'expertise-needed/safety-engineering':
@@ -376,7 +378,7 @@ export const tagDefinitions: Record<string, string> = {
   'assurance-goal-category/reliability':
     'Techniques that ensure consistent and dependable performance',
   'assurance-goal-category/reliability/uncertainty-quantification':
-    'Techniques that estimate how far a prediction could be wrong, as intervals, sets or spread across models.',
+    'Techniques that estimate how far a prediction or another computed result could be wrong, as intervals, sets or spread across repeated estimates.',
   'assurance-goal-category/reliability/robustness':
     'Techniques that test or improve whether performance holds when inputs, prompts, data or conditions change.',
   'assurance-goal-category/reliability/performance-assessment':
@@ -402,17 +404,17 @@ export const tagDefinitions: Record<string, string> = {
     'Provides explanations for overall model behaviour',
 
   'assurance-goal-category/safety/hazard-identification':
-    'Techniques that find how a system could fail or cause harm, by probing it for unsafe behaviours, failure modes and rare scenarios.',
+    'Techniques that look for how a system could fail or cause harm, with no set requirement to check against, by analysing its design or probing it.',
   'assurance-goal-category/safety/verification':
-    'Techniques that test a system against a stated safety requirement, such as refusing harmful requests or holding up at its limits.',
+    'Techniques that check a system against a safety requirement stated beforehand, such as refusing harmful requests, and report how far it is met.',
   'assurance-goal-category/safety/safeguards':
     'Techniques that lower the chance or impact of harm, such as redundancy, data screening, human oversight or documented limits of use.',
   'assurance-goal-category/security/vulnerability-testing':
     'Techniques that attack a model or its defences to measure how well they hold, such as jailbreak, injection or extraction tests.',
   'assurance-goal-category/security/protection':
-    'Techniques that protect a model or its data from attack, theft or exposure, such as encryption or ownership marking.',
+    'Techniques that make a model or its data harder to attack, steal or expose, such as encryption, or that let an owner prove a stolen copy is theirs.',
   'assurance-goal-category/security/detection':
-    'Techniques that spot attacks, tampering or misuse of a model or its training data, whether in operation or before training.',
+    'Techniques that spot attacks, tampering or misuse of a model, its files or its training data, at any stage, including signatures that show a file was altered.',
   'assurance-goal-category/security/threat-analysis':
     'Techniques that map who might attack a system, how, and what they could gain, so defences can be chosen to fit.',
   'assurance-goal-category/reliability/calibration':
@@ -427,6 +429,8 @@ export const tagDefinitions: Record<string, string> = {
     'Techniques that test whether a model, dataset or output reveals information about the individuals behind the data.',
   'assurance-goal-category/privacy/exposure-reduction/data-minimisation':
     'Techniques that collect, share or retain no more personal data than the purpose needs (the data-minimisation principle).',
+  'assurance-goal-category/privacy/risk-assessment':
+    'Techniques that judge, before personal data is used, what harm the planned use could do to people, so that measures can be chosen.',
   'assurance-goal-category/fairness/bias-measurement':
     'Techniques that test for and quantify unequal treatment linked to protected attributes, in outputs, inputs or representations.',
   'assurance-goal-category/fairness/bias-diagnosis':

@@ -1,7 +1,7 @@
 {
   "slug": "multi-accuracy-boosting",
   "name": "Multi-Accuracy Boosting",
-  "description": "Multi-accuracy boosting is a post-processing method that corrects a trained classifier's systematic errors on subgroups of people, without retraining it. It needs only the classifier's predictions and a small labelled validation set. An auditor, usually a simple model such as a ridge regression or a shallow decision tree, learns to predict where the classifier's predictions are consistently too high or too low, which finds overlapping subgroups without anyone naming them in advance. Each round fits a small correction for the worst subgroup, as in boosting, and the loop stops when the auditor can find no subgroup whose average error exceeds a chosen tolerance. The result is multi-accuracy, meaning unbiased predictions on every subgroup the auditor can identify, which is not the same as equal accuracy across groups, and the audit itself reports where the original model failed.",
+  "description": "Multi-accuracy boosting is a post-processing method that corrects a trained classifier's systematic errors on subgroups of people, without retraining it or seeing inside it. Using the classifier's predictions and a small labelled validation set, an auditor, usually a simple model such as a ridge regression or a shallow decision tree, learns where the predictions are consistently too high or too low, which finds overlapping subgroups without anyone naming them in advance. Each round applies a small correction based on what the auditor found, as in boosting, which builds a model from many small steps. The loop stops when the error the auditor can still find, averaged over all the audited data, falls below a chosen tolerance, so a small subgroup can keep a larger average error. The result is multi-accuracy, meaning that the auditor can no longer find errors large enough to exceed that tolerance, which is not the same as equal accuracy across groups; the audit itself also reports where the original model failed.",
   "assurance_goals": [
     "Fairness"
   ],
@@ -25,11 +25,11 @@
   "example_use_cases": [
     {
       "goal": "Fairness",
-      "description": "A hospital buys a black-box diagnostic model it cannot retrain. Its data team holds a small labelled sample of local patients and runs the audit, which finds that predictions are systematically too low for older women. The team post-processes the model until no subgroup the auditor can find exceeds the agreed error tolerance, then checks that groups the model already served well did not get worse."
+      "description": "A hospital buys a black-box diagnostic model it cannot retrain. Its data team holds a small labelled sample of local patients and runs the audit, which finds that predictions are systematically too low for older women. The team post-processes the model until the audit passes at the agreed tolerance. It then measures the average error for older women directly on held-out patients, and checks that groups the model already served well did not get worse."
     },
     {
       "goal": "Fairness",
-      "description": "A lender uses a vendor's credit-risk model, and its data holds no sensitive attributes. A risk analyst audits the model on a labelled sample of recent applications with a decision-tree auditor, which finds subgroups defined by ordinary features where the errors concentrate. The correction is applied until those subgroups' average error falls within tolerance."
+      "description": "A lender uses a vendor's credit-risk model, and its data holds no sensitive attributes. A risk analyst audits the model on a labelled sample of recent applications with a decision-tree auditor, which finds subgroups defined by ordinary features where the errors concentrate. The correction is applied until the audit passes. The analyst then measures each subgroup's own average error on separate data, because a small subgroup with a large error can still pass the audit."
     }
   ],
   "limitations": [
@@ -37,7 +37,7 @@
       "description": "The guarantee covers only subgroups the auditor can identify from the features. If a group's errors follow a pattern too complex for the auditor, or the features carry little trace of group membership, the audit will pass the model while that group is still poorly served."
     },
     {
-      "description": "Multi-accuracy bounds the average prediction error within each identified subgroup. It does not equalise error rates, so large gaps can remain. In the original paper's face-image test, error after correction was still 12.5% for dark-skinned women against 1.0% for light-skinned women."
+      "description": "The tolerance applies to an average over all the audited data: at 0.01, a group that is 5% of the data can still have an average error of 0.2. Predictions that are too high and too low also cancel out in an average, so many individual mistakes can remain. Error rates are not equalised, and groups served well can get worse. In one of the original paper's face-image tests, the error rate for women fell from 23.1% to 11.3%, while that for men rose from 0.7% to 3.2%."
     },
     {
       "description": "It needs a labelled validation sample that represents the population and is large enough for the groups of concern. The guarantee for a subgroup weakens as the subgroup's share of the sample shrinks, so rare groups are protected least."
@@ -125,22 +125,21 @@
   "complexity_rating": 5,
   "computational_cost_rating": 4,
   "related_techniques": [
-    "threshold-optimiser",
     "exponentiated-gradient-reduction"
   ],
   "sample_claims": [
     {
-      "text": "After post-processing, the diagnostic model's average prediction error on every patient subgroup the auditor can identify, including older women, is within the agreed tolerance on held-out data.",
+      "text": "The corrected diagnostic model misses at least a quarter fewer cases of disease among women over 70 than the original model does.",
       "domain": "healthcare",
       "assuranceGoal": "fairness"
     },
     {
-      "text": "Post-processing did not raise the credit-risk model's error rate for any audited subgroup by more than the stated margin, so the correction did not trade one group's accuracy for another's.",
+      "text": "The corrected credit-risk model's error rate is no more than 1 percentage point above the original model's in any age band or region.",
       "domain": "finance",
       "assuranceGoal": "fairness"
     },
     {
-      "text": "The model passes a multi-accuracy audit at the stated tolerance, using a decision-tree auditor on a validation sample of the stated size, with no identifiable subgroup above the tolerance.",
+      "text": "For every combination of age band and policy type with at least 5,000 customers, the policy-lapse model's average predicted lapse rate is between 90% and 110% of the actual rate.",
       "domain": "general",
       "assuranceGoal": "fairness"
     }

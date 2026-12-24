@@ -1,7 +1,7 @@
 {
   "slug": "exponentiated-gradient-reduction",
   "name": "Exponentiated Gradient Reduction",
-  "description": "Exponentiated gradient reduction trains a classifier that satisfies a chosen fairness criterion, such as demographic parity (equal rates of favourable outcomes across groups) or equalised odds (equal error rates across groups), while keeping error as low as it can. It reduces the problem to a series of ordinary training runs on the same data, each with different example weights. Between runs, a multiplicative update, the exponentiated gradient step, increases the weight on fairness constraints that are currently violated, and a standard classifier is retrained on the reweighted data. The output is a randomised classifier, a weighted mix of the classifiers trained along the way, with one drawn at random for each prediction. The original paper proves that its error and its fairness violation come close to the best achievable, up to a tolerance the user sets and the statistical error from a finite training set.",
+  "description": "Exponentiated gradient reduction trains a classifier for yes/no decisions under a chosen fairness criterion, such as demographic parity (equal rates of favourable outcomes across groups) or equalised odds (equal error rates across groups), while keeping error as low as it can. The user sets a tolerance, meaning how far the criterion may be missed, and the method carries out a series of ordinary training runs on the same examples, each with different example weights (how much each example counts) and, where the fairness penalty is large enough, some training labels flipped. Between runs, a multiplicative update, the exponentiated gradient step, raises the penalty on fairness constraints that are currently violated; the penalties become new weights and labels for the examples in each group, and a standard classifier is retrained on them. The output is a randomised classifier, a weighted mix of the classifiers trained along the way, with one drawn at random for each prediction. The original paper proves that its error comes close to the lowest possible under the criterion, and its fairness violation close to the tolerance, within a margin that depends on the training set's size and a stopping accuracy the user sets.",
   "assurance_goals": [
     "Fairness"
   ],
@@ -9,19 +9,19 @@
     "applicable-models/architecture/model-agnostic",
     "applicable-models/paradigm/discriminative",
     "applicable-models/paradigm/supervised",
-    "applicable-models/requirements/black-box",
     "data-requirements/access-to-training-data",
     "assurance-goal-category/fairness",
     "assurance-goal-category/fairness/in-processing",
     "data-requirements/labelled-data",
     "data-requirements/sensitive-attributes",
     "data-type/any",
-    "expertise-needed/ml-engineering",
-    "expertise-needed/statistics",
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/model-selection-and-training",
     "technique-type/algorithmic",
-    "evidence-type/model-artefact"
+    "evidence-type/model-artefact",
+    "applicable-models/requirements/white-box",
+    "expertise-needed/ml-engineering",
+    "expertise-needed/statistics"
   ],
   "example_use_cases": [
     {
@@ -30,11 +30,11 @@
     },
     {
       "goal": "Fairness",
-      "description": "A justice agency building a recidivism risk model trains a logistic regression under a demographic parity constraint on race, then compares accuracy and fairness metrics against the unconstrained model on the same data before deciding whether to deploy it."
+      "description": "A justice agency building a model that classes people as higher or lower risk of reoffending trains a logistic regression under a demographic parity constraint on race, then compares accuracy and fairness metrics against the unconstrained model on the same data before deciding whether to deploy it."
     },
     {
       "goal": "Fairness",
-      "description": "A lender trying equalised odds, true-positive-rate difference and demographic parity as constraints on its credit-scoring model picks the one that gives the best balance of accuracy and profit on its own data, since the best choice differs between datasets."
+      "description": "A lender compares equalised odds, true-positive-rate difference and demographic parity as constraints on a model that approves or declines loan applications. It reports accuracy, profit and the remaining gaps between groups for each on its own data, since these results differ between datasets, and its credit committee uses the comparison in deciding which constraint to adopt."
     }
   ],
   "limitations": [
@@ -42,16 +42,16 @@
       "description": "The guarantees assume the base learner can solve each weighted training problem close to exactly. Real learners only approximate this, so the stated bounds on error and fairness violation are approximate in practice. The learner must also accept per-example weights, which rules out some model types."
     },
     {
-      "description": "The result is a randomised mix of classifiers, so the same input can receive different predictions on repeat requests. This is hard to defend where decisions must be repeatable, as in appeals or audits."
+      "description": "The result is a randomised mix of classifiers, so the same input can receive different predictions on repeat requests. This is hard to defend where decisions must be repeatable, as in appeals or audits. It also gives a decision, not a risk score: Fairlearn's version returns no probability, and AIF360's returns only the chance that the mix gives each answer."
     },
     {
-      "description": "Needs the protected attribute for every training example, although not at prediction time. It enforces one fairness criterion at a time, and the original paper leaves trading off several criteria as an open problem."
+      "description": "Needs the protected attribute for every training example, although not at prediction time. The original paper allows several fairness definitions to be imposed together, but its guarantees become empty when those definitions contradict each other, and it leaves how to trade accuracy against several at once as an open problem. Fairlearn's interface takes one constraint setting per run."
     },
     {
-      "description": "Each round retrains the base model, and the number of rounds needed grows with the square of the inverse of the tolerance, so halving the tolerance roughly quadruples training cost. Large datasets or slow models make tight tolerances expensive."
+      "description": "Each round retrains the base model, so large datasets or slow models make the method expensive. In the paper's worst case, halving the stopping accuracy (how close to the best solution the algorithm must get before it stops) can quadruple the number of rounds. This setting is separate from the fairness tolerance. Fairlearn stops after 50 rounds by default, which may be before the stopping accuracy is reached."
     },
     {
-      "description": "Constraint violation is controlled only up to sampling error, which is larger for small groups. In one credit-scoring comparison the best-performing constraint differed between datasets, so the right criterion has to be found by experiment on the data in hand."
+      "description": "In Fairlearn the tolerance (difference_bound) limits each group's distance from the overall average, so two groups can differ by up to twice the value set. The limit also holds only up to sampling error, which is larger for small groups, so the gap needs measuring on held-out data. In one credit-scoring comparison, the constraint that performed best differed between the two datasets, so performance under each constraint needs checking on the data in hand."
     }
   ],
   "resources": [
@@ -102,7 +102,7 @@
         "John Langford",
         "Hanna Wallach"
       ],
-      "publication_date": "2018-03-06",
+      "publication_date": "2018",
       "citationKey": "agarwalReductionsApproachFair2018",
       "abstract": "We present a systematic approach for achieving fairness in a binary classification setting. While we focus on two well-known quantitative definitions of fairness, our approach encompasses many other previously studied definitions as special cases. The key idea is to reduce fair classification to a sequence of cost-sensitive classification problems, whose solutions yield a randomized classifier with the lowest (empirical) error subject to the desired constraints. We introduce two reductions that work for any representation of the cost-sensitive classifier and compare favorably to prior baselines on a variety of data sets, while overcoming several of their disadvantages."
     },
@@ -129,7 +129,7 @@
       "authors": [
         "Darie Moldovan"
       ],
-      "publication_date": "2022-09-16",
+      "publication_date": "2023",
       "citationKey": "moldovanAlgorithmicDecisionMaking2022",
       "abstract": "The effectiveness of machine learning in evaluating the creditworthiness of loan applicants has been demonstrated for a long time. However, there is concern that the use of automated decision-making processes may result in unequal treatment of groups or individuals, potentially leading to discriminatory outcomes. This paper seeks to address this issue by evaluating the effectiveness of 12 leading bias mitigation methods across 5 different fairness metrics, as well as assessing their accuracy and potential profitability for financial institutions. Through our analysis, we have identified the challenges associated with achieving fairness while maintaining accuracy and profitabiliy, and have highlighted both the most successful and least successful mitigation methods. Ultimately, our research serves to bridge the gap between experimental machine learning and its practical applications in the finance industry."
     },
@@ -153,27 +153,27 @@
   "computational_cost_rating": 3,
   "related_techniques": [
     "fair-bayesian-optimisation",
-    "adversarial-debiasing",
-    "meta-fair-classifier"
+    "meta-fair-classifier",
+    "adversarial-debiasing"
   ],
   "sample_claims": [
     {
-      "text": "The lending model satisfies demographic parity constraints with quantifiable bounds on both error rate and fairness violation",
+      "text": "The lending model's approval rates for any two ethnic groups differ by no more than 4 percentage points.",
       "domain": "finance",
       "assuranceGoal": "fairness"
     },
     {
-      "text": "On held-out data, the shortlisting model's selection rates differ between gender groups by no more than the agreed tolerance.",
+      "text": "Of the candidates whom the shortlisting model accepts, at least 99% are accepted again whenever it scores the same application.",
       "domain": "employment",
       "assuranceGoal": "fairness"
     },
     {
-      "text": "The recidivism model's true-positive and false-positive rates differ across racial groups by less than the agreed tolerance, and the accuracy cost against the unconstrained model is reported.",
+      "text": "The share of non-reoffenders that the recidivism model wrongly flags as high risk differs across racial groups by no more than 3 percentage points.",
       "domain": "public sector",
       "assuranceGoal": "fairness"
     },
     {
-      "text": "Across a sweep of tolerance settings, the model's error and fairness violation trace out a reported trade-off curve, and the deployed setting is justified from it.",
+      "text": "In every ethnic group, training the tenant-screening model to limit acceptance gaps cuts the number of accepted tenants who pay their rent in full by no more than 5%.",
       "domain": "general",
       "assuranceGoal": "fairness"
     }

@@ -6,7 +6,7 @@
     {
       "slug": "shapley-additive-explanations",
       "name": "SHapley Additive exPlanations",
-      "description": "SHAP (SHapley Additive exPlanations) explains one prediction by sharing out the gap between that prediction and a baseline, usually the model's average output over a background dataset, among the input features. Each feature receives a signed score, where positive means it pushed the prediction above the baseline and negative means it pushed it below. The scores are Shapley values from game theory, meaning each is the feature's average effect over every order in which the features could be added, and together they add up exactly to the gap. Exact calculation is costly, so tools usually estimate the scores by sampling or use shortcuts for particular model types, such as a fast exact method for tree ensembles, and averaging the absolute scores over many predictions gives a global ranking of features. In a fairness use, the difference in average output between two groups is shared out feature by feature in the same way, showing which inputs account for the gap.",
+      "description": "SHAP (SHapley Additive exPlanations) explains one prediction by sharing out the gap between that prediction and a baseline, usually the model's average output over a background dataset (a reference set of cases), among the input features. Each feature receives a signed score, where positive means it pushed the prediction above the baseline and negative means it pushed it below. The scores are Shapley values from game theory: starting from the baseline, the features' real values are revealed one at a time, and each score is the average change in the output when that feature is revealed, taken over every possible order, so together the scores add up exactly to the gap. Exact calculation is costly, so tools usually estimate them by sampling or use shortcuts for particular model types, such as a fast exact method for tree ensembles (models that combine many decision trees). Averaging the absolute scores over many predictions ranks the features overall, and in a fairness use the difference in average output between two groups is shared out feature by feature, showing which inputs account for the gap.",
       "assurance_goals": [
         "Explainability",
         "Fairness"
@@ -16,7 +16,6 @@
         "assurance-goal-category/explainability/attribution-methods/perturbation-based",
         "assurance-goal-category/explainability/explains/feature-importance",
         "assurance-goal-category/explainability/property/completeness",
-        "assurance-goal-category/explainability/property/consistency",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/bias-diagnosis",
         "data-requirements/reference-dataset",
@@ -34,22 +33,22 @@
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "Analysing a customer churn prediction model to understand why a specific high-value customer was flagged as likely to leave, revealing that recent support ticket interactions and declining purchase frequency were the main drivers."
+          "description": "An office-supplies company's customer retention team checks why its churn model flagged a high-value customer as likely to leave. SHAP shows that recent support tickets and falling purchase frequency added most to the predicted risk. The account manager uses this to judge whether the flag rests on sensible signals before deciding whether to follow it up."
         },
         {
           "goal": "Fairness",
-          "description": "A lender's model validation team investigates why a loan approval model approves one applicant group less often than another. They compute SHAP values for every applicant, compare the group averages feature by feature, and see which inputs, such as postcode or credit history length, account for most of the gap, so they know what to scrutinise first."
+          "description": "A lender's model validation team investigates why a loan approval model approves one applicant group less often than another. They compute SHAP values for every applicant, compare the group averages feature by feature, and see which inputs, such as postcode or credit history length, account for most of the gap in average model score between the groups, so they know what to scrutinise first."
         }
       ],
       "limitations": [
         {
-          "description": "Common estimators fill in a 'missing' feature by sampling its value independently of the others. With correlated features, such as income and postcode, the model is then evaluated on unrealistic combinations and credit can be split between correlated features in ways that mislead. Check feature correlations before reading individual scores."
+          "description": "Common estimators fill in a 'missing' feature by sampling it independently of the others. With correlated features, such as income and postcode, the model is then run on unrealistic combinations and credit can be split in misleading ways, so check correlations first. A developer can also exploit this: researchers built biased classifiers that behaved differently on such inputs, and SHAP often made them look harmless. Do not rely on SHAP alone to audit a model someone may want to disguise."
         },
         {
-          "description": "Exact values need the model evaluated on every subset of features, which grows exponentially with the number of features. Sampling estimators trade accuracy for speed, and explaining many predictions from a slow model, or a model with hundreds of features, can take hours. Tree ensembles have a much faster exact algorithm."
+          "description": "Exact values need the model evaluated on every subset of features, which grows exponentially with the number of features. Sampling estimators trade accuracy for speed, and explaining many predictions from a slow model, or a model with hundreds of features, can be very slow. Tree ensembles (models that combine many decision trees, such as random forests and gradient boosted trees) have a much faster exact algorithm."
         },
         {
-          "description": "Scores are relative to a baseline set by the background dataset, and a different background gives different scores. Explaining an applicant against all customers says something different from explaining them against previously approved customers, so the choice must be made on purpose and reported."
+          "description": "Scores depend on the background dataset that sets the baseline: explaining an applicant against all customers gives different scores from explaining them against approved customers, so the choice must be deliberate and reported. Scores are also in the units of the model output explained. For some classifiers the default is log-odds (a rescaled form of probability), so scores are not percentage-point effects unless probability output is chosen."
         },
         {
           "description": "SHAP describes what the model has learned, not how the world works. A large contribution does not show that changing that feature would change the real outcome, so the scores should not be used to advise people on what to change."
@@ -137,28 +136,28 @@
       "computational_cost_rating": 4,
       "acronym": "SHAP",
       "related_techniques": [
-        "permutation-importance",
         "timeshap",
+        "permutation-importance",
         "local-interpretable-model-agnostic-explanations"
       ],
       "sample_claims": [
         {
-          "text": "For each declined application, the features with the largest SHAP contributions to the refusal match the lender's documented underwriting criteria.",
+          "text": "For each declined application, the three inputs that lowered the credit model's score most, compared with the average applicant's score, are among the lender's published lending criteria.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Across the validation set, administrative fields such as ward code and admission day contribute negligibly to the readmission model's predictions compared with clinical measurements.",
+          "text": "No administrative field, such as ward code or admission day, moves any patient's predicted readmission risk more than 2 percentage points away from the model's average prediction.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The difference in approval rates between applicant groups on the benefits eligibility model is accounted for mainly by the documented eligibility criteria, and the share of the gap attributed to postcode and other proxy inputs is reported.",
+          "text": "No input outside the published eligibility criteria widens or narrows the gap between the benefits eligibility model's average scores for disabled and non-disabled applicants by more than 1 point on its 100-point scale.",
           "domain": "public sector",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The explanation shown to each fraud analyst accounts for the whole gap between the transaction's risk score and the average score.",
+          "text": "The five reasons shown to fraud analysts for each flagged transaction are the five inputs that raised its risk score most above the fraud model's average score.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         }
@@ -167,14 +166,13 @@
     {
       "slug": "integrated-gradients",
       "name": "Integrated Gradients",
-      "description": "Integrated Gradients assigns input features scores for a prediction relative to a chosen reference input, called the baseline. It evaluates gradients, rates of output change, at points along a straight path from that reference to the actual input. Each feature's average gradient is multiplied by its change from the reference, and the resulting scores sum approximately to the output difference when enough numerical steps are used. For text, the path runs through continuous token representations rather than discrete word identifiers, and scores can be combined into highlighted words. In a protected-term variant, the reviewer fixes before the run a list of words or columns that name or record a protected characteristic, and reads the scores those inputs receive: a large score shows that the output rests partly on the characteristic, but a small score does not show that the model ignores it.",
+      "description": "Integrated Gradients assigns input features scores for a prediction relative to a chosen reference input, called the baseline, which usually stands for an absence of information (such as a black image or blank text). It evaluates gradients, rates of output change, at points along a straight path from that reference to the actual input. Each feature's average gradient is multiplied by its change from the reference, and the resulting scores sum approximately to the output difference when enough numerical steps are used. For text, the path runs through continuous representations of tokens (words or parts of words) rather than discrete word identifiers, and scores can be combined into highlighted words. In a protected-term variant, the reviewer fixes before the run a list of words or columns that name or record a protected characteristic, and reads the scores those inputs receive: a large score shows that the output rests partly on the characteristic, but a small score does not show that the model ignores it.",
       "assurance_goals": [
         "Explainability",
         "Fairness"
       ],
       "tags": [
         "applicable-models/architecture/neural-networks",
-        "applicable-models/architecture/neural-networks/transformer",
         "applicable-models/paradigm/parametric",
         "applicable-models/paradigm/supervised",
         "applicable-models/requirements/differentiable",
@@ -191,12 +189,11 @@
         "data-type/text",
         "evidence-type/quantitative-metric",
         "evidence-type/visualisation",
-        "expertise-needed/deep-learning",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/local",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "technique-type/algorithmic"
+        "technique-type/algorithmic",
+        "expertise-needed/deep-learning"
       ],
       "example_use_cases": [
         {
@@ -209,7 +206,7 @@
         },
         {
           "goal": "Fairness",
-          "description": "A trust-and-safety team reviewing the posts its toxic-content classifier wrongly flagged fixes, before the run, a list of identity terms (names of religions, ethnicities and sexual orientations, chosen because the policy forbids penalising them) and computes Integrated Gradients against an all-padding baseline. Where a listed term ranks among the five most attributed tokens of a wrongly flagged post, the team adds counter-examples to the training data; a low score is not taken as clearance."
+          "description": "A trust-and-safety team reviews posts its toxic-content classifier wrongly flagged. Before the run it fixes a list of identity terms (religions, ethnicities, sexual orientations) that policy forbids penalising. It computes Integrated Gradients against an all-padding baseline, a blank text made only of filler symbols. Where a listed term is among a post's five most attributed tokens (words or word parts), the team adds counter-examples to the training data. A low score is not taken as clearance."
         },
         {
           "goal": "Fairness",
@@ -221,7 +218,7 @@
           "description": "Attributions are measured against the baseline and no choice is neutral. Features that match the baseline score near zero even when the model relies on them: with a black-image baseline, dark pixels on the object get little credit. A comparison of blurred, noise and training-data baselines found none best, so the baseline is an assumption to state and to vary before drawing conclusions."
         },
         {
-          "description": "Requires gradient access to a differentiable model, so it cannot explain tree ensembles, rule-based components or a model reached only through an API. For text, the path runs through token embeddings whose intermediate points are not real words, and subword tokenisation splits a word across several scores that must be recombined before a reviewer can read them."
+          "description": "The model must be differentiable, meaning that gradients of its output can be calculated, as they can for most neural networks, and the user needs access to them. This excludes tree ensembles, rule-based components and models reached only through an API. For text, the path runs through token embeddings (lists of numbers that stand for words) whose intermediate points are not real words, and a word split into several tokens has several scores that must be recombined before review."
         },
         {
           "description": "Each explanation needs one gradient computation per step along the path; the original authors found 20 to 300 steps were usually enough for the scores to sum to within 5% of the output difference. Explaining long documents, high-resolution images or a large audit sample therefore costs tens to hundreds of forward and backward passes per prediction."
@@ -326,28 +323,23 @@
       ],
       "sample_claims": [
         {
-          "text": "The retinopathy grading model's referral predictions are attributable to lesion regions in the retinal image rather than to imaging artefacts, as shown by Integrated Gradients review of a stratified sample of graded cases",
+          "text": "In at least 95% of correct referrals, visible lesions raise the retinopathy grading model's score more than any other region of the retinal image, such as the optic disc, does.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The attribution scores given to credit analysts for each decision sum, within a stated tolerance, to the difference between the model's score for the applicant and its score for the documented reference applicant",
+          "text": "The reasons shown to credit analysts for each decision include every input that moves the applicant's score by more than 5 points from the lender's reference applicant's score.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The question-answering audit records token attributions for the documented reference and uses low content-word scores to select questions for separate perturbation tests.",
+          "text": "In at least 90% of questions that contain a negation such as 'not', the negation is among the five words that most affect the question-answering assistant's answer.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "None of the identity terms on the fixed list ranks among the five most attributed tokens, against the all-padding baseline, for the moderation classifier's decisions on the non-abusive posts in the audit set",
+          "text": "In at least 98% of non-abusive posts that contain an identity word, such as 'gay' or 'Muslim', that word raises the moderation classifier's abuse score by no more than 5 points out of 100.",
           "domain": "general",
-          "assuranceGoal": "fairness"
-        },
-        {
-          "text": "The loan-screening bias review records the attribution ranks of specified protected-characteristic words in the reviewed statements, relative to documented reference inputs.",
-          "domain": "finance",
           "assuranceGoal": "fairness"
         }
       ]
@@ -369,25 +361,23 @@
         "assurance-goal-category/explainability/explains/feature-importance",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/explainability/property/efficiency",
-        "assurance-goal-category/explainability/visualization-methods/activation-maps",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/bias-diagnosis",
         "applicable-models/requirements/model-internals",
         "data-type/image",
         "evidence-type/visualisation",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/deep-learning",
         "explanatory-scope/local",
         "technique-type/algorithmic",
         "technique-type/visualisation",
         "data-requirements/no-special-requirements",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "expertise-needed/deep-learning"
       ],
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "A hospital imaging team validating a pneumonia detection model on chest X-rays computes gradient saliency for a sample of confirmed cases and checks whether the most sensitive pixels lie over the lungs rather than over tubes, monitoring leads or position markers. They use the result to decide whether the model is ready for a clinical pilot or needs retraining on cleaner images."
+          "description": "A hospital imaging team validating a pneumonia detection model on chest X-rays computes gradient saliency for a sample of confirmed cases. It checks whether the most sensitive pixels lie over the lungs or over tubes, monitoring leads and position markers. Maps that repeatedly highlight the devices prompt the team to investigate and consider retraining on cleaner images. Maps over the lungs are recorded as supporting evidence only and do not by themselves clear the model for a clinical pilot."
         },
         {
           "goal": "Explainability",
@@ -395,7 +385,7 @@
         },
         {
           "goal": "Fairness",
-          "description": "A team studying dataset bias fine-tunes an image classifier to separate doctors from nurses in photographs and finds, on a gender-balanced test set, that it errs far more often for one gender. It then inspects gradient saliency on those errors. Where the most sensitive pixels sit on faces and hair rather than on uniforms or equipment, the model is using appearance linked to gender as a shortcut, so the team rebalances the training photographs and retrains."
+          "description": "A team studying dataset bias finds that a classifier telling doctors from nurses in photos errs far more often for one gender on a gender-balanced test set. It inspects gradient saliency on those errors. Where the most sensitive pixels sit on faces and hair, not uniforms or equipment, the team records evidence of a possible cue linked to gender, not proof that the model relies on it. It covers faces and hair to see if predictions change, then decides whether to rebalance the photos and retrain."
         }
       ],
       "limitations": [
@@ -409,7 +399,10 @@
           "description": "Because only the size of each gradient is kept, the map cannot say whether a pixel supports or counts against the chosen class. Evidence that argues against the prediction looks the same as evidence for it, so a map cannot show that a pixel was used in the way a reviewer assumes."
         },
         {
-          "description": "A high score means the output is sensitive to a small change in that pixel, not that the model relied on it or that removing it would change the decision. Pixel-level scores are scattered and often capture only the most discriminative part of an object (Simonyan et al., 2013), so they rarely outline a whole lesion or object a reviewer can name."
+          "description": "A high score means the output is sensitive to a small change in that pixel, not that the model relied on it or that removing it would change the decision. A map may also capture only the most discriminative part of an object (Simonyan et al., 2013), so it may not outline the whole lesion or object a reviewer is looking for."
+        },
+        {
+          "description": "The method needs the gradient of the class score with respect to the pixels. The reviewer must therefore be able to run the model itself and calculate back through it, and the model must be a neural network or another type for which gradients can be computed. It cannot be used in this form on a classifier available only through a service that returns predictions, which can rule out bought-in systems."
         }
       ],
       "resources": [
@@ -477,26 +470,26 @@
       "related_techniques": [
         "gradient-weighted-class-activation-mapping",
         "integrated-gradients",
-        "sanity-checks-for-saliency-maps"
+        "taylor-decomposition"
       ],
       "sample_claims": [
         {
-          "text": "For the pneumonia model's confirmed cases in the validation sample, gradient saliency places the most sensitive pixels over the lung fields and not over tubes, leads or position markers, in at least the proportion of cases the acceptance criteria set",
+          "text": "On at least 95% of X-rays of confirmed pneumonia, the pneumonia model's score is more sensitive to the average lung pixel than to the average pixel on a tube, lead or position marker.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The plant disease classifier's gradient saliency maps for its misclassified field photographs show sensitivity concentrated on the leaf area and not on soil, trays or hands in the frame",
+          "text": "When the plant disease classifier misreads a photograph, soil, trays and hands contain no more than 20 of the 100 pixels to which its score is most sensitive.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Gradient saliency maps used as evidence for this classifier were repeated on models retrained with different random seeds, and the sensitive regions agree across runs above the stated threshold",
+          "text": "In at least 90% of pictures, the object to which the image classifier's score is most sensitive stays the same when the model is retrained from a different random start.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "On the audit images, the retrained doctor-versus-nurse classifier's gradient saliency maps place the most sensitive pixels on uniforms and equipment rather than on faces and hair, the cue found on its errors before the training photographs were rebalanced",
+          "text": "Pixel for pixel, the doctor-versus-nurse image classifier's score is at most half as sensitive to small changes in faces and hair as to small changes in clothing and medical equipment.",
           "domain": "general",
           "assuranceGoal": "fairness"
         }
@@ -505,7 +498,7 @@
     {
       "slug": "gradient-weighted-class-activation-mapping",
       "name": "Gradient-weighted Class Activation Mapping",
-      "description": "Grad-CAM (Gradient-weighted Class Activation Mapping) draws a heatmap over an image showing which regions most raise a convolutional neural network's score for a chosen class, which need not be the one the model predicted. The last convolutional layer produces a stack of feature maps, each a coarse grid recording where one learned pattern appears. Grad-CAM takes the gradient of the class score with respect to each map (how much the score changes as that map's values change), averages it to give the map a weight, and adds the weighted maps together. It keeps only the positive values, so the result marks regions that count in favour of the class, then enlarges the coarse grid to the image's size and lays it over the image, so the output shows broad regions rather than pixels. In a bias-diagnosis use, the maps are laid over the errors of a classifier already known to err more for one group, to see which image region the model relies on; the group-wise errors and the training-data counts come from separate checks.",
+      "description": "Grad-CAM (Gradient-weighted Class Activation Mapping) draws a heatmap over an image showing which regions most raise a model's score for a chosen class, which need not be the one the model predicted. It was designed for convolutional neural networks, image models that scan a picture with small learned filters and whose last convolutional layer produces feature maps, coarse grids that each record where one learned pattern appears. Grad-CAM weights each map by the average gradient of the class score with respect to it (how much the score changes as the map's values change), adds the weighted maps together and keeps only the positive values, so the result marks regions that count in favour of the class. The grid is then enlarged to the image's size, so the output shows broad regions rather than pixels. In a bias-diagnosis use, the maps are laid over the errors of a classifier already known to err more for some groups, to see which image regions raised the wrong class's score; the group-wise errors and the training-data counts come from separate checks.",
       "assurance_goals": [
         "Explainability",
         "Fairness"
@@ -514,7 +507,6 @@
         "applicable-models/architecture/neural-networks/convolutional",
         "applicable-models/requirements/architecture-specific",
         "applicable-models/requirements/gradient-access",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/attribution-methods/gradient-based",
         "assurance-goal-category/explainability/explains/feature-importance",
@@ -525,17 +517,16 @@
         "assurance-goal-category/explainability/visualization-methods/activation-maps",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/bias-diagnosis",
-        "applicable-models/requirements/model-internals",
         "data-type/image",
         "evidence-type/visualisation",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/deep-learning",
         "explanatory-scope/local",
         "lifecycle-stage/model-development",
         "technique-type/algorithmic",
         "technique-type/visualisation",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "data-requirements/no-special-requirements"
+        "data-requirements/no-special-requirements",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/deep-learning"
       ],
       "example_use_cases": [
         {
@@ -548,12 +539,12 @@
         },
         {
           "goal": "Fairness",
-          "description": "A team studying dataset bias fine-tunes an image classifier to separate doctors from nurses in photographs and finds, on a gender-balanced test set, that it errs far more often for one gender. It overlays Grad-CAM on those errors: heat on faces and hairstyles rather than on uniforms or equipment shows the model has learned a gender shortcut, and a count of the training photographs by gender shows why. The team rebalances the photographs, retrains and checks that the heat moves."
+          "description": "A team fine-tunes an image classifier to tell doctors from nurses. On a gender-balanced test set it often labels female doctors as nurses and male nurses as doctors. Grad-CAM on those errors puts the heat on faces and hair, not on uniforms or equipment, which points to a gender shortcut. A count of the training photographs supports this: most doctors are men and most nurses are women. The team rebalances the photographs, retrains, then checks that the errors fall and the heat moves."
         }
       ],
       "limitations": [
         {
-          "description": "Needs the network's gradients and its last convolutional feature maps, so it cannot be run on a model reached only through an API, or on architectures without convolutional layers. The user must also choose which layer to use, and the paper reports that maps become progressively worse for earlier layers (Selvaraju et al., Sec 3)."
+          "description": "Needs the network's gradients and internal feature maps, so it cannot be run on a model reached only through an API. It was designed for networks with convolutional layers. Software such as pytorch-grad-cam adapts it to vision transformers by reshaping a layer's output into a grid, which goes beyond what the original paper tested. The user must also choose the layer, and the paper reports that maps become progressively worse for earlier layers (Selvaraju et al., Sec 3)."
         },
         {
           "description": "The map has the resolution of the last convolutional layer (14 by 14 for VGG-16 and AlexNet), then is enlarged to the image. Small or irregular findings, such as a few-millimetre lesion or a thin sign pole, fall inside one or two cells, so the overlay cannot show whether the model attended to the finding or to its surroundings."
@@ -562,7 +553,7 @@
           "description": "In a chest X-ray benchmark Grad-CAM generally located pathologies better than six other saliency methods but worse than radiologists, with the largest gap for small, complex-shaped findings, and it located them better when the model was confident (Saporta et al., 2022). The overlays are least reliable for the uncertain, hard cases where a reviewer most wants an explanation."
         },
         {
-          "description": "A bright region means features there raise the class score under a local linear approximation, not that the model relied on them. In the paper's own check, Grad-CAM's ranking of image patches agreed only moderately with occlusion, which masks patches and re-scores the image (rank correlation 0.254, Sec 5.3). The ReLU also hides regions that count against the class."
+          "description": "A bright region means that the patterns found there would raise the class score if they became very slightly stronger. It does not mean the model relied on them, since the score might hold up if the region were hidden. In the paper's own check, Grad-CAM's ranking of image patches agreed only weakly with hiding each patch and re-scoring (rank correlation 0.254, where 1 is full agreement, Sec 5.3), though better than three other methods. Regions that count against the class are not shown."
         }
       ],
       "resources": [
@@ -663,27 +654,27 @@
       "acronym": "Grad-CAM",
       "related_techniques": [
         "gradient-saliency",
-        "attention-weight-analysis",
-        "integrated-gradients"
+        "integrated-gradients",
+        "concept-activation-vectors"
       ],
       "sample_claims": [
         {
-          "text": "For the melanoma classifier's validation images, the Grad-CAM region for the predicted class overlaps the clinician-drawn lesion outline in at least the proportion of cases set in the acceptance criteria",
+          "text": "In at least 95% of melanoma images, the area that counts most towards the melanoma classifier's score lies on the lesion and not on clear skin, a ruler or a pen mark.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "For the traffic sign recogniser's misclassified test images, the Grad-CAM region falls on the sign face and not the background in all but a reported fraction of cases, and each remaining case has been reviewed",
+          "text": "For at least 90% of signs, the part of the sign that most supports the traffic sign recogniser's answer is the same by day and by night.",
           "domain": "autonomous systems",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The land-cover classifier's Grad-CAM region for each class in the labelled satellite tiles falls on the matching surface type and not on shadows or neighbouring land",
+          "text": "In at least 90% of satellite tiles that show both forest and open water, the land-cover classifier's forest score and water score are raised most by different areas of the tile.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "On the audit images, the retrained doctor-versus-nurse classifier's Grad-CAM regions fall on uniforms and equipment rather than on faces and hair, the cue found on its errors before the training photographs were rebalanced",
+          "text": "Faces and hair supply no more than 10% of the support for either job in the doctor-versus-nurse image classifier's score.",
           "domain": "general",
           "assuranceGoal": "fairness"
         }
@@ -692,7 +683,7 @@
     {
       "slug": "influence-functions",
       "name": "Influence Functions",
-      "description": "Influence functions estimate which training examples most affected a model's prediction on a particular test example. For each training example, they estimate how much the model's loss on the test example would change if that example counted slightly more or slightly less, which approximates removing it and retraining without actually doing so. The estimate combines the gradient of the loss at the test and training points with the Hessian (the matrix of second derivatives, which describes the curvature of the training loss). The output ranks training examples as helpful or harmful for that prediction; because the theory assumes a smooth, convex loss, for deep networks the ranking is approximate, pointing to examples worth inspecting for mislabelled or unrepresentative cases rather than proving why the model erred. In a bias-diagnosis use, the rejections of a group already known from a separate check to be rejected more often are explained one by one, to find the training records that drive them.",
+      "description": "Influence functions estimate which training examples most affected a model's prediction on a particular test example, without retraining the model. For each training example, they estimate how much the model's loss (its measure of error) on the test example would change if that training example counted slightly more or slightly less, which approximates the effect of removing it. The estimate combines the gradient (slope) of the loss at the test and training points with the Hessian (the matrix of second derivatives, which describes the curvature of the training loss), and the output ranks training examples as helpful or harmful for that prediction. The theory assumes a smooth, bowl-shaped ('convex') loss with a single lowest point, as in logistic regression but not in deep networks, where the ranking is less certain; in either case it points to examples worth inspecting, such as mislabelled or unrepresentative ones, and does not prove why the model erred. In a bias-diagnosis use, the rejections of a group already known from a separate check to be rejected more often are explained one by one, to find the training records that drive them.",
       "assurance_goals": [
         "Explainability",
         "Fairness"
@@ -705,10 +696,7 @@
         "applicable-models/requirements/differentiable",
         "applicable-models/requirements/gradient-access",
         "data-requirements/access-to-training-data",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
-        "assurance-goal-category/explainability/attribution-methods/gradient-based",
-        "assurance-goal-category/explainability/explains/causal-pathways",
         "assurance-goal-category/explainability/explains/data-patterns",
         "assurance-goal-category/explainability/instance-based/influence-analysis",
         "assurance-goal-category/explainability/property/causality",
@@ -717,11 +705,13 @@
         "assurance-goal-category/fairness/bias-diagnosis",
         "data-type/any",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/local",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/deep-learning",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
@@ -742,13 +732,16 @@
           "description": "Exact influence needs the inverse of the Hessian, which is out of reach for networks with millions of parameters. Implementations approximate it with Hessian-vector products or block-diagonal and low-rank forms, which still costs extra passes over the training data for every prediction explained and adds error. Plan to explain a sample of decisions, not all of them."
         },
         {
-          "description": "Needs the full training set, the loss function and parameters at or near a minimum of the training loss. A model delivered as an API or a finished file, or trained on data the assessor cannot see, cannot be examined. For models that are early-stopped or not trained to a minimum, the paper adds a damping term to the Hessian, one more setting that can change the ranking."
+          "description": "Needs the full training set, the loss function, and a model trained until its error on the training data had all but stopped falling (parameters at or near a minimum of the training loss). A model available only through an API, or supplied without its training data, cannot be examined. If training stopped earlier, the original paper adds a stabilising 'damping' term to the Hessian, one more setting that can change the ranking."
         },
         {
-          "description": "The derivation assumes a convex, twice-differentiable loss. On a non-convex CNN the paper still found a 0.86 correlation with actual retraining, but a larger study found estimates often erroneous for deeper networks and dependent on architecture, weight decay and the test point (Basu et al., 2020). Check the estimates against real retraining on a few examples before relying on them."
+          "description": "The derivation assumes a convex, twice-differentiable loss. On a very small non-convex image network (a CNN with 2,616 parameters) the paper still found a 0.86 correlation with actual retraining, but a larger study found estimates often erroneous for deeper networks and dependent on architecture, weight decay and the test point (Basu et al., 2020). Check the estimates against real retraining on a few examples before relying on them."
         },
         {
           "description": "Losses with kinks, such as the hinge loss of a support vector machine, break the method. In the paper, influence computed on the unsmoothed hinge loss considerably overestimated the effect of removal, and a smooth approximation of the loss was needed. Check that the loss is smooth for the model in hand, or smooth it for the calculation."
+        },
+        {
+          "description": "Each score estimates the effect of changing one training record slightly, but removing a whole group of records can change the model far more. In tests on logistic regression, a simple type of classifier, Koh et al. (2019) found that predicted group effects mostly ranked groups in the right order but had large errors and tended to understate the real effect. Retrain without the group before claiming that its removal fixes a problem."
         }
       ],
       "resources": [
@@ -763,14 +756,12 @@
           "title": "influence-release (kohpangwei/influence-release)",
           "url": "https://github.com/kohpangwei/influence-release",
           "source_type": "software_package",
-          "publication_date": "2026-08-29T16:45:24Z",
           "citationKey": "kohpangweiInfluencereleaseKohpangweiInfluencerelease2026"
         },
         {
           "title": "Kronfluence (pomonam/kronfluence)",
           "url": "https://github.com/pomonam/kronfluence",
           "source_type": "software_package",
-          "publication_date": "2026-10-01T19:38:07Z",
           "citationKey": "baeKronfluencePomonamKronfluence2026",
           "abstract": "Influence Functions with (Eigenvalue-corrected) Kronecker-Factored Approximate Curvature"
         },
@@ -810,26 +801,27 @@
       "complexity_rating": 5,
       "computational_cost_rating": 5,
       "related_techniques": [
-        "integrated-gradients"
+        "integrated-gradients",
+        "shapley-additive-explanations"
       ],
       "sample_claims": [
         {
-          "text": "The training records most influential for the readmission model's errors on paediatric patients have been identified with influence functions and reviewed by a clinical data steward",
+          "text": "For at least 90% of the readmission model's predictions for children, most of the ten training records with the most influence are records of children.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "No training record among the ten most influential for any audited declined application is a known data-entry or labelling error",
+          "text": "For at least 95% of the loan applications declined this year, all ten training records with the most influence on the decision match the original loan files.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "For each false positive in the spam filter's audit sample, the ten most influential training emails were reviewed and the cause of the error, mislabelled or unrepresentative training data, was recorded",
+          "text": "For at least 95% of the spam filter's decisions, no single sender's emails make up more than three of the ten training emails with the most influence.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The training records most influential for the audited protected-group rejections were reviewed, and none comes from underwriting rules since withdrawn or from branches with a documented bias",
+          "text": "For at least 99% of the lending model's rejections, none of the 100 training records with the most influence is a past decision that the lender's audit found to be discriminatory.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         }
@@ -848,8 +840,6 @@
         "applicable-models/architecture/neural-networks/transformer",
         "applicable-models/architecture/neural-networks/transformer/llm",
         "applicable-models/paradigm/generative",
-        "applicable-models/requirements/model-internals",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/causal-analysis/mediation-analysis",
         "assurance-goal-category/explainability/explains/causal-pathways",
@@ -864,18 +854,18 @@
         "evidence-type/causal-analysis",
         "explanatory-scope/global",
         "explanatory-scope/local",
-        "expertise-needed/causal-inference",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/deep-learning",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "technique-type/algorithmic",
-        "data-requirements/no-special-requirements"
+        "applicable-models/requirements/model-internals",
+        "data-requirements/test-scenarios",
+        "expertise-needed/deep-learning",
+        "expertise-needed/causal-inference"
       ],
       "example_use_cases": [
         {
           "goal": "Safety",
-          "description": "A safety team finds that a language model gives unsafe medical advice when a request is phrased as an instruction rather than a question. They compare outputs for the two phrasings and use mediation analysis to find which attention heads carry most of the shift in the probability of the unsafe reply, so a fix can target those heads and the analysis can be rerun to check it worked."
+          "description": "A safety team finds that a language model gives unsafe medical advice when a request is phrased as an instruction rather than a question. They write matched pairs of requests, one in each phrasing and equal in length, and use mediation analysis to find which attention heads carry most of the shift in the probability of the unsafe reply, so a fix can target those heads and the analysis can be rerun to check it worked."
         },
         {
           "goal": "Explainability",
@@ -888,10 +878,10 @@
       ],
       "limitations": [
         {
-          "description": "Needs white-box access and knowledge of the architecture. The analyst must read and overwrite activations at chosen points inside the model, so it cannot be used on a model offered only through an API, and a poorly chosen intervention point can give misleading conclusions."
+          "description": "Needs white-box access and knowledge of the architecture. The analyst must read and overwrite activations at chosen points inside the model, so it cannot be used on a model offered only through an API, and a poorly chosen point can mislead. Each copied activation needs a matching position in the other input. This is simplest when both have the same number of tokens (words or word pieces), so match reworded prompts in length, or decide which positions correspond."
         },
         {
-          "description": "Conclusions hold for the contrast tested. Swapping 'nurse' for 'man' and tracking one probability ratio tests a single contrast, and a different prompt set or outcome measure can point to different components. Effects also differ between models: larger GPT-2 models showed larger effects, and masked language models matched less well."
+          "description": "Conclusions hold for the contrast tested. Swapping 'nurse' for 'man' and tracking one probability ratio tests a single contrast, and a different prompt set or outcome measure can point to different components. Effects also differ between models. In Vig et al. the overall effect mostly rose with GPT-2 model size on sentences that test who a pronoun refers to, but not reliably on prompts that swap an occupation word, so the analysis has to be rerun for each model."
         },
         {
           "description": "Every component and every prompt needs its own forward passes, so testing all the neurons or heads of a large model on many prompts is expensive. Analysts often test a subset or groups of components, which can miss effects elsewhere in the network."
@@ -900,7 +890,7 @@
           "description": "Single-component effects do not simply add up. Vig et al. found that intervening on all neurons together produced an effect far larger than the sum of the single-neuron effects, so ranking components one at a time can understate or misplace where a behaviour is carried."
         },
         {
-          "description": "The split into direct and indirect effects is not guaranteed to be exact. In a non-linear network the total effect need not equal their sum, and Vig et al. report only an approximate match for GPT-2, so the split should be checked rather than assumed."
+          "description": "The split into direct and indirect effects is not guaranteed to be exact. In a non-linear network the total effect (the full shift in the output when the input is changed and no component is held fixed) need not equal their sum. Vig et al. report only an approximate match for GPT-2, so the split should be checked rather than assumed."
         }
       ],
       "resources": [
@@ -914,7 +904,6 @@
           "title": "pyvene: A Library for Understanding and Improving PyTorch Models via Interventions",
           "url": "https://github.com/stanfordnlp/pyvene",
           "source_type": "software_package",
-          "publication_date": "2026-10-05T22:52:40Z",
           "citationKey": "PyveneLibraryUnderstanding2026",
           "abstract": "Stanford NLP Python library for understanding and improving PyTorch models via interventions"
         },
@@ -922,7 +911,6 @@
           "title": "CausalMediationAnalysis (code for Vig et al. 2020)",
           "url": "https://github.com/sebastianGehrmann/CausalMediationAnalysis",
           "source_type": "software_package",
-          "publication_date": "2026-07-15T15:19:41Z",
           "citationKey": "gehrmannCausalMediationAnalysisCodeVig2026",
           "abstract": "Code for the paper \"Causal Mediation Analysis for Interpreting Neural NLP: The Case of Gender Bias\""
         },
@@ -985,32 +973,33 @@
       "complexity_rating": 5,
       "computational_cost_rating": 4,
       "related_techniques": [
+        "attention-weight-analysis",
         "sparse-autoencoder-feature-analysis",
-        "attention-weight-analysis"
+        "chain-of-thought-faithfulness-evaluation"
       ],
       "sample_claims": [
         {
-          "text": "On the tested prompts, most of the effect of the input change on the language model's output is carried by a small number of attention heads, each with a measured indirect effect.",
+          "text": "When a true-or-false statement is negated, ten of the language model's attention heads carry at least 70% of the resulting change in the probability it gives to 'true'.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The model's subject-verb agreement behaviour is carried by identifiable neurons that are reused across sentences of similar structure.",
+          "text": "Of the 20 neurons that do most to make the language model's verbs agree with their subjects in statements, at least 15 are also among the top 20 in questions.",
           "domain": "language technology",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "For the recruitment drafting model, the shift in the probability ratio between 'he' and 'she' caused by replacing an occupation word with a gendered one is traced to named neurons, with the indirect effect of each and the remaining direct effect reported, and the finding is reproduced on held-out occupation prompts.",
+          "text": "The live recruitment drafting model, which holds 40 neurons linked to gender bias at fixed values, changes its odds of 'he' over 'she' by no more than 10% when a prompt's occupation changes.",
           "domain": "employment",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The shift in the probability of the unsafe reply caused by the instruction phrasing is mediated mainly by identified components, and the finding is reproduced on held-out prompts.",
+          "text": "When the attention heads watched by the runtime monitor are stopped from responding to role-play wording, the effect of that wording on the rate of safety-policy breaches falls by at least 80%.",
           "domain": "generative AI",
           "assuranceGoal": "safety"
         },
         {
-          "text": "After mitigation is applied to the components identified as carrying the unsafe behaviour, rerunning the same analysis shows a reduced indirect effect.",
+          "text": "The safety update cuts by at least 90% the increase in safety-policy breaches that role-play wording causes through the assistant's attention heads.",
           "domain": "generative AI",
           "assuranceGoal": "safety"
         }
@@ -1019,7 +1008,7 @@
     {
       "slug": "concept-activation-vectors",
       "name": "Concept Activation Vectors",
-      "description": "A concept activation vector (CAV) is a direction inside a neural network that stands for a human idea such as 'stripes'. The analyst supplies example inputs showing the concept and random counter-examples, and trains a simple linear classifier to separate the network's activations (the values a chosen layer produces) for the two sets. The CAV is the direction at right angles to that classifier's dividing boundary, pointing towards the concept examples. Testing with CAVs (TCAV) then reports, for one output class, the share of its inputs whose class score would rise if the activations moved in the concept's direction, and repeating this with many random counter-example sets and applying a significance test guards against a meaningless direction. Concept sets built from examples of a protected characteristic, such as gender or ethnicity, turn the test into a check of whether a class is sensitive to that characteristic, as the original paper demonstrates.",
+      "description": "A concept activation vector (CAV) represents a human idea, such as 'stripes', as a direction in a neural network's internal values, to test how sensitive the network's predictions are to that idea. The analyst collects inputs that show the concept and random ones for comparison, and treats each input's activations (its values at one chosen layer, or stage, of the network) as a point in space; a linear classifier finds the flat boundary that best separates the two groups, and the CAV points straight across it towards the concept. Testing with CAVs (TCAV) then uses gradients (how the output responds to small changes) to score an output class: the share of its inputs whose class score would rise if their activations moved in that direction. Even random examples produce a direction, so the analyst repeats this with many random sets and tests whether the TCAV score differs by more than chance from 0.5, the value that means no consistent effect. The method needs the network's activations and gradients but no retraining, and concept sets showing a protected characteristic, such as gender, test whether a class is sensitive to it.",
       "assurance_goals": [
         "Explainability",
         "Fairness",
@@ -1028,12 +1017,8 @@
       "tags": [
         "applicable-models/architecture/neural-networks",
         "applicable-models/requirements/gradient-access",
-        "applicable-models/requirements/model-internals",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
-        "assurance-goal-category/explainability/explains/causal-pathways",
         "assurance-goal-category/explainability/explains/internal-mechanisms",
-        "assurance-goal-category/explainability/property/causality",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/explainability/representation-analysis/concept-identification",
         "assurance-goal-category/fairness",
@@ -1042,23 +1027,23 @@
         "assurance-goal-category/transparency/decision-reasons",
         "data-type/any",
         "evidence-type/quantitative-metric",
-        "expertise-needed/domain-expertise",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/global",
-        "explanatory-scope/local",
         "technique-type/algorithmic",
         "data-requirements/labelled-data",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/deep-learning",
+        "expertise-needed/domain-expertise"
       ],
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "Auditing a medical imaging model to check whether its chest X-ray classifications are sensitive to diagnostic concepts (like 'tumour characteristics') or to irrelevant ones (like 'scanner type' or 'patient positioning'), so the clinical team can judge whether the model relies on medically relevant information."
+          "description": "Auditing a medical imaging model to check whether its chest X-ray classifications are sensitive to diagnostic concepts (like 'tumour characteristics') or to irrelevant ones (like 'scanner type' or 'patient positioning'). The clinical team can then see which of the tested concepts the predictions respond to, and decide whether the model needs further checks before use."
         },
         {
           "goal": "Fairness",
-          "description": "A team auditing an image classifier used for content tagging builds concept sets from photographs of people of different ethnicities and genders, with random photographs as the comparison, and tests each output class for significant sensitivity to those concepts, as the original paper did. Classes with significant sensitivity to an ethnicity or gender concept are listed for retraining with balanced data; a low score is not taken as clearance."
+          "description": "A team auditing an image classifier used for content tagging builds concept sets from photographs of people of different ethnicities and genders. Like the original paper, it compares each group's set with the other groups' sets and not with random photographs. This makes the test less likely to pick up just the presence of a person. Output classes with significant sensitivity are listed for retraining with balanced data; a class with no significant result is not treated as cleared."
         },
         {
           "goal": "Transparency",
@@ -1076,10 +1061,10 @@
           "description": "Results depend heavily on which layer is examined, because layers capture different levels of abstraction. A concept can be invisible at one layer and strong at another, so a single-layer result should not be generalised."
         },
         {
-          "description": "The significance test trains hundreds of classifiers per concept and layer (the paper uses about 500), so cost multiplies with the number of concepts and layers tested. FastCAV, a 2025 preprint, reports speed-ups of up to 63.6 times."
+          "description": "The significance test trains hundreds of classifiers per concept and layer (the original paper typically uses 500), so cost multiplies with the number of concepts and layers tested. FastCAV, a method published at the ICML 2025 machine learning conference, computes the vectors faster: its authors report speed-ups of 46.4 times on average and up to 63.6 times."
         },
         {
-          "description": "Scores are class-level and describe sensitivity, not cause. A TCAV score is the share of a class's inputs whose score rises along the concept direction, so it does not explain an individual decision, and a high score does not show that the concept causes the prediction."
+          "description": "Scores are class-level and describe sensitivity, not cause. The standard TCAV score is the share of a class's inputs whose class score would rise along the concept direction. It ignores how large each rise is, so a high score can come from a weak effect. It does not explain an individual decision, and it does not show that the concept causes the prediction or is the main thing the model uses."
         }
       ],
       "resources": [
@@ -1094,7 +1079,6 @@
           "title": "tcav (official TCAV implementation)",
           "url": "https://github.com/tensorflow/tcav",
           "source_type": "software_package",
-          "publication_date": "2026-09-28T08:39:23Z",
           "citationKey": "TcavOfficialTCAV2026",
           "abstract": "Code for the TCAV ML interpretability project"
         },
@@ -1108,7 +1092,7 @@
         },
         {
           "title": "FastCAV: Efficient Computation of Concept Activation Vectors for Explaining Deep Neural Networks",
-          "url": "http://arxiv.org/abs/2505.17883v1",
+          "url": "https://proceedings.mlr.press/v267/schmalwasser25a.html",
           "source_type": "technical_paper",
           "authors": [
             "Laines Schmalwasser",
@@ -1165,10 +1149,10 @@
           "url": "https://doi.org/10.1016/j.compbiomed.2020.103865",
           "source_type": "application_paper",
           "authors": [
-            "Graziani M.",
-            "Andrearczyk V.",
-            "Marchand-Maillet S.",
-            "Müller H."
+            "M. Graziani",
+            "V. Andrearczyk",
+            "S. Marchand-Maillet",
+            "H. Müller"
           ],
           "publication_date": "2020-8",
           "citationKey": "m.ConceptAttributionExplaining2020",
@@ -1180,27 +1164,27 @@
       "acronym": "CAVs",
       "related_techniques": [
         "neuron-activation-analysis",
-        "sparse-autoencoder-feature-analysis",
-        "gradient-weighted-class-activation-mapping"
+        "gradient-weighted-class-activation-mapping",
+        "gradient-saliency"
       ],
       "sample_claims": [
         {
-          "text": "The chest X-ray classifier's 'pneumonia' predictions are significantly sensitive to clinically recognised findings and not significantly sensitive to scanner type or patient positioning, at the layers tested.",
+          "text": "In each of the chest X-ray classifier's last three layers, strengthening signs of lung opacity raises the pneumonia score in more of the pneumonia images than strengthening a visual pattern picked at random does.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The content-tagging classifier's TCAV scores for the ethnicity and gender concept sets are recorded for every output class at the tested layers, and the classes with significant sensitivity are listed for review.",
+          "text": "For every occupation tag, strengthening signs of a woman in the content-tagging classifier's middle layers raises the tag's score in between 45% and 55% of the images of that occupation.",
           "domain": "general",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The traffic-sign classifier's sensitivity to graffiti, snow cover and glare concepts is documented with significance-tested TCAV scores for each sign class the approval authority has requested.",
+          "text": "The traffic-sign classifier's documentation names every sign type whose score falls in at least 80% of its images when the visual pattern of snow cover is strengthened in the network's middle layers.",
           "domain": "autonomous systems",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The object recogniser's class predictions depend mainly on concepts that domain experts regard as meaningful for that class, such as shape and texture, rather than on background concepts.",
+          "text": "Strengthening the visual pattern of a hull in the object recogniser's middle layers raises the 'boat' score in at least 1.5 times as many boat images as strengthening the pattern of open water does.",
           "domain": "general",
           "assuranceGoal": "explainability"
         }

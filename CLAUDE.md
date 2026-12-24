@@ -19,6 +19,9 @@ pnpm lint
 # Format
 pnpm format
 
+# Write the public Zotero export from tmp/zotero-resources.json
+pnpm clean-zotero
+
 # Data Generation (runs automatically in prebuild)
 pnpm generate-data
 pnpm generate-sitemap
@@ -33,7 +36,7 @@ NODE_ENV=production pnpm build
 
 - **Source:** `/public/data/techniques.json` (ground truth)
 - **Generated:** ~280+ JSON files for optimal performance
-- **Structure:** 8 assurance goals, 162 techniques, generated filter files for
+- **Structure:** 8 assurance goals, 183 techniques, generated filter files for
   every tag
 
 ### Tech Stack

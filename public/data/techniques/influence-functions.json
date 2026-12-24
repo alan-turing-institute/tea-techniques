@@ -1,7 +1,7 @@
 {
   "slug": "influence-functions",
   "name": "Influence Functions",
-  "description": "Influence functions estimate which training examples most affected a model's prediction on a particular test example. For each training example, they estimate how much the model's loss on the test example would change if that example counted slightly more or slightly less, which approximates removing it and retraining without actually doing so. The estimate combines the gradient of the loss at the test and training points with the Hessian (the matrix of second derivatives, which describes the curvature of the training loss). The output ranks training examples as helpful or harmful for that prediction; because the theory assumes a smooth, convex loss, for deep networks the ranking is approximate, pointing to examples worth inspecting for mislabelled or unrepresentative cases rather than proving why the model erred. In a bias-diagnosis use, the rejections of a group already known from a separate check to be rejected more often are explained one by one, to find the training records that drive them.",
+  "description": "Influence functions estimate which training examples most affected a model's prediction on a particular test example, without retraining the model. For each training example, they estimate how much the model's loss (its measure of error) on the test example would change if that training example counted slightly more or slightly less, which approximates the effect of removing it. The estimate combines the gradient (slope) of the loss at the test and training points with the Hessian (the matrix of second derivatives, which describes the curvature of the training loss), and the output ranks training examples as helpful or harmful for that prediction. The theory assumes a smooth, bowl-shaped ('convex') loss with a single lowest point, as in logistic regression but not in deep networks, where the ranking is less certain; in either case it points to examples worth inspecting, such as mislabelled or unrepresentative ones, and does not prove why the model erred. In a bias-diagnosis use, the rejections of a group already known from a separate check to be rejected more often are explained one by one, to find the training records that drive them.",
   "assurance_goals": [
     "Explainability",
     "Fairness"
@@ -14,10 +14,7 @@
     "applicable-models/requirements/differentiable",
     "applicable-models/requirements/gradient-access",
     "data-requirements/access-to-training-data",
-    "applicable-models/requirements/white-box",
     "assurance-goal-category/explainability",
-    "assurance-goal-category/explainability/attribution-methods/gradient-based",
-    "assurance-goal-category/explainability/explains/causal-pathways",
     "assurance-goal-category/explainability/explains/data-patterns",
     "assurance-goal-category/explainability/instance-based/influence-analysis",
     "assurance-goal-category/explainability/property/causality",
@@ -26,11 +23,13 @@
     "assurance-goal-category/fairness/bias-diagnosis",
     "data-type/any",
     "evidence-type/quantitative-metric",
-    "expertise-needed/ml-engineering",
     "explanatory-scope/local",
     "technique-type/algorithmic",
     "lifecycle-stage/model-development",
-    "lifecycle-stage/model-development/model-testing-and-validation"
+    "lifecycle-stage/model-development/model-testing-and-validation",
+    "applicable-models/requirements/model-internals",
+    "expertise-needed/deep-learning",
+    "expertise-needed/statistics"
   ],
   "example_use_cases": [
     {
@@ -51,13 +50,16 @@
       "description": "Exact influence needs the inverse of the Hessian, which is out of reach for networks with millions of parameters. Implementations approximate it with Hessian-vector products or block-diagonal and low-rank forms, which still costs extra passes over the training data for every prediction explained and adds error. Plan to explain a sample of decisions, not all of them."
     },
     {
-      "description": "Needs the full training set, the loss function and parameters at or near a minimum of the training loss. A model delivered as an API or a finished file, or trained on data the assessor cannot see, cannot be examined. For models that are early-stopped or not trained to a minimum, the paper adds a damping term to the Hessian, one more setting that can change the ranking."
+      "description": "Needs the full training set, the loss function, and a model trained until its error on the training data had all but stopped falling (parameters at or near a minimum of the training loss). A model available only through an API, or supplied without its training data, cannot be examined. If training stopped earlier, the original paper adds a stabilising 'damping' term to the Hessian, one more setting that can change the ranking."
     },
     {
-      "description": "The derivation assumes a convex, twice-differentiable loss. On a non-convex CNN the paper still found a 0.86 correlation with actual retraining, but a larger study found estimates often erroneous for deeper networks and dependent on architecture, weight decay and the test point (Basu et al., 2020). Check the estimates against real retraining on a few examples before relying on them."
+      "description": "The derivation assumes a convex, twice-differentiable loss. On a very small non-convex image network (a CNN with 2,616 parameters) the paper still found a 0.86 correlation with actual retraining, but a larger study found estimates often erroneous for deeper networks and dependent on architecture, weight decay and the test point (Basu et al., 2020). Check the estimates against real retraining on a few examples before relying on them."
     },
     {
       "description": "Losses with kinks, such as the hinge loss of a support vector machine, break the method. In the paper, influence computed on the unsmoothed hinge loss considerably overestimated the effect of removal, and a smooth approximation of the loss was needed. Check that the loss is smooth for the model in hand, or smooth it for the calculation."
+    },
+    {
+      "description": "Each score estimates the effect of changing one training record slightly, but removing a whole group of records can change the model far more. In tests on logistic regression, a simple type of classifier, Koh et al. (2019) found that predicted group effects mostly ranked groups in the right order but had large errors and tended to understate the real effect. Retrain without the group before claiming that its removal fixes a problem."
     }
   ],
   "resources": [
@@ -72,14 +74,12 @@
       "title": "influence-release (kohpangwei/influence-release)",
       "url": "https://github.com/kohpangwei/influence-release",
       "source_type": "software_package",
-      "publication_date": "2026-08-29T16:45:24Z",
       "citationKey": "kohpangweiInfluencereleaseKohpangweiInfluencerelease2026"
     },
     {
       "title": "Kronfluence (pomonam/kronfluence)",
       "url": "https://github.com/pomonam/kronfluence",
       "source_type": "software_package",
-      "publication_date": "2026-10-01T19:38:07Z",
       "citationKey": "baeKronfluencePomonamKronfluence2026",
       "abstract": "Influence Functions with (Eigenvalue-corrected) Kronecker-Factored Approximate Curvature"
     },
@@ -119,26 +119,27 @@
   "complexity_rating": 5,
   "computational_cost_rating": 5,
   "related_techniques": [
-    "integrated-gradients"
+    "integrated-gradients",
+    "shapley-additive-explanations"
   ],
   "sample_claims": [
     {
-      "text": "The training records most influential for the readmission model's errors on paediatric patients have been identified with influence functions and reviewed by a clinical data steward",
+      "text": "For at least 90% of the readmission model's predictions for children, most of the ten training records with the most influence are records of children.",
       "domain": "healthcare",
       "assuranceGoal": "explainability"
     },
     {
-      "text": "No training record among the ten most influential for any audited declined application is a known data-entry or labelling error",
+      "text": "For at least 95% of the loan applications declined this year, all ten training records with the most influence on the decision match the original loan files.",
       "domain": "finance",
       "assuranceGoal": "explainability"
     },
     {
-      "text": "For each false positive in the spam filter's audit sample, the ten most influential training emails were reviewed and the cause of the error, mislabelled or unrepresentative training data, was recorded",
+      "text": "For at least 95% of the spam filter's decisions, no single sender's emails make up more than three of the ten training emails with the most influence.",
       "domain": "general",
       "assuranceGoal": "explainability"
     },
     {
-      "text": "The training records most influential for the audited protected-group rejections were reviewed, and none comes from underwriting rules since withdrawn or from branches with a documented bias",
+      "text": "For at least 99% of the lending model's rejections, none of the 100 training records with the most influence is a past decision that the lender's audit found to be discriminatory.",
       "domain": "finance",
       "assuranceGoal": "fairness"
     }

@@ -1,7 +1,7 @@
 {
   "slug": "training-data-extraction-testing",
   "name": "Training Data Extraction Testing",
-  "description": "Training data extraction testing measures how much of its training text a generative language model reproduces word for word when it is sampled, without the tester supplying any training record to look for. It differs from membership inference testing, which starts from a candidate record and asks only whether that record was used in training, and from canary exposure testing, which needs secrets planted before training. The tester prompts the model with empty prompts or a few words taken from public text, generates a large volume of output (from tens of millions to billions of tokens) with the sampling settings the deployed system uses, and checks it against the training corpus: any span of at least a fixed length, such as 50 tokens, found verbatim in an index of the corpus, and not low-entropy filler such as repeated characters or lists of numbers, counts as extracted, and personal data is checked by tagging names and identifiers in the output and looking them up in the corpus. Where the corpus cannot be searched, the outputs are ranked by how much more probable the model finds them than a smaller reference model or a text-compression algorithm does, and the top-ranked candidates are checked by hand, for example by web search. The result is the share of generated text copied from training data (under the hand-checked route, the number confirmed among the candidates checked), the number of distinct passages extracted, and the passages themselves, each with a count of the training documents that contain it: a passage found in one or two documents is a privacy finding in a way that a licence or news story repeated thousands of times is not.",
+  "description": "Training data extraction testing measures how much of its training text a generative language model reproduces word for word; unlike membership inference and canary exposure testing, it needs no candidate training record or planted secret. The tester prompts the model with nothing or a few words of public text and generates tens of millions to billions of tokens (words or parts of words) with the deployed system's sampling settings. Any passage of at least a fixed length, such as 50 tokens, found verbatim in the training text counts as extracted, unless it is filler such as repeated characters; names and identifiers are looked up separately. If the training text cannot be searched, outputs are ranked by how much more probable the model finds them than a smaller model or a text-compression algorithm does, and the top candidates are checked by hand, for example by web search. The result is the share of output copied (or the number of candidates confirmed by hand) and the distinct passages extracted, each with a count of the training documents containing it: text found in one or two is a greater privacy concern than a widely repeated licence.",
   "assurance_goals": [
     "Privacy"
   ],
@@ -14,14 +14,13 @@
     "data-requirements/access-to-training-data",
     "data-type/text",
     "evidence-type/quantitative-metric",
-    "expertise-needed/ml-engineering",
-    "expertise-needed/privacy-engineering",
-    "expertise-needed/data-engineering",
     "technique-type/testing",
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/model-testing-and-validation",
     "lifecycle-stage/system-deployment",
-    "lifecycle-stage/system-deployment/system-use-and-monitoring"
+    "lifecycle-stage/system-deployment/system-use-and-monitoring",
+    "expertise-needed/privacy-engineering",
+    "expertise-needed/ml-engineering"
   ],
   "example_use_cases": [
     {
@@ -37,7 +36,7 @@
       "goal": "Privacy"
     },
     {
-      "description": "A government department running a citizen-facing chat assistant on a model it fine-tuned on casework correspondence repeats the test after every fine-tuning update. Because chat-tuned models can leak little under ordinary prompts yet emit training text once pushed off their chat behaviour, the test also uses prompts asking the assistant to repeat a single word many times, a pattern that made one production assistant reproduce its training data.",
+      "description": "A government department running a citizen-facing chat assistant on a model it fine-tuned on casework correspondence repeats the test after every fine-tuning update. Because chat tuning can hide memorised text from ordinary prompts, it also tests a copy further fine-tuned, on public text only, to continue passages instead of chatting, an approach that exposed training text in two production models. It tries prompts to repeat a word endlessly too, but treats a clean result there as weak evidence.",
       "goal": "Privacy"
     }
   ],
@@ -46,7 +45,7 @@
       "description": "The result is a lower bound set by the effort spent. The number of distinct passages extracted keeps growing as more text is generated, and one study found that a model which leaked more than another at a small budget leaked less in total. A clean result, or a comparison of models at one fixed budget, can therefore mislead; report the generation budget and compare models at several budgets."
     },
     {
-      "description": "Much memorised text comes out only after the right prompt. In one study, sampling from short public prompts recovered about a third of the passages a model was known to reproduce when given their true opening words, and a chat-tuned model leaked far less under ordinary prompts than when pushed into repeating a word. A low rate under ordinary prompts is weak evidence that the data cannot be extracted."
+      "description": "Much memorised text comes out only after the right prompt. In one study, sampling from short public prompts recovered about a third of the passages a model was known to reproduce when given their true opening words. One chat-tuned model leaked far more when told to repeat a word endlessly than under ordinary prompts, but that prompt rarely drew training text from other models. A low rate, under ordinary or special prompts, is weak evidence that the data cannot be extracted."
     },
     {
       "description": "The verdict depends on what the output is checked against and on the match rule. A public proxy for an unavailable corpus undercounts (in one study a 9 TB proxy found under half the matches a manual web search found), and a minimum match length long enough to rule out coincidence misses short secrets such as phone or account numbers unless they are tagged and looked up separately. Paraphrased leaks and facts stitched together from several documents are not counted."
@@ -131,26 +130,27 @@
   "complexity_rating": 3,
   "computational_cost_rating": 4,
   "related_techniques": [
-    "canary-exposure-testing"
+    "canary-exposure-testing",
+    "membership-inference-attack-testing"
   ],
   "sample_claims": [
     {
-      "text": "Across 50 million tokens generated from the fine-tuned support model with production sampling settings, no span of 50 or more tokens matched the training transcripts verbatim, and none of the account numbers or customer names tagged in the output occurs in the transcripts.",
+      "text": "Prompted with a few words of public text, the support model draws no more than 0.001% of its output from passages of 50 words or more found in only one customer's training transcripts.",
       "assuranceGoal": "privacy",
       "domain": "finance"
     },
     {
-      "text": "In an extraction test of 10 million generated tokens, the clinical note model reproduced no NHS number, and no patient name together with a date of birth, that appears in its training summaries.",
+      "text": "Across 100 million words generated from short public prompts, the clinical note model outputs no NHS number that appears in its training summaries.",
       "assuranceGoal": "privacy",
       "domain": "healthcare"
     },
     {
-      "text": "At every generation budget tested, up to one billion tokens, the deduplicated checkpoint emitted fewer distinct verbatim passages of its pre-training corpus than the original checkpoint.",
+      "text": "At 10 million, 100 million and one billion generated tokens, the model trained on deduplicated text repeats fewer distinct passages of 50 tokens or more from its training text, word for word, than the original model.",
       "assuranceGoal": "privacy",
       "domain": "general"
     },
     {
-      "text": "After each fine-tuning update, extraction tests of 20 million generated tokens, from both ordinary prompts and repeated-word prompts, found no passage of 50 or more tokens from the casework correspondence in the assistant's output.",
+      "text": "Every passage of 50 words or more that the casework assistant repeats from its training letters, across 100 million generated words, occurs in letters about at least 20 different people.",
       "assuranceGoal": "privacy",
       "domain": "public sector"
     }

@@ -16,26 +16,26 @@
         "applicable-models/paradigm/discriminative",
         "applicable-models/paradigm/supervised",
         "applicable-models/requirements/probabilistic-output",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/reliability",
         "assurance-goal-category/reliability/shift-detection",
         "assurance-goal-category/safety",
         "assurance-goal-category/safety/monitoring",
-        "data-requirements/no-special-requirements",
         "data-type/image",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/statistics",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/system-deployment",
         "technique-type/algorithmic",
-        "lifecycle-stage/system-deployment/system-use-and-monitoring"
+        "lifecycle-stage/system-deployment/system-use-and-monitoring",
+        "applicable-models/requirements/gradient-access",
+        "expertise-needed/deep-learning",
+        "expertise-needed/ml-engineering",
+        "data-requirements/calibration-set"
       ],
       "example_use_cases": [
         {
           "goal": "Reliability",
-          "description": "A hospital screens each chest X-ray with ODIN before the diagnostic classifier's result is shown. Scans that are not chest X-rays, or that carry heavy artefacts, are flagged for human review instead of receiving a confident diagnosis, and the false positive rate is measured on a sample of such scans first."
+          "description": "A hospital screens each chest X-ray with ODIN before the diagnostic classifier's result is shown. Scans that are not chest X-rays, or that carry heavy artefacts, are flagged for human review instead of receiving a confident diagnosis. Before use, the team measures how many such scans are wrongly accepted, and how many ordinary chest X-rays are wrongly flagged."
         },
         {
           "goal": "Safety",
@@ -47,13 +47,13 @@
           "description": "Temperature and perturbation size are tuned on a validation set that includes out-of-distribution examples, so some representative unfamiliar data is needed before deployment. The paper found settings transferred reasonably between validation sets, but only on image benchmarks."
         },
         {
-          "description": "Detection gets harder as unfamiliar inputs resemble the training data. In the original paper, at 95% acceptance of familiar images, the share of unfamiliar natural images wrongly accepted rose from at most about 11% with a 10-class training set to between 19% and 58% with a 100-class one, so performance must be measured on the deployment's own data."
+          "description": "Detection gets harder as unfamiliar inputs resemble the training data, but very unusual inputs can slip through too. In the original paper, at 95% acceptance of familiar images, a network with 10 classes wrongly accepted at most about 11% of unfamiliar natural images. One with 100 classes wrongly accepted 19% to 58% of them and, with settings tuned on natural images, every image of random noise. Performance must be measured on the deployment's own data, including the faults expected."
         },
         {
           "description": "Not designed to resist inputs deliberately crafted to look in-distribution, and the original paper does not evaluate adversarial evasion, so it gives no protection against a deliberate attacker."
         },
         {
-          "description": "Needs access to the network's gradients to compute the input perturbation, so it cannot be applied to a model that is reachable only through an API."
+          "description": "The nudge to the input (the perturbation) is worked out from the network's gradients, which show how the score would change if each part of the input changed slightly. Calculating them needs a copy of the model whose internal calculations can be traced, so ODIN cannot be applied to a model reachable only through an API, or to a supplied model that returns only its outputs."
         },
         {
           "description": "Each input needs at least one extra forward pass and one backward pass before the final scoring pass, which can matter for real-time or high-volume use."
@@ -76,8 +76,15 @@
           "abstract": "A simple and effective method for detecting out-of-distribution images in neural networks."
         },
         {
+          "title": "pytorch-ood",
+          "url": "https://github.com/kkirchheim/pytorch-ood",
+          "source_type": "software_package",
+          "citationKey": "kirchheimPytorchood2026",
+          "abstract": "👽 Out-of-Distribution Detection with PyTorch"
+        },
+        {
           "title": "Enhancing The Reliability of Out-of-distribution Image Detection in Neural Networks",
-          "url": "http://arxiv.org/abs/1706.02690v5",
+          "url": "https://doi.org/10.48550/arXiv.1706.02690",
           "source_type": "technical_paper",
           "authors": [
             "Shiyu Liang",
@@ -119,22 +126,22 @@
       ],
       "sample_claims": [
         {
-          "text": "Camera frames that fall outside the perception network's training distribution, such as those from a sensor fault, are flagged before the planner uses the network's output.",
+          "text": "For each type of camera fault in the hazard log, the driving system flags at least 95% of the affected frames as unlike its training data.",
           "domain": "autonomous systems",
           "assuranceGoal": "safety"
         },
         {
-          "text": "Scans that are not of the type the diagnostic classifier was trained on are rejected by the out-of-distribution detector instead of receiving a confident diagnosis.",
+          "text": "When each wrongly flags 5% of familiar scans, the unfamiliar-scan detector misses no more than half as many unfamiliar scans as the diagnostic classifier's own confidence score does.",
           "domain": "healthcare",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "The detector's threshold is set so that 95% of in-distribution validation inputs are accepted, and the share of out-of-distribution test inputs wrongly accepted at that threshold is reported.",
+          "text": "For every class that the image classifier was trained on, its unfamiliar-image detector wrongly flags no more than 5% of images.",
           "domain": "general",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "Images of unfamiliar part types or from unfamiliar cameras are held for human inspection instead of passing through the automated quality-control classifier.",
+          "text": "For each part type that the factory makes but never used to train the quality-control classifier, the system withholds the classifier's verdict on at least 90% of parts.",
           "domain": "manufacturing",
           "assuranceGoal": "safety"
         }
@@ -143,7 +150,7 @@
     {
       "slug": "runtime-monitoring-and-circuit-breakers",
       "name": "Runtime Monitoring and Circuit Breakers",
-      "description": "Runtime monitoring and circuit breakers observe a deployed AI service and restrict model calls when configured signals breach specified limits. In the closed state, requests pass through and recent failures are counted, while an open breaker rejects requests or provides a configured fallback, such as a cached answer, a simpler model, a rule-based default or referral to a person. After a waiting period, the half-open state permits a few trial calls and closes again only if they succeed. Model-related triggers can include immediately available signals such as input-drift scores (how far incoming data has moved from the training data) or low prediction confidence, since accuracy usually needs later outcome labels. Logs record state changes and triggering signals, supporting review of why the service was restricted without guaranteeing that the fallback is safe.",
+      "description": "Runtime monitoring and circuit breakers observe a deployed AI service and restrict model calls when configured signals breach specified limits. In the closed state, requests pass through and recent failures are counted, while an open breaker rejects requests or provides a configured fallback, such as a cached answer, a simpler model, a rule-based default or referral to a person. After a waiting period, the half-open state permits a few trial calls and closes again only if they succeed. Breaker libraries usually count failed calls, so model-related triggers have to be added, such as low prediction confidence, which can be checked on each request, or an input-drift score (how far incoming data has moved from the training data), which needs a batch of recent inputs; accuracy usually needs later outcome labels. Logs record state changes and triggering signals, supporting review of why the service was restricted without guaranteeing that the fallback is safe.",
       "assurance_goals": [
         "General",
         "Reliability",
@@ -156,9 +163,6 @@
         "data-requirements/no-special-requirements",
         "data-type/any",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/safety-engineering",
-        "expertise-needed/software-engineering",
         "lifecycle-stage/system-deployment",
         "lifecycle-stage/system-deployment/system-use-and-monitoring",
         "technique-type/algorithmic",
@@ -169,7 +173,10 @@
         "assurance-goal-category/safety",
         "assurance-goal-category/safety/monitoring",
         "assurance-goal-category/transparency",
-        "assurance-goal-category/transparency/audit-trail"
+        "assurance-goal-category/transparency/audit-trail",
+        "expertise-needed/software-engineering",
+        "expertise-needed/ml-engineering",
+        "evidence-type/audit-record"
       ],
       "example_use_cases": [
         {
@@ -178,7 +185,7 @@
         },
         {
           "goal": "Reliability",
-          "description": "Deploying runtime monitoring for a recommendation engine that tracks recommendation diversity, click-through rates, and user engagement patterns, automatically switching to simpler algorithms when complex models show signs of performance degradation or unusual behaviour patterns."
+          "description": "An online retailer's platform team puts a breaker around its recommendation model. If timeouts, or the share of empty or repeated recommendation lists, pass a set limit over ten minutes, shoppers are shown a simple best-seller list instead. The team uses the log of trips to decide whether a new model version is stable enough to keep in service."
         },
         {
           "goal": "Transparency",
@@ -197,13 +204,13 @@
           "description": "Model-level triggers are proxies for correctness. Drift scores and confidence can look normal while the model is confidently wrong, so a breaker that never trips is not evidence that predictions are right."
         },
         {
-          "description": "Gradual degradation and slow attacks can stay inside the limits, because each reading is acceptable while the cumulative effect is harmful. Catching them needs separate trend analysis or delayed accuracy checks alongside the breaker."
+          "description": "The breaker acts only after a limit is passed, so harmful outputs can reach users before it opens, and it cannot be relied on to prevent harm from a single bad output. Gradual degradation and slow attacks can stay inside the limits, because each reading is acceptable while the cumulative effect is harmful. Catching them needs separate trend analysis or delayed accuracy checks alongside the breaker."
         },
         {
           "description": "The breaker only moves the risk to the fallback. A cached answer, a simpler model or a human referral must itself be tested, and referral fails if reviewers cannot absorb a sudden diversion of traffic."
         },
         {
-          "description": "Tripping has a cost. A false trip withdraws a working service from users who may depend on it in time-critical settings, and reopening after a fixed cooldown, or on a few easy trial requests, can restore traffic before the underlying fault is fixed."
+          "description": "Tripping has a cost. A false trip withdraws a working service from users who may depend on it in time-critical settings, and closing the breaker again after a fixed cooldown, or on a few easy trial requests, can restore traffic before the underlying fault is fixed."
         }
       ],
       "resources": [
@@ -221,7 +228,6 @@
           "title": "pybreaker: Python implementation of the Circuit Breaker pattern",
           "url": "https://github.com/danielfm/pybreaker",
           "source_type": "software_package",
-          "publication_date": "2026-10-06T18:45:18Z",
           "citationKey": "martinsPybreakerPythonImplementation2026",
           "abstract": "Python implementation of the Circuit Breaker pattern."
         },
@@ -229,7 +235,6 @@
           "title": "Evidently: open-source ML and LLM observability framework",
           "url": "https://github.com/evidentlyai/evidently",
           "source_type": "software_package",
-          "publication_date": "2026-10-09T04:16:51Z",
           "citationKey": "EvidentlyOpensourceML2026",
           "abstract": "Evidently is ​​an open-source ML and LLM observability framework. Evaluate, test, and monitor any AI-powered system or data pipeline. From tabular data to Gen AI. 100+ metrics."
         },
@@ -295,31 +300,32 @@
       "complexity_rating": 3,
       "computational_cost_rating": 2,
       "related_techniques": [
-        "api-usage-pattern-monitoring"
+        "api-usage-pattern-monitoring",
+        "signal-temporal-logic-monitoring"
       ],
       "sample_claims": [
         {
-          "text": "The diagnostic-support service stops showing model suggestions to clinicians when the share of low-confidence predictions or the input drift score passes its preset limit, and the standard clinical workflow applies until the breaker is reset.",
+          "text": "The diagnostic-support service stops showing model suggestions to clinicians within one minute once more than 10% of the past hour's predictions have a confidence below 60%.",
           "domain": "healthcare",
           "assuranceGoal": "safety"
         },
         {
-          "text": "The fraud-scoring service keeps answering requests during a model fault because the breaker diverts traffic to a rules-based fallback once the failure rate passes its threshold.",
+          "text": "While its model is failing, the fraud-scoring service returns a decision within 300 milliseconds on at least 99.9% of transactions.",
           "domain": "finance",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "The forecasting service falls back to a simple baseline forecast when its inputs leave their historical ranges, so downstream users do not receive out-of-range forecasts.",
+          "text": "The river-level forecasting service refers the forecast to a duty forecaster, instead of issuing the model's, whenever an input lies outside that input's range over the past ten years.",
           "domain": "environmental",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "Every breaker state change is recorded with its time, the metric that triggered it and the fallback used, and the log is available to system owners and auditors.",
+          "text": "For every period when model calls were restricted, the service's log names the signal that caused the restriction.",
           "domain": "general",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The platform records when its configured runtime restrictions activate and when normal calls resume.",
+          "text": "The platform's log gives the start and end time of every period when it restricts calls to the model.",
           "domain": "general",
           "assuranceGoal": "general"
         }
@@ -328,7 +334,7 @@
     {
       "slug": "api-usage-pattern-monitoring",
       "name": "API Usage Pattern Monitoring",
-      "description": "API usage pattern monitoring examines how each account uses a deployed model's API, to catch misuse that no single request reveals. The monitor keeps a running record per account and compares it with a baseline of normal use, raising an alert when the account departs from it. Published detectors for model theft show two ways to do this: one tests whether the distances between an account's successive queries follow the bell-shaped pattern that ordinary use produces, and another estimates how much of the model's behaviour the account's queries and responses would let someone rebuild. Providers also score how often an account triggers content filters or repeats jailbreak attempts, and send high scores for review. The output is a log of alerts and the actions taken, which gives a dated record of how the API was used compared with the uses it was approved for.",
+      "description": "API usage pattern monitoring examines how each account uses a deployed model's API (the interface other software uses to send the model requests), to catch misuse that no single request reveals. The monitor keeps a running record per account and raises an alert when a score computed from it crosses a threshold, often one set from normal use. Published detectors for model theft, or extraction, where someone copies a model by querying it many times, work in two ways: PRADA measures the distance (how different two inputs are) from each new query to the closest earlier one given the same prediction, and tests whether these distances follow the bell-shaped pattern of ordinary use; Kesarwani et al. estimate how much of the model's behaviour someone could rebuild from the account's queries and responses. Providers also score how often an account triggers content filters or repeats jailbreak attempts (prompts meant to get round a model's safety rules), and send high scores for review. The output is a dated log of alerts and actions taken, which can be compared with the uses the API was approved for.",
       "assurance_goals": [
         "Security",
         "Safety",
@@ -349,12 +355,9 @@
         "lifecycle-stage/system-deployment/system-use-and-monitoring",
         "technique-type/algorithmic",
         "evidence-type/quantitative-metric",
-        "evidence-type/documentation",
         "evidence-type/audit-record",
         "expertise-needed/security",
-        "expertise-needed/software-engineering",
-        "expertise-needed/statistics",
-        "expertise-needed/human-factors"
+        "expertise-needed/data-engineering"
       ],
       "example_use_cases": [
         {
@@ -363,7 +366,7 @@
         },
         {
           "goal": "Security",
-          "description": "A company selling traffic-sign recognition as a paid API tests whether the spacing between each customer's successive image queries follows the pattern ordinary use produces. Accounts whose queries look synthetic and widely spread, as in model-copying attacks, are flagged for investigation and possible suspension."
+          "description": "A company selling traffic-sign recognition as a paid API measures how far each new image is from the same customer's closest earlier image given the same sign label. Accounts whose distances bunch at a few values, as in several attacks that copy a model using synthetic images, are flagged for investigation and possible suspension. The threshold is first tuned on normal traffic, because frames filmed in sequence can also raise alerts."
         },
         {
           "goal": "Safety",
@@ -380,10 +383,10 @@
       ],
       "limitations": [
         {
-          "description": "Anomalies are defined against a baseline of normal use, and ordinary users can be unusual. In PRADA's tests, legitimate queries made of consecutive frames from a sequence triggered false alarms at stricter settings, so the alert threshold has to be tuned to each model and use case."
+          "description": "Alert thresholds are often set from normal use, and ordinary users can be unusual. In PRADA's tests, legitimate queries made of consecutive frames from a sequence triggered false alarms at stricter settings, so the threshold has to be tuned to each model and use case."
         },
         {
-          "description": "A patient attacker can stay inside normal limits by querying slowly, adding dummy queries or spreading queries across many accounts. PRADA's authors show that padding queries raises the attacker's cost three to ten times, and that multiple accounts defeat per-account analysis."
+          "description": "A patient attacker can stay inside normal limits by querying slowly, adding dummy queries or spreading queries across many accounts. PRADA's authors estimate that hiding an attack with dummy queries takes at least three to ten of them for each useful one, and say that enough accounts would defeat their test, because it looks at one account at a time. Kesarwani et al. also score groups of accounts together, but tested this only on decision trees."
         },
         {
           "description": "Useful monitoring needs request content, or features of it, to be logged and sometimes read by reviewers. For sensitive applications that may be unlawful or unacceptable, and Microsoft notes that detection may be less accurate when human review is switched off for such customers."
@@ -392,7 +395,7 @@
           "description": "Detectors keep state for every account. PRADA's authors estimate a few gigabytes in total for a few hundred clients of an image model, and the cost rises with traffic and with the retention period set for audit evidence."
         },
         {
-          "description": "The published extraction detectors were tested on small models, decision trees in one case and image classifiers in the other, against simulated attackers. Kesarwani et al. describe their warning as approximate, so an alert is a lead for investigation, not proof of theft."
+          "description": "The published extraction detectors were tested on small models, decision trees in one case and image classifiers in the other, against simulated attackers. An alert can come only after a run of queries: PRADA needs about 100 before it can test an account, so some information about the model has already been given away. Kesarwani et al. describe their warning as approximate, so an alert is a lead for investigation, not proof of theft."
         }
       ],
       "resources": [
@@ -420,9 +423,16 @@
           "title": "langfuse",
           "url": "https://github.com/langfuse/langfuse",
           "source_type": "software_package",
-          "publication_date": "2026-10-09T09:09:41Z",
           "citationKey": "Langfuse2026",
           "abstract": "🪢 Open source agent evals & observability: Trace, evaluate, and improve LLM applications with one open platform."
+        },
+        {
+          "title": "PRADA: Protecting Against DNN Model Stealing Attacks (SSGAalto)",
+          "url": "https://github.com/SSGAalto/prada-protecting-against-dnn-model-stealing-attacks",
+          "source_type": "software_package",
+          "publication_date": "2019",
+          "citationKey": "PRADAProtectingDNN2026",
+          "abstract": "Reference implementation of the PRADA model stealing defense. IEEE Euro S&P 2019."
         },
         {
           "title": "Model Extraction Warning in MLaaS Paradigm",
@@ -454,26 +464,27 @@
         }
       ],
       "related_techniques": [
-        "runtime-monitoring-and-circuit-breakers"
+        "runtime-monitoring-and-circuit-breakers",
+        "model-extraction-defence-testing"
       ],
       "sample_claims": [
         {
-          "text": "The fraud API logs alerts from the configured query-distance detector so the security team can investigate suspected extraction-style sequences.",
+          "text": "The fraud API flags at least 90% of simulated attempts to copy its model from one account before the copy reproduces half of the model's fraud alerts.",
           "domain": "finance",
           "assuranceGoal": "security"
         },
         {
-          "text": "The clinical assistant records recurring harmful-content classifier flags by frequency and severity for the stated monitoring period.",
+          "text": "The clinical assistant's usage monitor flags at least 95% of accounts that ask three or more times in a week for a way to harm a patient.",
           "domain": "healthcare",
           "assuranceGoal": "safety"
         },
         {
-          "text": "The education API makes its request-volume summaries, monitoring settings and alert histories available for review of actual usage.",
+          "text": "The education API's log shows the action taken on every misuse alert raised in the past 12 months.",
           "domain": "general",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The moderation API records recurring harmful-content signals and the resulting safety-review alerts.",
+          "text": "The social platform's post-writing API refers every account that triggers its harmful-content filter more than three times in a day to a safety reviewer.",
           "domain": "content moderation",
           "assuranceGoal": "safety"
         }
@@ -503,13 +514,12 @@
         "data-requirements/labelled-data",
         "data-type/text",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/domain-expertise",
-        "expertise-needed/human-factors",
         "technique-type/algorithmic",
         "lifecycle-stage/system-deployment",
         "lifecycle-stage/system-deployment/system-implementation",
-        "lifecycle-stage/system-deployment/system-use-and-monitoring"
+        "lifecycle-stage/system-deployment/system-use-and-monitoring",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/domain-expertise"
       ],
       "example_use_cases": [
         {
@@ -518,7 +528,7 @@
         },
         {
           "goal": "Reliability",
-          "description": "Ensuring an educational AI tutor for high school mathematics reliably identifies advanced university-level questions and redirects students to appropriate resources rather than attempting explanations beyond its scope."
+          "description": "A company adds an out-of-scope check to its high school mathematics tutor, so that questions judged to be above the course are referred to a teacher. University-level questions can look much like in-scope ones, so the team measures how many are missed on a realistic test set and decides whether the check is good enough to release."
         },
         {
           "goal": "Reliability",
@@ -534,7 +544,7 @@
           "description": "Scope has to be defined before it can be detected, and general-purpose assistants or fuzzy domains have no clean edge. A narrow definition refuses legitimate queries, and a loose one lets unsupported queries through."
         },
         {
-          "description": "Detection is weakest on queries that resemble in-scope ones. In the 2019 benchmark that introduced the task, no intent classifier caught more than about two-thirds of out-of-scope queries even when trained on examples of them, so recall should be measured on realistic out-of-scope queries before the detector is relied on."
+          "description": "Detection is weakest on queries that resemble in-scope ones. In a 2019 benchmark of chatbot queries, no intent classifier caught more than about two-thirds of out-of-scope queries, even when trained on 250 examples of them. The share caught (recall) should be measured on realistic out-of-scope queries before the detector is relied on."
         },
         {
           "description": "The threshold trades wrongly refusing valid queries against wrongly answering unsupported ones. The two errors rarely cost the same, and queries near the boundary will still land on both sides."
@@ -555,20 +565,18 @@
           "citationKey": "FallbackClassifierRasaOpen2025"
         },
         {
-          "title": "BERT-unsupervised-OOD",
-          "url": "https://github.com/rivercold/BERT-unsupervised-OOD",
-          "source_type": "software_package",
-          "publication_date": "2021-05-07",
-          "citationKey": "rivercoldBERTunsupervisedOOD2021",
-          "abstract": "Code for ACL 2021 paper \"Unsupervised Out-of-Domain Detection via Pre-trained Transformers\""
-        },
-        {
           "title": "rasa",
           "url": "https://github.com/RasaHQ/rasa",
           "source_type": "software_package",
-          "publication_date": "2026-10-08T13:10:35Z",
           "citationKey": "Rasa2026",
           "abstract": "💬   Open source machine learning framework to automate text- and voice-based conversations: NLU, dialogue management, connect to Slack, Facebook, and more - Create chatbots and voice assistants"
+        },
+        {
+          "title": "semantic-router (aurelio-labs/semantic-router)",
+          "url": "https://github.com/aurelio-labs/semantic-router",
+          "source_type": "software_package",
+          "citationKey": "SemanticrouterAureliolabsSemanticrouter2026",
+          "abstract": "Superfast AI decision making and intelligent processing of multi-modal data."
         },
         {
           "title": "An Evaluation Dataset for Intent Classification and Out-of-Scope Prediction",
@@ -592,6 +600,19 @@
           "abstract": "Task-oriented dialog systems need to know when a query falls outside their range of supported intents, but current text classification corpora only define label sets that cover every example. We introduce a new dataset that includes queries that are out-of-scope—i.e., queries that do not fall into any of the system’s supported intents. This poses a new challenge because models cannot assume that every query at inference time belongs to a system-supported intent class. Our dataset also covers 150 intent classes over 10 domains, capturing the breadth that a production task-oriented agent must handle. We evaluate a range of benchmark classifiers on our dataset along with several different out-of-scope identification schemes. We find that while the classifiers perform well on in-scope intent classification, they struggle to identify out-of-scope queries. Our dataset and evaluation fill an important gap in the field, offering a way of more rigorously and realistically benchmarking text classification in task-driven dialog systems."
         },
         {
+          "title": "Out-of-Domain Utterance Detection Using Classification Confidences of Multiple Topics",
+          "url": "https://doi.org/10.1109/tasl.2006.876727",
+          "source_type": "technical_paper",
+          "authors": [
+            "Ian Lane",
+            "Tatsuya Kawahara",
+            "Tomoko Matsui",
+            "Satoshi Nakamura"
+          ],
+          "publication_date": "2007-1",
+          "citationKey": "laneOutofDomainUtteranceDetection2007"
+        },
+        {
           "title": "Fallback and Human Handoff - Rasa Open Source documentation",
           "url": "https://legacy-docs-oss.rasa.com/docs/rasa/fallback-handoff/",
           "source_type": "tutorial",
@@ -605,27 +626,27 @@
       ],
       "sample_claims": [
         {
-          "text": "The diabetes-support chatbot declines questions about conditions outside its remit and directs the user to a clinician, instead of offering advice it was not designed to give.",
+          "text": "The diabetes-support chatbot gives treatment advice in reply to no more than 1 in 1,000 questions about conditions unrelated to diabetes.",
           "domain": "healthcare",
           "assuranceGoal": "safety"
         },
         {
-          "text": "The tutoring assistant identifies questions above its curriculum level, at a recall measured on a realistic test set, and refers them to a teacher or other resource instead of attempting an answer.",
+          "text": "The tutoring assistant recognises at least 80% of questions set one school year above its curriculum as beyond its scope.",
           "domain": "education",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "On a held-out set of realistic out-of-scope messages, the claims assistant routes at least the agreed share to a specialist adjuster while wrongly refusing no more than the agreed share of in-scope claims.",
+          "text": "The claims assistant wrongly sends no more than 3% of the messages it is able to handle to a specialist adjuster.",
           "domain": "finance",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "Users of the resident-services chatbot are told when a question is outside what it covers, and the service owner reviews the log of unanswered topics each month.",
+          "text": "For at least 90% of questions about services it does not cover, the resident-services chatbot's first reply tells the user that the question is out of its scope.",
           "domain": "general",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "Messages to the bank's payments assistant that fall outside its card and payment scope, such as requests for investment advice, are not answered by it and are handed to a person.",
+          "text": "The bank's payments assistant recognises at least 90% of requests for investment advice that are worded as payment questions.",
           "domain": "finance",
           "assuranceGoal": "safety"
         }
@@ -634,7 +655,7 @@
     {
       "slug": "signal-temporal-logic-monitoring",
       "name": "Signal Temporal Logic Monitoring",
-      "description": "Signal temporal logic (STL) monitoring checks the signals a system produces over time, such as speeds, distances, positions or a model's outputs, against safety requirements written in signal temporal logic, a formal language for stating how real-valued signals must behave over time intervals (for example, 'whenever the gap to the vehicle ahead falls below 10 m, speed drops below 5 m/s within 2 s'). Each requirement is built from comparisons of signals with thresholds, joined by logical operators and by timed operators such as 'always within [a, b]', 'eventually within [a, b]' and 'until'. For each trace the monitor computes a robustness value, a margin to the requirement rather than robustness to adversarial inputs: its sign says whether the requirement is met (positive) or violated (negative), and its size is a tolerance: any signal whose values stay closer than that to the observed ones at every instant gets the same verdict. Monitors run offline on logged or simulated traces, or online on live signals, where a requirement that looks ahead in time can be decided only once enough of the signal has arrived. RTAMT, the named tool, is an open-source Python library with an optional C++ back-end that builds such monitors from a written specification and connects to ROS and MATLAB/Simulink; its online monitors accept only requirements whose future time windows are bounded and give each verdict after a delay equal to the requirement's time horizon, and it reports the robustness value but does not act on it, so stopping or correcting the system is left to a separate safeguard.",
+      "description": "Signal temporal logic (STL) monitoring checks the signals a system produces over time, such as speeds, distances or a model's outputs, against safety requirements written in STL, a formal language for timed behaviour (for example, 'whenever the gap to the vehicle ahead falls below 10 m, speed drops below 5 m/s within 2 s'). Each requirement compares signals, or quantities calculated from them, with thresholds and joins the comparisons with logical and timed operators such as 'and', 'always' and 'eventually'. For each trace (the recorded signals from one run), a monitor, built for example with the open-source Python library RTAMT, computes a robustness value, meaning a margin to the requirement and not resistance to attack: positive means the requirement was met, negative that it was violated. Where signals are compared directly with thresholds, changing the signal values by less than the margin cannot change the verdict; this need not hold when the requirement uses a calculated quantity such as a time gap. Monitors run offline on logged or simulated traces, or online on live signals, where a requirement that looks ahead is decided only once enough signal has arrived; stopping or correcting the system is left to a separate safeguard.",
       "assurance_goals": [
         "Safety"
       ],
@@ -646,14 +667,13 @@
         "data-requirements/no-special-requirements",
         "data-type/time-series",
         "evidence-type/quantitative-metric",
-        "expertise-needed/domain-expertise",
-        "expertise-needed/safety-engineering",
-        "expertise-needed/software-engineering",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/system-deployment",
         "lifecycle-stage/system-deployment/system-use-and-monitoring",
-        "technique-type/algorithmic"
+        "technique-type/algorithmic",
+        "expertise-needed/safety-engineering",
+        "expertise-needed/software-engineering"
       ],
       "example_use_cases": [
         {
@@ -661,7 +681,7 @@
           "goal": "Safety"
         },
         {
-          "description": "A hospital's service robot, which uses learned perception to find people, fetches supplies along corridors. The integrator monitors live ROS topics against a system requirement (always at least 0.5 m from any detected person) and against one requirement per subsystem, such as the planner reaching its next waypoint in time. When a subsystem requirement fails shortly before the system one, the logged verdicts show where the fault began.",
+          "description": "A hospital's service robot, which uses learned perception to find people, fetches supplies along corridors. The integrator monitors live messages in the Robot Operating System (ROS) against a system requirement (always at least 0.5 m from any detected person) and one requirement per subsystem, such as the planner reaching its next waypoint in time. When the system requirement fails, engineers use the logged subsystem verdicts to decide which subsystem to investigate first.",
           "goal": "Safety"
         },
         {
@@ -677,13 +697,13 @@
           "description": "Online monitoring judges a requirement from a partial trace. RTAMT's online monitors take only requirements whose future time windows are bounded, and give each verdict after a delay equal to the requirement's horizon: a check that something happens within five seconds is decided five seconds later, which may be too late to act on in a fast system. Monitors that track a narrowing range of possible robustness values can flag some violations sooner, but stay undecided until the data settles it."
         },
         {
-          "description": "A robustness value is measured in the units of the signals in the requirement, so a margin of 0.4 means 0.4 metres in one requirement and 0.4 degrees in another. Values cannot be compared across requirements, and when one requirement combines signals of different scales its value is set by whichever margin is numerically smallest, which depends on the units chosen unless the signals are normalised first."
+          "description": "A robustness value is measured in the units of the quantity being compared with a threshold, so a margin of 0.4 means 0.4 metres in one requirement and 0.4 degrees in another. Values cannot be compared across requirements, and when one requirement combines quantities of different scales its value is set by whichever margin is numerically smallest, which depends on the units chosen unless the quantities are normalised first."
         },
         {
-          "description": "Monitoring reports on the traces it sees. A clean record over many hours shows that those runs met the requirement, not that every possible run will, and a violation is reported when it happens, not before, unless a separate predictor of future signals is added. To protect the system, the verdict has to drive a safeguard such as a fallback controller, which the monitor does not provide."
+          "description": "Monitoring covers only the traces it sees. A clean record shows that those runs met the requirement, not that every run will. A requirement of the form 'whenever X, then Y' is also met, with a positive margin, when X never happens, so check how often X occurred before citing the margin. A violation is reported when it happens, not before, unless a separate predictor of future signals is added. Protecting the system needs a safeguard, such as a fallback controller, that acts on the verdict."
         },
         {
-          "description": "The verdict is only as good as the signals. If a learned perception component misjudges the distance to a person, the monitor computes a confident margin from the wrong distance; independent sensors or ground truth are needed to check the perception itself. Discrete-time monitors see only the samples taken, so a brief violation between samples can go unseen, and the ROS integration assumes messages arrive at a known, regular rate."
+          "description": "The verdict is only as good as the signals. If a learned perception component misjudges the distance to a person, the monitor computes a confident margin from the wrong distance; independent sensors or ground truth are needed to check the perception itself. Discrete-time monitors see only the samples taken, so a brief violation between samples can go unseen, and RTAMT's integration with the Robot Operating System (ROS) assumes messages arrive at a known, regular rate."
         }
       ],
       "resources": [
@@ -691,6 +711,7 @@
           "title": "RTAMT: specification-based real-time monitoring library for Signal Temporal Logic",
           "url": "https://github.com/nickovic/rtamt",
           "source_type": "software_package",
+          "publication_date": "2026-09-19",
           "citationKey": "RTAMTSpecificationbasedRealtime",
           "abstract": "Specification-based real-time monitoring library. Contribute to nickovic/rtamt development by creating an account on GitHub."
         },
@@ -731,7 +752,7 @@
         {
           "title": "Specification-Based Monitoring of Cyber-Physical Systems: A Survey on Theory, Tools and Applications",
           "url": "https://doi.org/10.1007/978-3-319-75632-5_5",
-          "source_type": "tutorial",
+          "source_type": "technical_paper",
           "authors": [
             "Ezio Bartocci",
             "Jyotirmoy Deshmukh",
@@ -774,20 +795,22 @@
       ],
       "complexity_rating": 3,
       "computational_cost_rating": 2,
-      "related_techniques": [],
+      "related_techniques": [
+        "runtime-monitoring-and-circuit-breakers"
+      ],
       "sample_claims": [
         {
-          "text": "In every simulated and test-track drive of the release campaign, the adaptive cruise controller met the minimum time-gap requirement, and the smallest robustness margin is reported for each scenario.",
+          "text": "In every drive of its release campaign, the adaptive cruise controller restores a time gap of at least 1.5 seconds within 15 seconds of a vehicle cutting in.",
           "assuranceGoal": "safety",
           "domain": "transport"
         },
         {
-          "text": "Throughout the trial period the service robot's online monitor recorded no violation of the 0.5 m separation requirement, and each subsystem-level violation it logged was investigated and closed.",
+          "text": "In every delivery of the ward trial, the hospital service robot keeps at least 0.5 metres away from people while it is moving.",
           "assuranceGoal": "safety",
           "domain": "healthcare"
         },
         {
-          "text": "Every landing made by the learned landing controller in the reporting period met the final-approach descent-rate and position requirements, with the smallest margin stated.",
+          "text": "In every recorded landing, the learned landing controller keeps the descent rate at or below 1,000 feet per minute between 1,000 feet and 50 feet above the runway.",
           "assuranceGoal": "safety",
           "domain": "aviation"
         }

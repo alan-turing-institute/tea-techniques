@@ -1,15 +1,13 @@
 {
   "slug": "data-poisoning-detection",
   "name": "Data Poisoning Detection",
-  "description": "Data poisoning detection looks for training examples that an attacker has planted to change how a model behaves. The best-studied case is the backdoor: a few examples carrying a hidden trigger, such as a sticker on a stop sign, are mislabelled so that the model misclassifies any input with the trigger while it performs normally on clean data. Detection first trains a model on the untrusted data, then examines how that model represents each training example internally (its activations in the last hidden layer), one class at a time. Activation clustering splits a class into two groups by those activations and flags the smaller group when the split is clear, and spectral signatures score each example by its position along the main direction of variation and flag the highest scores. The flagged examples are reviewed or removed and the model is retrained, which yields a list of suspected examples and a measure of how cleanly each class separates.",
+  "description": "Data poisoning detection looks for training examples that an attacker has planted to change how a model behaves. The best-studied case is the backdoor: a few examples carrying a hidden trigger, such as a sticker on a stop sign, are mislabelled so that the model misclassifies inputs with the trigger but performs normally on clean data. The method trains a neural network classifier on the untrusted data, then examines, one labelled class at a time, each example's activations: the numbers that one of the network's later layers computes on the way to a prediction. Activation clustering splits a class into two groups by those numbers and flags the smaller group when the split is clear, while spectral signatures finds the direction in which the numbers vary most across the class and flags a preset number of examples furthest from the class average along it, where planted examples tend to sit. The output is a list of suspected examples and, for activation clustering, a measure of how cleanly each class splits; suspects are reviewed, and confirmed ones removed or relabelled before retraining.",
   "assurance_goals": [
     "Security",
     "Safety"
   ],
   "tags": [
-    "applicable-models/architecture/model-agnostic",
     "applicable-models/requirements/white-box",
-    "applicable-models/requirements/gradient-access",
     "assurance-goal-category/security",
     "assurance-goal-category/security/detection",
     "assurance-goal-category/safety",
@@ -18,22 +16,22 @@
     "data-type/any",
     "technique-type/algorithmic",
     "evidence-type/dataset-analysis",
-    "expertise-needed/ml-engineering",
-    "expertise-needed/security",
-    "expertise-needed/statistics",
-    "expertise-needed/data-engineering",
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
-    "lifecycle-stage/model-development/model-testing-and-validation"
+    "lifecycle-stage/model-development/model-testing-and-validation",
+    "expertise-needed/ml-engineering",
+    "expertise-needed/security",
+    "applicable-models/architecture/neural-networks",
+    "data-requirements/labelled-data"
   ],
   "example_use_cases": [
     {
       "goal": "Safety",
-      "description": "A team building a traffic-sign classifier for a driver-assistance system trains a trial model on images gathered from several suppliers and runs activation clustering on each class. A small separate group of stop-sign images labelled as speed limits, all carrying the same sticker, is flagged and removed before the final training run."
+      "description": "A team building a traffic-sign classifier for a driver-assistance system trains a trial model on images gathered from several suppliers and runs activation clustering on each class. A small separate group of stop-sign images labelled as speed limits, all carrying the same sticker, is flagged, checked by the team and removed before the final training run."
     },
     {
       "goal": "Security",
-      "description": "A research platform builds a chest X-ray classifier from images contributed by many partner hospitals. Before any partner's images enter the training set, it trains a trial model and scores each class for the small, separable group of examples a planted backdoor leaves, because one contributor's data could be compromised."
+      "description": "A research platform builds a chest X-ray classifier from images contributed by many partner hospitals. Before any partner's images enter the training set, it trains a trial model and scores each class for the small, separable group of examples a planted backdoor can leave, because one contributor's data could be compromised."
     },
     {
       "goal": "Safety",
@@ -46,19 +44,19 @@
   ],
   "limitations": [
     {
-      "description": "An attacker who knows the detector can adapt. Both methods rely on poisoned examples standing out in the model's learned representation, so an attack that keeps them close to genuine examples can slip through. Chen et al. found no obvious way round activation clustering within their threat model, but say further work is needed."
+      "description": "An attacker who knows the detector can adapt. Both methods rely on poisoned examples standing apart in the model's activations, its learned representation of the data. Qi et al. (2023) designed attacks that keep poisoned examples mixed in with genuine ones while changing only the training data. These defeated both methods on the CIFAR-10 image benchmark, so other evidence, such as where the data came from, is still needed."
     },
     {
-      "description": "False alarms can remove legitimate but unusual examples, reducing data quality and diversity. Chen et al. suggest a silhouette-score cut-off of about 0.10 to 0.15 based on three datasets; another data type or model may need different values, and a wrong value either removes good data or leaves poison in."
+      "description": "False alarms can remove legitimate but unusual examples, reducing data quality and diversity. Activation clustering can use a silhouette score, which measures how cleanly a class splits into two groups; a higher score is more suspicious. Chen et al. suggest a cut-off of about 0.10 to 0.15 based on three datasets. Another data type or model may need a different value, and a wrong value either removes good data or leaves poison in."
     },
     {
-      "description": "Both methods assume poisoned examples are a minority that separates from clean ones in the learned representation, and Tran et al.'s needs an upper bound on how many there are. They were designed and tested on backdoors in image and text classifiers, so attacks that only lower overall accuracy lie outside what the original papers show."
+      "description": "Both methods assume poisoned examples are a minority that separates from clean ones in the learned representation, and spectral signatures needs an upper bound on how many there are. Activation clustering was first tested on two image datasets and one text dataset, and spectral signatures on one image dataset, all with backdoor attacks. Attacks that only lower overall accuracy, and other data types, lie outside what the original papers show."
     },
     {
-      "description": "Both methods first train a model on the untrusted data, read its internal activations, then retrain after removing flagged examples. They need the full training data and white-box access to the model, and cost at least two training runs, so they cannot be applied to a model someone else trained when the data or weights are unavailable."
+      "description": "As published, both methods work on neural network classifiers, because they read a layer's activations. They need the full labelled training data and access to the model's internals. They cost one training run before any checking starts, plus a full or partial retrain if examples are removed or relabelled. They cannot be applied to a model someone else trained when the data or weights are unavailable."
     },
     {
-      "description": "Real poison is unlabelled, so a detector's accuracy can only be measured on poison the tester injects, and a clean result shows that this detector found nothing, not that the data is clean. Telling poison from naturally unusual data is hard."
+      "description": "Flags do not prove poison, and no flags do not prove clean data. Spectral signatures flags a preset number of examples in every class even when nothing is poisoned, and the default setting for activation clustering in the Adversarial Robustness Toolbox, an open-source library, flags the smaller group in every class. Flagged examples therefore need review. Real poison is unlabelled, so a detector's accuracy can only be measured on poison the tester injects."
     }
   ],
   "resources": [
@@ -75,7 +73,6 @@
       "title": "Adversarial Robustness Toolbox (Trusted-AI/adversarial-robustness-toolbox)",
       "url": "https://github.com/Trusted-AI/adversarial-robustness-toolbox",
       "source_type": "software_package",
-      "publication_date": "2026-10-08T12:58:31Z",
       "citationKey": "AdversarialRobustnessToolbox2026",
       "abstract": "Adversarial Robustness Toolbox (ART) - Python Library for Machine Learning Security - Evasion, Poisoning, Extraction, Inference - Red and Blue Teams"
     },
@@ -116,60 +113,36 @@
       "source_type": "tutorial",
       "citationKey": "ARTNotebookPoisoning",
       "abstract": "Adversarial Robustness Toolbox (ART) - Python Library for Machine Learning Security - Evasion, Poisoning, Extraction, Inference - Red and Blue Teams - Trusted-AI/adversarial-robustness-toolbox"
-    },
-    {
-      "title": "SAFELOC: Overcoming Data Poisoning Attacks in Heterogeneous Federated Machine Learning for Indoor Localization",
-      "url": "https://doi.org/10.23919/date64628.2025.10993205",
-      "source_type": "application_paper",
-      "authors": [
-        "Akhil Singampalli",
-        "Danish Gufran",
-        "Sudeep Pasricha"
-      ],
-      "publication_date": "2024-11-13",
-      "citationKey": "singampalliSAFELOCOvercomingData2024",
-      "abstract": "Machine learning (ML) based indoor localization solutions are critical for many emerging applications, yet their efficacy is often compromised by hardware/software variations across mobile devices (i.e., device heterogeneity) and the threat of ML data poisoning attacks. Conventional methods aimed at countering these challenges show limited resilience to the uncertainties created by these phenomena. In response, in this paper, we introduce SAFELOC, a novel framework that not only minimizes localization errors under these challenging conditions but also ensures model compactness for efficient mobile device deployment. Our framework targets a distributed and co-operative learning environment that uses federated learning (FL) to preserve user data privacy and assumes heterogeneous mobile devices carried by users (just like in most real-world scenarios). Within this heterogeneous FL context, SAFELOC introduces a novel fused neural network architecture that performs data poisoning detection and localization, with a low model footprint. Additionally, a dynamic saliency map-based aggregation strategy is designed to adapt based on the severity of the detected data poisoning scenario. Experimental evaluations demonstrate that SAFELOC achieves improvements of up to 5.9x in mean localization error, 7.8x in worst-case localization error, and a 2.1x reduction in model inference latency compared to state-of-the-art indoor localization frameworks, across diverse building floorplans, mobile devices, and ML data poisoning attack scenarios."
-    },
-    {
-      "title": "Zero-Shot Detection and Sanitization of Data Poisoning Attacks in Wearable AI Using Large Language Models",
-      "url": "https://doi.org/10.1109/icmla61862.2024.00233",
-      "source_type": "application_paper",
-      "authors": [
-        "W.K.M Mithsara",
-        "Abdur R. Shahid",
-        "Ning Yang"
-      ],
-      "publication_date": "2024-12-18",
-      "citationKey": "mithsaraZeroShotDetectionSanitization2024",
-      "abstract": "Wearable AI systems, particularly in Human Activity Recognition (HAR), are becoming integral to applications in healthcare, security, and personal fitness due to the widespread adoption of smart devices and wearable technologies. However, the increasing reliance on machine learning models in HAR introduces significant risks, especially from poisoning attacks that compromise system reliability and data integrity. This paper explores the potential of Large Language Models (LLMs) to detect and sanitize poisoning attacks in wearable AI systems. Building on ongoing research into integrating LLMs within cyber-physical systems, we focus on sensor-based interactions with the physical world. Our case study seeks to answer the following question: How effective are LLMs in detecting and sanitizing poisoning attacks on human activity sensor data? Through zero-shot learning, we evaluate the performance of models such as ChatGPT 3.5, ChatGPT 4, and Gemini, providing insights into the viability of LLMs for real-time defense and data integrity in wearable AI systems."
     }
   ],
   "related_techniques": [
-    "adversarial-training-evaluation"
+    "adversarial-training-evaluation",
+    "autoattack",
+    "trigger-set-model-watermarking"
   ],
   "sample_claims": [
     {
-      "text": "Training images for the traffic-sign classifier were screened for backdoor poisoning with representation-based detection, and every flagged example was reviewed and then removed or cleared.",
+      "text": "No road-sign class in the traffic-sign classifier's training set contains ten or more mislabelled images that share a mark such as a sticker.",
       "domain": "autonomous systems",
       "assuranceGoal": "security"
     },
     {
-      "text": "Photos labelled by the outside vendor were screened per class for a small separable group of planted examples before training, and no class exceeded the agreed alert threshold.",
+      "text": "No photo flagged as possibly poisoned is in the damage model's training set unless a reviewer has cleared it.",
       "domain": "insurance",
       "assuranceGoal": "security"
     },
     {
-      "text": "Screening found no class in the imaging model's training set with the tight, separable group of examples that a planted backdoor leaves in a trained model's representations, at the agreed threshold.",
+      "text": "The poisoning screen for the imaging model's training data wrongly flags no more than 2% of genuine scans of diseases seen in under 1% of patients.",
       "domain": "healthcare",
       "assuranceGoal": "safety"
     },
     {
-      "text": "The moderation classifier's training data was screened for backdoor-style poisoning that would let a trigger phrase bypass the filter, and flagged examples were removed before the final training run.",
+      "text": "The moderation classifier's data checks catch at least 95% of test posts planted in the training data with a trigger phrase and a false 'harmless' label.",
       "domain": "online safety",
       "assuranceGoal": "safety"
     },
     {
-      "text": "After flagged examples were removed and the model retrained, inputs carrying the known test trigger were misclassified no more often than by a model trained on clean data.",
+      "text": "When the examples flagged as suspect are left out of its training data, the model misclassifies inputs carrying the planted trigger no more often than a model trained only on clean data.",
       "domain": "general",
       "assuranceGoal": "security"
     }

@@ -1,7 +1,7 @@
 {
   "slug": "api-usage-pattern-monitoring",
   "name": "API Usage Pattern Monitoring",
-  "description": "API usage pattern monitoring examines how each account uses a deployed model's API, to catch misuse that no single request reveals. The monitor keeps a running record per account and compares it with a baseline of normal use, raising an alert when the account departs from it. Published detectors for model theft show two ways to do this: one tests whether the distances between an account's successive queries follow the bell-shaped pattern that ordinary use produces, and another estimates how much of the model's behaviour the account's queries and responses would let someone rebuild. Providers also score how often an account triggers content filters or repeats jailbreak attempts, and send high scores for review. The output is a log of alerts and the actions taken, which gives a dated record of how the API was used compared with the uses it was approved for.",
+  "description": "API usage pattern monitoring examines how each account uses a deployed model's API (the interface other software uses to send the model requests), to catch misuse that no single request reveals. The monitor keeps a running record per account and raises an alert when a score computed from it crosses a threshold, often one set from normal use. Published detectors for model theft, or extraction, where someone copies a model by querying it many times, work in two ways: PRADA measures the distance (how different two inputs are) from each new query to the closest earlier one given the same prediction, and tests whether these distances follow the bell-shaped pattern of ordinary use; Kesarwani et al. estimate how much of the model's behaviour someone could rebuild from the account's queries and responses. Providers also score how often an account triggers content filters or repeats jailbreak attempts (prompts meant to get round a model's safety rules), and send high scores for review. The output is a dated log of alerts and actions taken, which can be compared with the uses the API was approved for.",
   "assurance_goals": [
     "Security",
     "Safety",
@@ -22,12 +22,9 @@
     "lifecycle-stage/system-deployment/system-use-and-monitoring",
     "technique-type/algorithmic",
     "evidence-type/quantitative-metric",
-    "evidence-type/documentation",
     "evidence-type/audit-record",
     "expertise-needed/security",
-    "expertise-needed/software-engineering",
-    "expertise-needed/statistics",
-    "expertise-needed/human-factors"
+    "expertise-needed/data-engineering"
   ],
   "example_use_cases": [
     {
@@ -36,7 +33,7 @@
     },
     {
       "goal": "Security",
-      "description": "A company selling traffic-sign recognition as a paid API tests whether the spacing between each customer's successive image queries follows the pattern ordinary use produces. Accounts whose queries look synthetic and widely spread, as in model-copying attacks, are flagged for investigation and possible suspension."
+      "description": "A company selling traffic-sign recognition as a paid API measures how far each new image is from the same customer's closest earlier image given the same sign label. Accounts whose distances bunch at a few values, as in several attacks that copy a model using synthetic images, are flagged for investigation and possible suspension. The threshold is first tuned on normal traffic, because frames filmed in sequence can also raise alerts."
     },
     {
       "goal": "Safety",
@@ -53,10 +50,10 @@
   ],
   "limitations": [
     {
-      "description": "Anomalies are defined against a baseline of normal use, and ordinary users can be unusual. In PRADA's tests, legitimate queries made of consecutive frames from a sequence triggered false alarms at stricter settings, so the alert threshold has to be tuned to each model and use case."
+      "description": "Alert thresholds are often set from normal use, and ordinary users can be unusual. In PRADA's tests, legitimate queries made of consecutive frames from a sequence triggered false alarms at stricter settings, so the threshold has to be tuned to each model and use case."
     },
     {
-      "description": "A patient attacker can stay inside normal limits by querying slowly, adding dummy queries or spreading queries across many accounts. PRADA's authors show that padding queries raises the attacker's cost three to ten times, and that multiple accounts defeat per-account analysis."
+      "description": "A patient attacker can stay inside normal limits by querying slowly, adding dummy queries or spreading queries across many accounts. PRADA's authors estimate that hiding an attack with dummy queries takes at least three to ten of them for each useful one, and say that enough accounts would defeat their test, because it looks at one account at a time. Kesarwani et al. also score groups of accounts together, but tested this only on decision trees."
     },
     {
       "description": "Useful monitoring needs request content, or features of it, to be logged and sometimes read by reviewers. For sensitive applications that may be unlawful or unacceptable, and Microsoft notes that detection may be less accurate when human review is switched off for such customers."
@@ -65,7 +62,7 @@
       "description": "Detectors keep state for every account. PRADA's authors estimate a few gigabytes in total for a few hundred clients of an image model, and the cost rises with traffic and with the retention period set for audit evidence."
     },
     {
-      "description": "The published extraction detectors were tested on small models, decision trees in one case and image classifiers in the other, against simulated attackers. Kesarwani et al. describe their warning as approximate, so an alert is a lead for investigation, not proof of theft."
+      "description": "The published extraction detectors were tested on small models, decision trees in one case and image classifiers in the other, against simulated attackers. An alert can come only after a run of queries: PRADA needs about 100 before it can test an account, so some information about the model has already been given away. Kesarwani et al. describe their warning as approximate, so an alert is a lead for investigation, not proof of theft."
     }
   ],
   "resources": [
@@ -93,9 +90,16 @@
       "title": "langfuse",
       "url": "https://github.com/langfuse/langfuse",
       "source_type": "software_package",
-      "publication_date": "2026-10-09T09:09:41Z",
       "citationKey": "Langfuse2026",
       "abstract": "🪢 Open source agent evals & observability: Trace, evaluate, and improve LLM applications with one open platform."
+    },
+    {
+      "title": "PRADA: Protecting Against DNN Model Stealing Attacks (SSGAalto)",
+      "url": "https://github.com/SSGAalto/prada-protecting-against-dnn-model-stealing-attacks",
+      "source_type": "software_package",
+      "publication_date": "2019",
+      "citationKey": "PRADAProtectingDNN2026",
+      "abstract": "Reference implementation of the PRADA model stealing defense. IEEE Euro S&P 2019."
     },
     {
       "title": "Model Extraction Warning in MLaaS Paradigm",
@@ -127,26 +131,27 @@
     }
   ],
   "related_techniques": [
-    "runtime-monitoring-and-circuit-breakers"
+    "runtime-monitoring-and-circuit-breakers",
+    "model-extraction-defence-testing"
   ],
   "sample_claims": [
     {
-      "text": "The fraud API logs alerts from the configured query-distance detector so the security team can investigate suspected extraction-style sequences.",
+      "text": "The fraud API flags at least 90% of simulated attempts to copy its model from one account before the copy reproduces half of the model's fraud alerts.",
       "domain": "finance",
       "assuranceGoal": "security"
     },
     {
-      "text": "The clinical assistant records recurring harmful-content classifier flags by frequency and severity for the stated monitoring period.",
+      "text": "The clinical assistant's usage monitor flags at least 95% of accounts that ask three or more times in a week for a way to harm a patient.",
       "domain": "healthcare",
       "assuranceGoal": "safety"
     },
     {
-      "text": "The education API makes its request-volume summaries, monitoring settings and alert histories available for review of actual usage.",
+      "text": "The education API's log shows the action taken on every misuse alert raised in the past 12 months.",
       "domain": "general",
       "assuranceGoal": "transparency"
     },
     {
-      "text": "The moderation API records recurring harmful-content signals and the resulting safety-review alerts.",
+      "text": "The social platform's post-writing API refers every account that triggers its harmful-content filter more than three times in a day to a safety reviewer.",
       "domain": "content moderation",
       "assuranceGoal": "safety"
     }

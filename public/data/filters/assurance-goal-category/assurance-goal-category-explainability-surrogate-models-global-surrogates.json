@@ -9,7 +9,7 @@
     {
       "slug": "ridge-regression-surrogates",
       "name": "Ridge Regression Surrogates",
-      "description": "A ridge regression surrogate approximates a complex model with a linear equation fitted to the complex model's own predictions. The complex model is run on a set of inputs, and ridge regression, a linear model with a penalty that keeps coefficients stable when features are correlated, is fitted to reproduce its outputs. Each coefficient then shows roughly how far a feature moves the complex model's output, averaged over those inputs. Fidelity, often reported as R-squared (the share of the model's variation the surrogate reproduces on held-out inputs), shows how far the coefficients can be trusted. They describe the complex model, not the real world.",
+      "description": "A ridge regression surrogate approximates a complex model with a linear equation, a weighted sum of the input features, fitted to the complex model's own predictions. The complex model is run on a set of inputs, and ridge regression, a linear model with a penalty that limits how widely the weights (called coefficients) swing when features are correlated, is fitted to reproduce its outputs. Each coefficient is then read as roughly how far a feature moves the complex model's output, averaged over those inputs, and describes the model, not the real world. Fidelity is how closely the surrogate copies the model, often reported as R-squared: the share of the model's variation it reproduces on held-out inputs, which were not used to fit it. A low value rules the coefficients out, but a high value does not make each one reliable, because correlated features share weight.",
       "assurance_goals": [
         "Explainability",
         "Transparency"
@@ -18,26 +18,25 @@
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/surrogate-models/global-surrogates",
         "assurance-goal-category/explainability/explains/feature-importance",
-        "assurance-goal-category/explainability/explains/decision-boundaries",
         "assurance-goal-category/explainability/property/fidelity",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/transparency",
         "assurance-goal-category/transparency/decision-reasons",
         "data-requirements/no-special-requirements",
         "data-type/tabular",
-        "evidence-type/structured-output",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/global",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "technique-type/algorithmic",
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box"
+        "applicable-models/requirements/black-box",
+        "expertise-needed/statistics",
+        "evidence-type/quantitative-metric"
       ],
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "A model-risk team at a bank fits a ridge surrogate to a gradient-boosted credit-scoring model's scores on a held-out sample, reports how closely the surrogate reproduces them, and uses the standardised coefficients to brief the model-risk committee on which inputs drive scores overall."
+          "description": "A model-risk team at a bank fits a ridge surrogate to a gradient-boosted credit-scoring model's scores on one sample of applications, and reports how closely it reproduces the scores on a second, held-out sample. It first puts all inputs on a common scale, so that the coefficients can be compared (standardised coefficients), and reads correlated inputs as a group. It uses the results to brief the model-risk committee on which groups of inputs drive scores overall."
         },
         {
           "goal": "Explainability",
@@ -45,7 +44,7 @@
         },
         {
           "goal": "Explainability",
-          "description": "An energy company's forecasting team fits a ridge surrogate to a neural-network load forecaster using a year of hourly weather and calendar inputs, and reads the standardised coefficients to confirm that temperature and time of day dominate. A low R-squared during heatwaves leads the team to record that the surrogate does not describe the model in that regime."
+          "description": "An energy company's forecasting team fits a ridge surrogate to a neural-network load forecaster using a year of hourly weather and calendar inputs. Demand rises in both cold and hot weather, so temperature is entered as separate heating and cooling terms, and each hour has its own term. Read as groups, the standardised coefficients confirm that temperature and time of day dominate. A low R-squared during heatwaves leads the team to record that the surrogate does not describe the model then."
         },
         {
           "goal": "Transparency",
@@ -54,7 +53,7 @@
       ],
       "limitations": [
         {
-          "description": "A linear surrogate cannot represent interactions or thresholds. Where the complex model relies on them, the surrogate fits its predictions poorly and its coefficients describe a different model. Report held-out R-squared and treat a low value as a failed surrogate."
+          "description": "A linear surrogate cannot represent interactions or thresholds unless they are added as terms of their own. Where the complex model relies on them, the surrogate fits its predictions poorly and its coefficients describe a different model. Report held-out R-squared and treat a low value as a failed surrogate."
         },
         {
           "description": "A good average fit can hide poor fit in parts of the input space, such as rare groups or extreme values, so the coefficients may be wrong for exactly the cases that matter. Check fidelity within subgroups and near decision boundaries."
@@ -63,7 +62,7 @@
           "description": "There is no agreed fidelity level above which a surrogate can be trusted. Whether 50%, 80% or 99% of variance explained is enough depends on the use, so the reviewer has to set and justify a cut-off."
         },
         {
-          "description": "Ridge shrinks every coefficient and shares weight between correlated features. Coefficient sizes depend on the penalty strength and on feature scaling, so compare them only after standardising the features, and report the penalty used."
+          "description": "Ridge pulls the coefficients towards zero overall and shares weight between correlated features. A feature the complex model ignores can get a sizeable coefficient because it is correlated with one the model uses, even when R-squared is high. Sizes also depend on the penalty strength and on feature scaling. Standardise the features, report the penalty used, and read correlated features as a group."
         },
         {
           "description": "The surrogate explains the complex model's behaviour on the sampled inputs, not the real-world link between features and outcomes. Reading its coefficients as causes, or as evidence about the data, will mislead."
@@ -109,31 +108,33 @@
       "complexity_rating": 3,
       "computational_cost_rating": 2,
       "related_techniques": [
+        "local-interpretable-model-agnostic-explanations",
+        "coefficient-magnitudes-in-linear-models",
         "rulefit"
       ],
       "sample_claims": [
         {
-          "text": "A ridge surrogate reproduces the credit model's scores on held-out applications with an R-squared of at least 0.9, and its five largest standardised coefficients identify the inputs that drive scores overall.",
+          "text": "A weighted sum of its inputs reproduces at least 90% of the variation in the credit model's scores for new applications.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The surrogate of the readmission-risk model reproduces the model's predictions closely within every age band tested, so its coefficients describe the model's behaviour for each of those bands.",
+          "text": "The linear summary of the readmission-risk model given to clinicians puts at least 98% of patients over 80 in the same risk band as the model does.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The demand-forecasting model depends mainly on temperature and time of day overall, as shown by a linear surrogate whose fit to the model has been measured, with the lower fit during heatwaves reported as a limit.",
+          "text": "Temperature and time of day alone are enough to reproduce at least 80% of the variation in the demand-forecasting model's output over a full year.",
           "domain": "energy",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Where the linear surrogate's fit to the model falls below the stated threshold, the model is recorded as not summarised by a linear surrogate, and no coefficient is cited as an explanation of it.",
+          "text": "Every input that the project's model documentation describes as raising the model's output does raise it on average.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The regulator holds the pricing model's ridge surrogate with its held-out R-squared and a table of each feature's contribution to a sample of quotes, and can check the stated drivers against the model's outputs.",
+          "text": "The pricing documentation that the insurer gives the regulator lists the pricing model's rating factors in order of how strongly they move its quotes.",
           "domain": "insurance",
           "assuranceGoal": "transparency"
         }
@@ -142,7 +143,7 @@
     {
       "slug": "rulefit",
       "name": "RuleFit",
-      "description": "RuleFit builds a predictive model that a person can read: a short list of if-then rules plus a few ordinary feature weights. It first trains an ensemble of decision trees (many small trees whose outputs are combined) and turns each branch into a candidate rule, such as 'IF age > 50 AND income < £30k'. It then fits a linear model over those rules and the original features using the lasso, a penalty that sets many weights to exactly zero, so only the most useful terms remain. The surviving rules and weights can be read directly, and each term has an importance score, overall and for single predictions. Fitted to real outcomes, the result can replace an opaque model; fitted to an opaque model's predictions, it is a surrogate that approximates that model, and its fit should then be checked.",
+      "description": "RuleFit builds a predictive model from if-then rules and ordinary feature weights, both of which a person can read. It first trains an ensemble of decision trees (many small trees whose outputs are combined) and turns each branch into a candidate rule, such as 'IF age > 50 AND income < £30k'. It then fits a linear model over those rules and the original features using the lasso, a penalty that sets many weights to exactly zero and so drops the least useful terms. How many terms remain depends on the data and the settings, and can run to hundreds; each one has an importance score, overall and for single predictions. Fitted to real outcomes, the result can replace an opaque model; fitted to an opaque model's predictions, it is a surrogate that approximates that model, and its fit should then be checked.",
       "assurance_goals": [
         "Explainability",
         "Transparency"
@@ -150,7 +151,6 @@
       "tags": [
         "applicable-models/architecture/model-agnostic",
         "applicable-models/paradigm/supervised",
-        "applicable-models/requirements/black-box",
         "data-requirements/access-to-training-data",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/explains/decision-boundaries",
@@ -164,13 +164,15 @@
         "assurance-goal-category/transparency/readable-by-design",
         "data-type/tabular",
         "evidence-type/structured-output",
-        "expertise-needed/statistics",
         "explanatory-scope/global",
         "explanatory-scope/local",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/statistics",
+        "expertise-needed/ml-engineering"
       ],
       "example_use_cases": [
         {
@@ -188,10 +190,10 @@
       ],
       "limitations": [
         {
-          "description": "The lasso can leave many rules active, and a model with hundreds of active terms is no longer readable. Rules also approximate smooth linear trends poorly and need many pieces to do so. Count the non-zero terms before calling the model interpretable."
+          "description": "The lasso can leave many terms active (with a weight other than zero): the original paper's two examples kept 351 and 215. A model that size is hard to read as a whole, so limit or count the active terms before calling it interpretable. Keep the linear terms switched on as well. Rules alone approximate straight-line trends poorly and need many pieces to do so, and some software offers a rules-only setting that brings this weakness back."
         },
         {
-          "description": "Rules overlap and are often correlated, so a rule's weight cannot be read on its own. 'Temperature above 15' is also true wherever 'temperature above 10' is. With correlated inputs, rules can also suggest interactions that are not in the real relationship."
+          "description": "Rules overlap and are often correlated, so a rule's weight cannot be read on its own. For example, 'temperature above 10' is true whenever 'temperature above 15' is, so the two weights act together. With correlated inputs, rules can also suggest interactions that are not in the real relationship."
         },
         {
           "description": "Tree size sets how long rules can be and which interactions can appear. Shallow trees give short, readable rules but miss high-order interactions, and deep trees capture them at the cost of long rules. No single depth suits every problem."
@@ -206,14 +208,6 @@
           "url": "https://docs.h2o.ai/h2o/latest-stable/h2o-docs/data-science/rulefit.html",
           "source_type": "documentation",
           "citationKey": "RuleFitH2ODocumentation"
-        },
-        {
-          "title": "rulefit",
-          "url": "https://github.com/christophM/rulefit",
-          "source_type": "software_package",
-          "publication_date": "2015-10-16",
-          "citationKey": "christophmRulefit2015",
-          "abstract": "Python implementation of the rulefit algorithm"
         },
         {
           "title": "imodels",
@@ -266,27 +260,27 @@
       "computational_cost_rating": 3,
       "related_techniques": [
         "anchor",
-        "ridge-regression-surrogates",
-        "generalized-additive-models"
+        "generalized-additive-models",
+        "ridge-regression-surrogates"
       ],
       "sample_claims": [
         {
-          "text": "The credit risk model's decision logic is expressible as a sparse set of interpretable if-then rules combined with linear feature weights",
+          "text": "The credit risk model works out every score from a total of no more than 20 if-then rules and weighted inputs.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The patient risk score can be reconstructed from its intercept, active clinical-input rules and linear terms using the recorded clipping and weights.",
+          "text": "Every patient's risk score can be recalculated exactly from the patient's record and the model's published rules, weights and caps on extreme values.",
           "domain": "healthcare",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The fraud detection model identifies risk through comprehensible rules that stakeholders can validate against domain knowledge",
+          "text": "No rule in the fraud detection model combines more than three conditions.",
           "domain": "finance",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The churn-score approximation exposes its weighted rules and linear terms, with agreement assessed against the original model on the stated dataset.",
+          "text": "The rules published to explain the churn model agree with it on at least 90% of the new customers that it puts in each risk band.",
           "domain": "general",
           "assuranceGoal": "explainability"
         }
@@ -295,7 +289,7 @@
     {
       "slug": "generalized-additive-models",
       "name": "Generalised Additive Models",
-      "description": "A generalised additive model (GAM) builds its prediction by adding a baseline and one smooth curve for each input feature. It extends linear and logistic regression by letting each feature's effect bend, so the model can follow patterns such as risk that climbs steeply after a certain age. Each curve is learned from the data with a smoothing method, such as splines (flexible curves built from joined polynomial pieces). Plotting the curves shows how each feature moves the prediction across its range, so the model can be read directly without a separate explanation method. Because the curves are added together, the model does not capture the joint effect of two features unless a combined term is added by hand.",
+      "description": "A generalised additive model (GAM) computes a score by adding a baseline and one smooth curve for each input feature; the score is either the prediction itself or is converted to one, for example to a probability for a yes/no outcome. It extends linear and logistic regression by letting each feature's effect bend, so the model can follow patterns such as risk that climbs steeply after a certain age. Each curve is learned from the data with a smoothing method, such as splines (flexible curves built from joined polynomial pieces). Plotting the curves shows how each feature moves the score across its range, so the model can be read directly without a separate explanation method. Because the curves are added together, the model does not capture the joint effect of two features unless a combined term is added, either by hand or by a variant that searches for useful pairs.",
       "assurance_goals": [
         "Transparency",
         "Explainability"
@@ -310,7 +304,6 @@
         "assurance-goal-category/explainability/explains/feature-importance",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/explainability/property/fidelity",
-        "assurance-goal-category/explainability/property/sparsity",
         "assurance-goal-category/explainability/surrogate-models/global-surrogates",
         "assurance-goal-category/explainability/visualization-methods/feature-relationships",
         "assurance-goal-category/transparency",
@@ -322,7 +315,8 @@
         "explanatory-scope/global",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-selection-and-training"
+        "lifecycle-stage/model-development/model-selection-and-training",
+        "explanatory-scope/local"
       ],
       "example_use_cases": [
         {
@@ -340,19 +334,19 @@
       ],
       "limitations": [
         {
-          "description": "Each feature acts separately, so the model cannot represent effects that depend on two features together, such as the impact of a dose varying with age. Product terms can be added by hand, but each must be thought of in advance and adds a surface that is harder to read than a curve."
+          "description": "A basic GAM gives each feature its own curve, so it cannot represent effects that depend on two features together, such as the impact of a dose varying with age. Two-feature terms can be added by hand, and some variants, such as GA2M (a GAM with added pairs), search for useful pairs automatically. Each such term is a surface or heat map, which is harder to read than a curve."
         },
         {
-          "description": "The smoothness of each curve is a modelling choice. Cross-validation or penalised fitting selects it automatically, but too little smoothing gives wiggly curves that look like real effects and too much hides genuine bends, so each curve should be read with its confidence band."
+          "description": "The smoothness of each curve is a modelling choice. Some software selects it from the data by default; other software uses a fixed setting unless the user runs a search. Too little smoothing gives wiggly curves that look like real effects and too much hides genuine bends. Each curve should be read with its confidence band (the range showing how uncertain the curve is), though the band often takes the chosen smoothness as given."
         },
         {
-          "description": "When features are strongly related, such as income and age, a nonlinear form of collinearity called concurvity lets one curve absorb part of another's effect. The individual curves can then misstate how much each feature influences the prediction."
+          "description": "When features are strongly related, such as income and age, a nonlinear form of collinearity called concurvity lets one curve absorb part of another's effect. Each curve still shows exactly what its feature adds to the model's score, but it may not show the feature's own relationship with the outcome, and the curves can change when a related feature is added or removed and the model is refitted."
         },
         {
           "description": "A model with dozens of smooth terms produces dozens of curves. Reading them all is slow, so reviewers tend to inspect only the largest effects, and the transparency benefit shrinks as the number of terms grows."
         },
         {
-          "description": "Terms add on the chosen link scale. In a logistic GAM they are contributions to log-odds, not independent additions to readmission probability or guaranteed causal feature effects."
+          "description": "The curves add up to a score, which is not always the prediction itself. For a yes/no outcome the score is usually the logarithm of the odds, so the same rise on a curve changes the predicted probability by different amounts for different people. Read a curve for the direction and relative size of an effect, not as a change in probability. The curves also show association in the data, not proof that changing a feature would change the outcome."
         }
       ],
       "resources": [
@@ -390,17 +384,6 @@
           "abstract": "Likelihood-based regression models such as the normal linear regression model and the linear logistic model, assume a linear (or some other parametric) form for the covariates X1, X2, …, Xp. We introduce the class of generalized additive models which replaces the linear form Σ βjXj by a sum of smooth functions Σ sj(Xj). The sj(·)'s are unspecified functions that are estimated using a scatterplot smoother, in an iterative procedure we call the local scoring algorithm. The technique is applicable to any likelihood-based regression model: the class of generalized linear models contains many of these. In this class the linear predictor η = Σ βjXj is replaced by the additive predictor Σ sj(Xj); hence, the name generalized additive models. We illustrate the technique with binary response and survival data. In both cases, the method proves to be useful in uncovering nonlinear covariate effects. It has the advantage of being completely automatic, i.e., no \"detective work\" is needed on the part of the statistician. As a theoretical underpinning, the technique is viewed as an empirical method of maximizing the expected log likelihood, or equivalently, of minimizing the Kullback-Leibler distance to the true model."
         },
         {
-          "title": "Fast Stable Restricted Maximum Likelihood and Marginal Likelihood Estimation of Semiparametric Generalized Linear Models",
-          "url": "https://doi.org/10.1111/j.1467-9868.2010.00749.x",
-          "source_type": "technical_paper",
-          "authors": [
-            "Simon N. Wood"
-          ],
-          "publication_date": "2010-9-14",
-          "citationKey": "woodFastStableRestricted2010",
-          "abstract": "Recent work by Reiss and Ogden provides a theoretical basis for sometimes preferring restricted maximum likelihood (REML) to generalized cross-validation (GCV) for smoothing parameter selection in semiparametric regression. However, existing REML or marginal likelihood (ML) based methods for semiparametric generalized linear models (GLMs) use iterative REML or ML estimation of the smoothing parameters of working linear approximations to the GLM. Such indirect schemes need not converge and fail to do so in a non-negligible proportion of practical analyses. By contrast, very reliable prediction error criteria smoothing parameter selection methods are available, based on direct optimization of GCV, or related criteria, for the GLM itself. Since such methods directly optimize properly defined functions of the smoothing parameters, they have much more reliable convergence properties. The paper develops the first such method for REML or ML estimation of smoothing parameters. A Laplace approximation is used to obtain an approximate REML or ML for any GLM, which is suitable for efficient direct optimization. This REML or ML criterion requires that Newton–Raphson iteration, rather than Fisher scoring, be used for GLM fitting, and a computationally stable approach to this is proposed. The REML or ML criterion itself is optimized by a Newton method, with the derivatives required obtained by a mixture of implicit differentiation and direct methods. The method will cope with numerical rank deficiency in the fitted model and in fact provides a slight improvement in numerical robustness on the earlier method of Wood for prediction error criteria based smoothness selection. Simulation results suggest that the new REML and ML methods offer some improvement in mean-square error performance relative to GCV or Akaike’s information criterion in most cases, without the small number of severe undersmoothing failures to which Akaike’s information criterion and GCV are prone. This is achieved at the same computational cost as GCV or Akaike’s information criterion. The new approach also eliminates the convergence failures of previous REML- or ML-based approaches for penalized GLMs and usually has lower computational cost than these alternatives. Example applications are presented in adaptive smoothing, scalar on function regression and generalized additive model selection."
-        },
-        {
           "title": "A Tour of pyGAM — pyGAM documentation",
           "url": "https://pygam.readthedocs.io/en/latest/notebooks/tour_of_pygam.html",
           "source_type": "tutorial",
@@ -432,27 +415,27 @@
       "acronym": "GAMs",
       "related_techniques": [
         "rulefit",
-        "partial-dependence-plots",
+        "ridge-regression-surrogates",
         "coefficient-magnitudes-in-linear-models"
       ],
       "sample_claims": [
         {
-          "text": "Every input to the readmission risk model acts through a single plotted curve, so a clinician can read off how predicted risk changes with each input without running a separate explanation method.",
+          "text": "Every input to the readmission risk model affects predicted risk only through its own plotted curve.",
           "domain": "healthcare",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The direction of each applicant attribute's effect in the credit model, as plotted with its confidence band, matches what credit risk specialists expect, and any departure has been explained.",
+          "text": "The credit model has no applicant attribute whose effect on the score, at any point in its range, runs against the direction stated in the lender's credit policy.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The resource allocation model's score for any case is a baseline plus one contribution per policy factor, so each factor's share of a decision can be stated and audited.",
+          "text": "The resource allocation model's published baseline and factor curves add up to its actual score for every past case, to within 0.1 points out of 100.",
           "domain": "public sector",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "Each nonlinear effect the model reports departs from a straight line by more than the width of its confidence band, so the bend is not an artefact of over-flexible smoothing.",
+          "text": "Each of the model's feature curves keeps the same number of peaks and troughs when the smoothing penalty is cut or raised tenfold.",
           "domain": "general",
           "assuranceGoal": "explainability"
         }

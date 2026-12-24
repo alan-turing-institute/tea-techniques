@@ -2,14 +2,14 @@
   "tag": {
     "name": "assurance-goal-category/explainability/explains/internal-mechanisms",
     "slug": "assurance-goal-category-explainability-explains-internal-mechanisms",
-    "count": 11,
+    "count": 10,
     "category": "assurance-goal-category"
   },
   "techniques": [
     {
       "slug": "layer-wise-relevance-propagation",
       "name": "Layer-wise Relevance Propagation",
-      "description": "Layer-wise Relevance Propagation (LRP) explains a neural network's prediction by working backwards from the output to the inputs. It treats the prediction score as a quantity called relevance, then passes that relevance back through each layer in proportion to how much each neuron contributed in the forward pass. The rules for this redistribution are chosen to keep the total relevance roughly constant from layer to layer, so the input scores add up to the prediction apart from small amounts absorbed by bias terms and stabilisers. Different rules can be used for different types of layer. The result is a relevance score for each input, such as a pixel or a feature, with positive values for inputs that supported the prediction and negative values for inputs that counted against it.",
+      "description": "Layer-wise Relevance Propagation (LRP) explains a neural network's prediction by working backwards from the output to the inputs. It treats the prediction score as a quantity called relevance, then passes that relevance back through each layer in proportion to how much each neuron contributed in the forward pass. The rules for this redistribution are chosen to keep the total relevance roughly constant from layer to layer, so the input scores add up to the prediction apart from small amounts absorbed by bias terms and stabilisers. Different rules can be used for different types of layer. The result is a relevance score for each input, such as a pixel or a feature, often drawn as a heatmap: positive values mark inputs that supported the prediction and, under rules that keep them, negative values mark inputs that counted against it.",
       "assurance_goals": [
         "Explainability",
         "Transparency"
@@ -25,20 +25,19 @@
         "assurance-goal-category/explainability/property/fidelity",
         "assurance-goal-category/transparency",
         "assurance-goal-category/transparency/decision-reasons",
-        "applicable-models/requirements/model-internals",
         "data-type/any",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/deep-learning",
         "explanatory-scope/local",
         "technique-type/algorithmic",
         "applicable-models/architecture/neural-networks",
         "applicable-models/paradigm/parametric",
-        "applicable-models/requirements/white-box",
         "applicable-models/requirements/differentiable",
         "data-requirements/no-special-requirements",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/deep-learning",
+        "evidence-type/visualisation"
       ],
       "example_use_cases": [
         {
@@ -47,7 +46,7 @@
         },
         {
           "goal": "Explainability",
-          "description": "A perception team investigating a misclassified traffic-sign image draws the relevance map for the wrong class. The map shows the relevance sitting on a sticker and the background rather than on the sign itself, which tells the team to add training images with such clutter before the model is retested."
+          "description": "A perception team investigating a misclassified traffic-sign image first checks that its relevance maps change with the class being explained, then draws the map for the wrong class. The map shows the relevance sitting on a sticker and the background rather than on the sign itself, so the team adds training images with such clutter and retests the model."
         },
         {
           "goal": "Transparency",
@@ -56,10 +55,10 @@
       ],
       "limitations": [
         {
-          "description": "Each layer type needs its own propagation rule, and a new layer type has none until someone derives one, so adapting LRP to a new architecture takes expertise and testing."
+          "description": "Each layer type needs its own propagation rule, and a new type has none until someone derives and tests one, which takes expertise. The result also depends on how the network is built: two networks that compute the same function, for example with batch normalisation (a rescaling step) placed before or after a dense layer, can get different maps. Tools such as Zennit can first convert the model to a standard form, and a report should say whether this was done."
         },
         {
-          "description": "Rule selection (LRP-ε, LRP-γ and others) changes the resulting maps, so two analysts can produce different explanations of the same prediction, and choosing among them takes expertise."
+          "description": "Rule choice (LRP-ε, LRP-γ and others) changes the map, so two analysts can explain the same prediction differently. Some rules, such as α1β0, which passes back only positive contributions, have given almost the same map for a different class or after later layers were randomised. LRP researchers argue that the randomisation test alone should not rule a method out. Before relying on a map, check that it changes with the class and the trained weights, and report the rules used."
         },
         {
           "description": "Heatmaps are hard to validate. The original paper judges them by eye and with a pixel-flipping test, and notes that quality beyond visual assessment is an open question, so a plausible-looking map does not prove the model relies on the highlighted inputs."
@@ -68,7 +67,7 @@
           "description": "Standard rules do not cover attention layers. Extensions for transformers, such as AttnLRP in the LXT library, exist but are recent and specific to certain architectures, so users of transformers or large language models must adopt them and confirm they match their model."
         },
         {
-          "description": "Bias handling and epsilon stabilisation can absorb or inject relevance, so input scores do not always sum exactly to the selected output. A report should document the accounting residual before claiming conservation."
+          "description": "Commercial use may need permission. Fraunhofer and TU Berlin hold a US patent on this way of assigning relevance scores (US 12,061,966, granted in 2024 and listed as active in December 2026). The documentation of LXT, an LRP library for transformers, says the method is free of charge only for personal and scientific purposes. An organisation planning to use LRP in a product or a paid service should check the current patent and licence position first."
         }
       ],
       "resources": [
@@ -111,7 +110,6 @@
           "title": "Zennit (chr5tphr/zennit)",
           "url": "https://github.com/chr5tphr/zennit",
           "source_type": "software_package",
-          "publication_date": "2026-09-19T18:14:02Z",
           "citationKey": "andersZennitChr5tphrZennit2026",
           "abstract": "Zennit is a high-level framework in Python using PyTorch for explaining/exploring neural networks using attribution methods like LRP."
         },
@@ -171,27 +169,28 @@
       "computational_cost_rating": 3,
       "acronym": "LRP",
       "related_techniques": [
+        "contextual-decomposition",
         "deeplift",
         "taylor-decomposition"
       ],
       "sample_claims": [
         {
-          "text": "On the audited sample of chest X-rays, the relevance for the pneumonia output lies mainly inside the lung fields and not on laterality markers, text or image borders.",
+          "text": "On every chest X-ray that the pneumonia network flags, side markers, printed text and image borders supply no more than 5% of all the contributions that raise its score.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "For every audited credit decision, the relevance scores for the decline output are stored with the decision record, and they sum to the model's score within the stated tolerance.",
+          "text": "For every declined applicant, the stored record of the credit decision names the three inputs that counted most against the applicant in the model's score.",
           "domain": "finance",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "In the reviewed true positives of the defect-detection network, most of the relevance falls on the defect itself and not on the background texture that differs between production lines.",
+          "text": "In at least 95% of rejected parts with a visible crack or scratch, the damaged area adds more to the defect-detection network's rejection score than any other area of the image does.",
           "domain": "manufacturing",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Where the perception model misclassifies a traffic sign in the test set, the relevance map shows whether the evidence for the wrong class came from the sign or from its surroundings, and each case is recorded.",
+          "text": "When the perception model reads a speed-limit sign correctly, the digits add more to its score for that limit than to its score for any other limit.",
           "domain": "autonomous systems",
           "assuranceGoal": "explainability"
         }
@@ -200,7 +199,7 @@
     {
       "slug": "contextual-decomposition",
       "name": "Contextual Decomposition",
-      "description": "Contextual Decomposition explains why an LSTM, a neural network that reads text one word at a time, made a particular prediction. The user picks a word or phrase, and the method splits the network's output score into two parts: the part due to that phrase alone, and the part due to everything else, including how the phrase interacts with the words around it. Comparing a phrase's score with the scores of its parts reveals effects that word-by-word methods miss, such as a negation reversing the sentiment of the word that follows it. The split is tracked through the LSTM's internal gates, so the model itself is not changed or retrained. The output is a numerical score for each phrase examined.",
+      "description": "Contextual Decomposition explains why an LSTM, a neural network that reads a sequence such as a sentence one item at a time, made a particular prediction. The user picks a word or phrase (or, in other sequences, a run of steps), and the method splits the network's output score into two parts: the part due to that phrase alone, and the part due to everything else, including how the phrase interacts with the words around it. Comparing a phrase's score with the scores of its parts reveals effects that word-by-word methods miss, such as a negation making a whole phrase negative although a word in it is positive. The split is tracked through the LSTM's internal gates, the parts that control what it keeps and forgets as it reads, so the model itself is not changed or retrained. The output is a numerical score for each phrase examined.",
       "assurance_goals": [
         "Explainability",
         "Transparency"
@@ -218,19 +217,20 @@
         "data-requirements/no-special-requirements",
         "data-type/text",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/local",
         "technique-type/algorithmic",
         "applicable-models/architecture/neural-networks/recurrent",
-        "applicable-models/requirements/white-box",
         "applicable-models/requirements/architecture-specific",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/deep-learning",
+        "data-type/time-series"
       ],
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "Analysing why an LSTM-based spam filter flagged an email by decomposing contributions from individual words ('free', 'urgent') versus their contextual interactions ('free trial' together)."
+          "description": "An email security team reviews genuine messages that its LSTM-based spam filter blocked. For each one, it compares the contextual decomposition score of a phrase such as 'free trial' with the scores of 'free' and 'trial' alone. This shows whether the filter reacts to single words or to the combination, which tells the team what kind of examples to add before retraining."
         },
         {
           "goal": "Explainability",
@@ -243,7 +243,7 @@
       ],
       "limitations": [
         {
-          "description": "Developed for LSTMs, whose gates the method uses to separate a phrase's own effect from its interactions. The source does not cover plain recurrent networks, transformers or attention models, so teams using those cannot apply the published method as it stands."
+          "description": "Developed for LSTMs, whose gates the method uses to separate a phrase's own effect from its interactions. The published method cannot be applied as it stands to other networks, including plain recurrent networks and transformers. Later work extends the idea with different rules: ACD, listed in the resources, covers other networks including convolutional ones, and CD-T covers transformers. The original paper's tests do not cover these extensions."
         },
         {
           "description": "Needs internal states, gate parameters and classifier weights. Output labels or probabilities alone do not reveal the phrase-related and remaining-input components."
@@ -252,10 +252,10 @@
           "description": "The user must choose each phrase to examine, and the published method handles contiguous phrases. The number of possible phrases grows quickly with text length, so scanning a whole document for interactions is costly and easy to leave incomplete."
         },
         {
-          "description": "The split relies on linearising the gate and activation functions and averaging over orderings of the terms. Interaction scores are therefore approximate, and the source validates them only on sentiment tasks (Stanford Sentiment Treebank, Yelp), so scores on other tasks need checking independently."
+          "description": "How credit is shared between the phrase and everything else depends on a design choice: the method rewrites the result of each non-linear function in the LSTM as a sum of shares, averaged over different orders of the terms. A different choice would give different scores, so none is the only correct one. The original paper tests the scores only on sentiment data (Stanford Sentiment Treebank, Yelp), so check them independently on other tasks."
         },
         {
-          "description": "Components combine additively in hidden states and class scores before the probability transformation. They should not be read as independent probabilities or as the exact effect of deleting a phrase."
+          "description": "For any one phrase, its score and the score for everything else add up to the model's raw output score (apart from a fixed offset), before that is turned into a probability. A positive score raises that output's score and a negative one lowers it. The scores of separate phrases do not add up in this way, because the effect they have on each other is left out. A score is not a probability, nor the exact effect of deleting the phrase."
         }
       ],
       "resources": [
@@ -263,7 +263,6 @@
           "title": "ContextualDecomposition (jamie-murdoch/ContextualDecomposition)",
           "url": "https://github.com/jamie-murdoch/ContextualDecomposition",
           "source_type": "software_package",
-          "publication_date": "2026-03-16T13:04:00Z",
           "citationKey": "murdochContextualDecompositionJamiemurdochContextualDecomposition2026",
           "abstract": "Demo for method introduced in \"Beyond Word Importance:  Contextual Decomposition to Extract Interactions from LSTMs\""
         },
@@ -271,7 +270,6 @@
           "title": "Hierarchical neural-net interpretations (ACD) (csinva/hierarchical-dnn-interpretations)",
           "url": "https://github.com/csinva/hierarchical-dnn-interpretations",
           "source_type": "software_package",
-          "publication_date": "2026-10-06T08:52:13Z",
           "citationKey": "singhHierarchicalNeuralnetInterpretations2026",
           "abstract": "Using / reproducing ACD from the paper \"Hierarchical interpretations for neural network predictions\" 🧠 (ICLR 2019)"
         },
@@ -300,10 +298,10 @@
           "url": "https://doi.org/10.1186/s12911-019-0951-4",
           "source_type": "application_paper",
           "authors": [
-            "Alsaad R.",
-            "Boughorbel S.",
-            "Janahi I.",
-            "Malluhi Q."
+            "Rawan AlSaad",
+            "Qutaibah Malluhi",
+            "Ibrahim Janahi",
+            "Sabri Boughorbel"
           ],
           "publication_date": "2019-01-01",
           "citationKey": "r.InterpretingPatientSpecificRisk2019",
@@ -313,26 +311,28 @@
       "complexity_rating": 5,
       "computational_cost_rating": 3,
       "related_techniques": [
-        "taylor-decomposition"
+        "layer-wise-relevance-propagation",
+        "taylor-decomposition",
+        "deeplift"
       ],
       "sample_claims": [
         {
-          "text": "In the clinical-note classifier, negated findings such as 'no evidence of pneumonia' lower the score for that condition, as the contextual decomposition of the full phrase shows.",
+          "text": "For at least 95% of negated findings, such as 'no evidence of pneumonia', the negated phrase lowers the clinical-note classifier's score for that condition.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Each removal decision of the toxicity classifier that is sent to appeal can be traced to named words or phrases whose contextual decomposition scores account for most of the output score.",
+          "text": "Every reply to an appeal over a removed post quotes the phrase of up to five words that raised the post's toxicity score most.",
           "domain": "general",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "In the news-sentiment model used for credit monitoring, the contribution of a sentiment word changes sign when a negation or contrast precedes it, and contextual decomposition separates the word's own effect from its context.",
+          "text": "The news-sentiment model used for credit monitoring scores each of the analysts' warning terms, such as 'profit warning', lower than the total of its words' separate scores.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "For the audited support tickets, the routing model's decision is not driven by any single trigger word: phrase-level contextual decomposition scores account for more of the output than the strongest single-word score.",
+          "text": "For every service name of two or more words, such as 'housing benefit', the ticket-routing model scores the whole name higher for the right team than for any other team.",
           "domain": "public sector",
           "assuranceGoal": "explainability"
         }
@@ -341,7 +341,7 @@
     {
       "slug": "taylor-decomposition",
       "name": "Taylor Decomposition",
-      "description": "Taylor Decomposition explains one prediction of a neural network by splitting its output score into a contribution from each input, such as each pixel. It starts from a reference input, called a root point, that is close to the real input but for which the network's score is zero. Each input's contribution is the slope of the score with respect to that input at the root point, multiplied by how far the input sits from the root, and terms that involve several inputs at once are left out. Finding a good root point is slow for large networks, so the deep variant applies the same idea to one neuron at a time and passes the contributions backwards through the layers, which gives rules close to those of Layer-wise Relevance Propagation. The result is a relevance score for every input that can be drawn as a heatmap.",
+      "description": "Taylor Decomposition explains one prediction of a neural network by splitting its output score into a contribution from each input, such as each pixel. It starts from a reference input, called a root point, that is close to the real input but for which the network's score is zero. Each input's contribution is how fast the score changes when that input is moved slightly away from the root point (the slope of the score), multiplied by how far the real input sits from the root, and effects that depend on several inputs at once are left out. Finding a good root point is slow for large networks, so the deep variant applies the same idea to one neuron at a time and passes the contributions backwards through the layers, which gives rules close to those of Layer-wise Relevance Propagation. The result is a relevance score for every input that can be drawn as a heatmap.",
       "assurance_goals": [
         "Explainability"
       ],
@@ -352,50 +352,49 @@
         "assurance-goal-category/explainability/explains/feature-importance",
         "assurance-goal-category/explainability/explains/internal-mechanisms",
         "assurance-goal-category/explainability/property/completeness",
-        "assurance-goal-category/explainability/property/fidelity",
-        "applicable-models/requirements/model-internals",
         "data-type/any",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/local",
         "technique-type/algorithmic",
         "applicable-models/architecture/neural-networks",
         "applicable-models/requirements/gradient-access",
         "applicable-models/requirements/differentiable",
-        "applicable-models/requirements/white-box",
         "data-requirements/no-special-requirements",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/deep-learning",
+        "evidence-type/visualisation"
       ],
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "A quality team uses a convolutional network to flag defective printed circuit boards. For each flagged board they draw the deep Taylor heatmap and check that the highlighted pixels sit on the defect and not on a board label, the edge or the background, before they trust the flags enough to stop manual inspection."
+          "description": "A quality team uses a convolutional network to flag defective printed circuit boards. For each flagged board they draw the deep Taylor heatmap and check that the highlighted pixels sit on the defect and not on a board label, the edge or the background. They then mask the highlighted area and confirm that the defect score falls, before they trust the flags enough to stop manual inspection."
         },
         {
           "goal": "Explainability",
-          "description": "A hospital's model-validation group audits a ReLU network that classifies chest X-rays. For a sample of positive cases, deep Taylor relevance shows whether the evidence for the finding lies inside the lungs or on markers, text or borders added by the imaging equipment, before the group signs the model off for a pilot."
+          "description": "A hospital's model-validation group audits a ReLU network (its units turn negative values into zero) that classifies chest X-rays. The group first replaces the last layer's weights with random values. If the maps keep the same pattern, it sets them aside. If the pattern changes, it checks for a sample of positive cases whether relevance falls inside the lungs or on markers, text or borders added by the equipment, as one piece of evidence for the decision on a pilot."
         },
         {
           "goal": "Explainability",
-          "description": "A bank's data science team has a ReLU network that scores small-business loan applications from tabular inputs. For a declined application, deep Taylor relevance lists which inputs supplied most of the score, so a reviewer can see whether the decision rests on repayment history and income or on a field such as postcode."
+          "description": "A bank's data science team has a ReLU network that scores small-business loan applications for default risk from tabular inputs. For a declined application, deep Taylor relevance lists which inputs were given most of the score, so a reviewer can see whether it went to repayment history and income or to a field such as postcode. The team then changes the top-ranked inputs and reruns the model, to confirm that the score moves before it relies on the list."
         }
       ],
       "limitations": [
         {
-          "description": "The explanation depends on the choice of root point, and different reference inputs give different attributions. Finding the nearest root needs an iterative optimisation that is slow for large networks and may not converge, which is why the source applies the deep variant to large image networks."
+          "description": "The explanation depends on the choice of root point, and different reference inputs give different attributions. The kind of input matters too, so a rule derived for images may not suit text. Finding the nearest root needs an iterative optimisation that is slow for large networks and may not converge, which is why the source applies the deep variant to large image networks."
         },
         {
           "description": "Plain Taylor decomposition uses only first-order terms, so joint effects of several inputs stay unattributed and the scores need not add up to the prediction. In the source's tests the nearest-root version lost a large share of the relevance, so its heatmaps can leave much of the prediction unexplained."
         },
         {
-          "description": "The deep variant's guarantees, scores that add up to the prediction and are never negative, are proved for ReLU-style layers with zero or negative biases, and iNNvestigate documents support for ReLU networks only. Other activations, positive biases or normalisation layers need workarounds that the proofs do not cover."
+          "description": "The deep variant needs access to every layer, so a prediction-only service cannot supply it. Its guarantees, that scores add up to the prediction and are never negative, are proved for one layer of ReLU units (which turn negative values into zero) with no positive biases (constants added at each unit). An approximation extends them to deep networks. Other activations, positive biases and normalisation layers fall outside the proofs, and the iNNvestigate tool's version is for ReLU networks only."
         },
         {
-          "description": "Heatmaps explain one input at a time and are hard to validate. The source judges them by eye and by checking that relevance is conserved on MNIST digits and ImageNet photos, so a plausible-looking map does not prove that the model relies on the highlighted inputs."
+          "description": "Later tests question whether these heatmaps explain the decision. On deep image networks, Sixt and colleagues found that deep Taylor maps hardly depend on the later layers and look almost the same whichever class is explained. A plausible map therefore does not prove that the model relies on the highlighted inputs. Before relying on one, check that its pattern, not just its overall strength, changes for a different class and when the last layer's weights are replaced with random values."
         },
         {
-          "description": "Requires access to internal layer operations and supported redistribution rules. A prediction-only service cannot supply this layer-wise decomposition, and an image-derived rule should not be assumed valid for arbitrary text or attention models."
+          "description": "Deep Taylor is designed to give no negative scores, because it assumes that nothing in the input counts against the prediction. An input that told against the decision is therefore not shown as opposing evidence. The scores can support a claim about what a prediction was attributed to, but not a claim about which factors weighed for and against it. Where that matters, use a method that gives signed scores."
         }
       ],
       "resources": [
@@ -417,7 +416,6 @@
           "title": "iNNvestigate (albermax/innvestigate)",
           "url": "https://github.com/albermax/innvestigate",
           "source_type": "software_package",
-          "publication_date": "2026-10-08T17:01:50Z",
           "citationKey": "alberINNvestigateAlbermaxInnvestigate2026",
           "abstract": "A toolbox to iNNvestigate neural networks' predictions!"
         },
@@ -452,28 +450,28 @@
       "complexity_rating": 5,
       "computational_cost_rating": 4,
       "related_techniques": [
-        "layer-wise-relevance-propagation",
         "deeplift",
+        "layer-wise-relevance-propagation",
         "contextual-decomposition"
       ],
       "sample_claims": [
         {
-          "text": "For each audited decision, the deep Taylor relevance scores of the inputs sum to the network's output score within the agreed tolerance, so little of the prediction is left unattributed.",
+          "text": "The pixel contributions reported with each of the image classifier's decisions account for at least 95% of its output score.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "On the audited sample of chest X-rays, the deep Taylor relevance for the positive finding lies mainly inside the lung fields and not on markers, text or image borders.",
+          "text": "At least 90% of the chest X-ray model's score for each lung nodule that it reports comes from inside the lung fields.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "In the reviewed true positives of the defect classifier, the highest-relevance pixels fall on the defect itself, so its flags do not depend on board labels or background texture.",
+          "text": "On a circuit board with two kinds of defect, the defect classifier's explanation for each one highlights it more strongly than the other.",
           "domain": "manufacturing",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The inputs given most relevance for declined applications in the credit network are affordability and repayment measures, not postcode or other fields that stand in for protected characteristics.",
+          "text": "Apart from its joint effects with other inputs, postcode supplies no more than 1% of the credit network's decline score for any declined application.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         }
@@ -482,7 +480,7 @@
     {
       "slug": "gradient-weighted-class-activation-mapping",
       "name": "Gradient-weighted Class Activation Mapping",
-      "description": "Grad-CAM (Gradient-weighted Class Activation Mapping) draws a heatmap over an image showing which regions most raise a convolutional neural network's score for a chosen class, which need not be the one the model predicted. The last convolutional layer produces a stack of feature maps, each a coarse grid recording where one learned pattern appears. Grad-CAM takes the gradient of the class score with respect to each map (how much the score changes as that map's values change), averages it to give the map a weight, and adds the weighted maps together. It keeps only the positive values, so the result marks regions that count in favour of the class, then enlarges the coarse grid to the image's size and lays it over the image, so the output shows broad regions rather than pixels. In a bias-diagnosis use, the maps are laid over the errors of a classifier already known to err more for one group, to see which image region the model relies on; the group-wise errors and the training-data counts come from separate checks.",
+      "description": "Grad-CAM (Gradient-weighted Class Activation Mapping) draws a heatmap over an image showing which regions most raise a model's score for a chosen class, which need not be the one the model predicted. It was designed for convolutional neural networks, image models that scan a picture with small learned filters and whose last convolutional layer produces feature maps, coarse grids that each record where one learned pattern appears. Grad-CAM weights each map by the average gradient of the class score with respect to it (how much the score changes as the map's values change), adds the weighted maps together and keeps only the positive values, so the result marks regions that count in favour of the class. The grid is then enlarged to the image's size, so the output shows broad regions rather than pixels. In a bias-diagnosis use, the maps are laid over the errors of a classifier already known to err more for some groups, to see which image regions raised the wrong class's score; the group-wise errors and the training-data counts come from separate checks.",
       "assurance_goals": [
         "Explainability",
         "Fairness"
@@ -491,7 +489,6 @@
         "applicable-models/architecture/neural-networks/convolutional",
         "applicable-models/requirements/architecture-specific",
         "applicable-models/requirements/gradient-access",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/attribution-methods/gradient-based",
         "assurance-goal-category/explainability/explains/feature-importance",
@@ -502,17 +499,16 @@
         "assurance-goal-category/explainability/visualization-methods/activation-maps",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/bias-diagnosis",
-        "applicable-models/requirements/model-internals",
         "data-type/image",
         "evidence-type/visualisation",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/deep-learning",
         "explanatory-scope/local",
         "lifecycle-stage/model-development",
         "technique-type/algorithmic",
         "technique-type/visualisation",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "data-requirements/no-special-requirements"
+        "data-requirements/no-special-requirements",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/deep-learning"
       ],
       "example_use_cases": [
         {
@@ -525,12 +521,12 @@
         },
         {
           "goal": "Fairness",
-          "description": "A team studying dataset bias fine-tunes an image classifier to separate doctors from nurses in photographs and finds, on a gender-balanced test set, that it errs far more often for one gender. It overlays Grad-CAM on those errors: heat on faces and hairstyles rather than on uniforms or equipment shows the model has learned a gender shortcut, and a count of the training photographs by gender shows why. The team rebalances the photographs, retrains and checks that the heat moves."
+          "description": "A team fine-tunes an image classifier to tell doctors from nurses. On a gender-balanced test set it often labels female doctors as nurses and male nurses as doctors. Grad-CAM on those errors puts the heat on faces and hair, not on uniforms or equipment, which points to a gender shortcut. A count of the training photographs supports this: most doctors are men and most nurses are women. The team rebalances the photographs, retrains, then checks that the errors fall and the heat moves."
         }
       ],
       "limitations": [
         {
-          "description": "Needs the network's gradients and its last convolutional feature maps, so it cannot be run on a model reached only through an API, or on architectures without convolutional layers. The user must also choose which layer to use, and the paper reports that maps become progressively worse for earlier layers (Selvaraju et al., Sec 3)."
+          "description": "Needs the network's gradients and internal feature maps, so it cannot be run on a model reached only through an API. It was designed for networks with convolutional layers. Software such as pytorch-grad-cam adapts it to vision transformers by reshaping a layer's output into a grid, which goes beyond what the original paper tested. The user must also choose the layer, and the paper reports that maps become progressively worse for earlier layers (Selvaraju et al., Sec 3)."
         },
         {
           "description": "The map has the resolution of the last convolutional layer (14 by 14 for VGG-16 and AlexNet), then is enlarged to the image. Small or irregular findings, such as a few-millimetre lesion or a thin sign pole, fall inside one or two cells, so the overlay cannot show whether the model attended to the finding or to its surroundings."
@@ -539,7 +535,7 @@
           "description": "In a chest X-ray benchmark Grad-CAM generally located pathologies better than six other saliency methods but worse than radiologists, with the largest gap for small, complex-shaped findings, and it located them better when the model was confident (Saporta et al., 2022). The overlays are least reliable for the uncertain, hard cases where a reviewer most wants an explanation."
         },
         {
-          "description": "A bright region means features there raise the class score under a local linear approximation, not that the model relied on them. In the paper's own check, Grad-CAM's ranking of image patches agreed only moderately with occlusion, which masks patches and re-scores the image (rank correlation 0.254, Sec 5.3). The ReLU also hides regions that count against the class."
+          "description": "A bright region means that the patterns found there would raise the class score if they became very slightly stronger. It does not mean the model relied on them, since the score might hold up if the region were hidden. In the paper's own check, Grad-CAM's ranking of image patches agreed only weakly with hiding each patch and re-scoring (rank correlation 0.254, where 1 is full agreement, Sec 5.3), though better than three other methods. Regions that count against the class are not shown."
         }
       ],
       "resources": [
@@ -640,27 +636,27 @@
       "acronym": "Grad-CAM",
       "related_techniques": [
         "gradient-saliency",
-        "attention-weight-analysis",
-        "integrated-gradients"
+        "integrated-gradients",
+        "concept-activation-vectors"
       ],
       "sample_claims": [
         {
-          "text": "For the melanoma classifier's validation images, the Grad-CAM region for the predicted class overlaps the clinician-drawn lesion outline in at least the proportion of cases set in the acceptance criteria",
+          "text": "In at least 95% of melanoma images, the area that counts most towards the melanoma classifier's score lies on the lesion and not on clear skin, a ruler or a pen mark.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "For the traffic sign recogniser's misclassified test images, the Grad-CAM region falls on the sign face and not the background in all but a reported fraction of cases, and each remaining case has been reviewed",
+          "text": "For at least 90% of signs, the part of the sign that most supports the traffic sign recogniser's answer is the same by day and by night.",
           "domain": "autonomous systems",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The land-cover classifier's Grad-CAM region for each class in the labelled satellite tiles falls on the matching surface type and not on shadows or neighbouring land",
+          "text": "In at least 90% of satellite tiles that show both forest and open water, the land-cover classifier's forest score and water score are raised most by different areas of the tile.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "On the audit images, the retrained doctor-versus-nurse classifier's Grad-CAM regions fall on uniforms and equipment rather than on faces and hair, the cue found on its errors before the training photographs were rebalanced",
+          "text": "Faces and hair supply no more than 10% of the support for either job in the doctor-versus-nurse image classifier's score.",
           "domain": "general",
           "assuranceGoal": "fairness"
         }
@@ -669,7 +665,7 @@
     {
       "slug": "attention-weight-analysis",
       "name": "Attention Weight Analysis",
-      "description": "Attention weight analysis reads the weights an attention-based neural network assigns to the parts of its input, to see which positions it draws on at each step. The weights come from an ordinary forward pass and are plotted as heatmaps, one row per output step or token. In recurrent encoder-decoder models, such as early neural machine translation or image captioning, each output step has a row over the source words or image regions, read as a soft alignment in which weight is shared across several source positions. In transformers, each attention head (one of several parallel attention units in a layer) has its own matrix at every layer; the analyst views these per head and layer, or averages them over many inputs to profile a head, for example by how much attention it gives each kind of token, or how often its strongest attention lands on a labelled relation such as a verb and its object. The heatmaps show where each step looks; on their own they do not measure how much each input contributed to the prediction, because the weights leave out what is done with the attended values and information mixes between layers.",
+      "description": "Attention weight analysis reads the weights an attention-based neural network assigns to the parts of its input, to see which positions it draws on at each step. Such networks include transformers, the design behind BERT and GPT-2, and recurrent encoder-decoder models, which read an input and then write the output step by step, as in early translation and image captioning. The weights are read out as the model runs and plotted as heatmaps, one row per output step or token (a word or part of a word). In a recurrent model, each row shows how one output word's attention is spread over the source words or image regions; a transformer has a heatmap for each attention head (one of several parallel attention units) in each layer (processing stage), viewed singly or averaged over many inputs to profile a head, such as how much attention it gives each kind of token or how often its strongest attention links a verb to its object. The heatmaps show where each step looks, not how much each input contributed to the prediction: a highly weighted position may pass on little, and layers mix information between positions.",
       "assurance_goals": [
         "Explainability"
       ],
@@ -687,14 +683,13 @@
         "data-type/image",
         "data-type/text",
         "evidence-type/visualisation",
-        "expertise-needed/deep-learning",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/global",
         "explanatory-scope/local",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "technique-type/algorithmic",
-        "technique-type/visualisation"
+        "technique-type/visualisation",
+        "expertise-needed/deep-learning"
       ],
       "example_use_cases": [
         {
@@ -710,7 +705,7 @@
           "goal": "Explainability"
         },
         {
-          "description": "A model-risk team reviewing a contract-clause classifier uses attention maps as a first look at which phrases the model draws on, then tests the highlighted phrases with an attribution or ablation method before reporting them, because its validation policy does not accept attention weights alone as evidence of what drove a decision.",
+          "description": "A model-risk team reviewing a contract-clause classifier uses attention maps as a first look at which phrases the model draws on. Before reporting a phrase, it removes the phrase and checks whether the output changes (ablation), or uses a method that scores each input's contribution to the output (attribution), because its validation policy does not accept attention weights alone as evidence of what drove a decision.",
           "goal": "Explainability"
         }
       ],
@@ -803,166 +798,27 @@
       "computational_cost_rating": 2,
       "related_techniques": [
         "gradient-weighted-class-activation-mapping",
-        "sparse-autoencoder-feature-analysis",
         "neuron-activation-analysis"
       ],
       "sample_claims": [
         {
-          "text": "For a sample of equipment-manual sentences, the recurrent translation model's source attention put its largest weight on the source counterpart of each translated technical term, and sentences where it did not were reviewed by a translator.",
+          "text": "In at least 95% of cases, when the recurrent translation model writes a technical term, the source word it attends to most belongs to the matching term.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "In the reviewed sample of alt-text captions, the share of generated object nouns whose attention fell on the matching object in the image met the release threshold, and captions that fell short were checked by hand before release.",
+          "text": "The ten words highlighted for caseworkers in each incoming letter are the ten to which the letter-sorting model gives most attention.",
           "domain": "public sector",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The attention heads identified as linking drug names to doses behave consistently across discharge letters from both hospitals in the validation set",
+          "text": "At every hospital that uses it, the discharge-letter model attends to a drug's own dose more than to any other drug's dose for at least 95% of drug names.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Phrases that attention maps suggested were decisive for the clause classifier were confirmed by an independent attribution method before being reported to reviewers",
+          "text": "The clause classifier gives a contract clause's heading and number together no more than 10% of its attention.",
           "domain": "finance",
-          "assuranceGoal": "explainability"
-        }
-      ]
-    },
-    {
-      "slug": "factor-analysis",
-      "name": "Factor Analysis",
-      "description": "Factor analysis looks for a small number of hidden factors that explain why a larger set of measured variables, such as a model's input features, tend to move together. Each variable is modelled as a weighted mix of the shared factors plus a part that is unique to it, including measurement error. The weights are called loadings, and they show which variables each factor is built from; for example, several credit-history features might all load on one 'repayment behaviour' factor. Unlike principal component analysis, which summarises as much of the total variation as it can, factor analysis models only the variation that variables share. Analysts usually rotate the factors afterwards, using varimax (factors stay uncorrelated) or oblimin (factors may correlate), so that each variable loads mainly on one factor and the factors are easier to name.",
-      "assurance_goals": [
-        "Explainability"
-      ],
-      "tags": [
-        "applicable-models/architecture/model-agnostic",
-        "applicable-models/paradigm/unsupervised",
-        "applicable-models/requirements/black-box",
-        "assurance-goal-category/explainability",
-        "assurance-goal-category/explainability/explains/data-patterns",
-        "assurance-goal-category/explainability/explains/internal-mechanisms",
-        "assurance-goal-category/explainability/property/comprehensibility",
-        "assurance-goal-category/explainability/representation-analysis/dimensionality-reduction",
-        "data-requirements/no-special-requirements",
-        "data-type/tabular",
-        "evidence-type/quantitative-metric",
-        "expertise-needed/statistics",
-        "explanatory-scope/global",
-        "technique-type/algorithmic",
-        "lifecycle-stage/project-design",
-        "lifecycle-stage/project-design/data-analysis",
-        "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/preprocessing-and-feature-engineering"
-      ],
-      "example_use_cases": [
-        {
-          "goal": "Explainability",
-          "description": "A bank's model validation team finds that forty macroeconomic and credit-bureau inputs to a default-risk model are heavily correlated. Exploratory factor analysis groups them into four factors the team can name, such as growth, inflation, household debt and credit conditions, and the model is rebuilt on the factor scores so its drivers can be explained to the risk committee in four terms instead of forty."
-        },
-        {
-          "goal": "Explainability",
-          "description": "A flood-forecasting team with sixty correlated gauge, soil-moisture and satellite inputs runs factor analysis on the training data to find a few underlying drivers, such as rainfall intensity, catchment wetness and river level. Forecast explanations are then reported per driver, which operators can relate to what they see on the ground."
-        }
-      ],
-      "limitations": [
-        {
-          "description": "The standard model is linear, with each variable a weighted sum of factors plus noise. Maximum-likelihood extraction also assumes roughly normal data, so skewed, binary or strongly non-linear variables can distort the loadings. Check distributions first, or choose an extraction method that does not require normality."
-        },
-        {
-          "description": "Factors are statistical summaries of correlation, not discovered causes. A factor labelled 'economic confidence' is the analyst's reading of which variables load together, and a different rotation or sample may support a different label."
-        },
-        {
-          "description": "Sensitive to the choice of number of factors and rotation method, which have no single correct answer and can change both which variables group together and how readable the factors are. Report the choices made and check that the structure is stable."
-        },
-        {
-          "description": "Requires a sample that is large relative to the number of variables. With small samples the loadings are unstable and change when a few cases are added or removed."
-        },
-        {
-          "description": "Describes the structure of the data fed into it, not how a trained model uses that data. Factors of a model's inputs say nothing about which factors the model relies on, unless the model is also built on or analysed with the factor scores."
-        }
-      ],
-      "resources": [
-        {
-          "title": "Factor Analysis — scikit-learn user guide (section 2.5.5)",
-          "url": "https://scikit-learn.org/stable/modules/decomposition.html#factor-analysis",
-          "source_type": "documentation",
-          "citationKey": "FactorAnalysisScikitlearn",
-          "abstract": "Principal component analysis (PCA): Exact PCA and probabilistic interpretation: PCA is used to decompose a multivariate dataset in a set of successive orthogonal components that explain a maximum a..."
-        },
-        {
-          "title": "FactorAnalyzer documentation",
-          "url": "https://factor-analyzer.readthedocs.io/en/latest/",
-          "source_type": "documentation",
-          "citationKey": "FactorAnalyzerDocumentation"
-        },
-        {
-          "title": "factor_analyzer",
-          "url": "https://github.com/EducationalTestingService/factor_analyzer",
-          "source_type": "software_package",
-          "publication_date": "2017-12-05",
-          "citationKey": "educationaltestingserviceFactor_analyzer2017",
-          "abstract": "A Python module to perform exploratory & confirmatory factor analyses."
-        },
-        {
-          "title": "\"General Intelligence,\" Objectively Determined and Measured",
-          "url": "https://doi.org/10.2307/1412107",
-          "source_type": "technical_paper",
-          "authors": [
-            "C. Spearman"
-          ],
-          "publication_date": "1904-4",
-          "citationKey": "spearmanGeneralIntelligenceObjectively1904"
-        },
-        {
-          "title": "Factor Analysis (with rotation) to visualize patterns — scikit-learn",
-          "url": "https://scikit-learn.org/stable/auto_examples/decomposition/plot_varimax_fa.html",
-          "source_type": "tutorial",
-          "citationKey": "FactorAnalysisRotation",
-          "abstract": "Investigating the Iris dataset, we see that sepal length, petal length and petal width are highly correlated. Sepal width is less redundant. Matrix decomposition techniques can uncover these latent..."
-        },
-        {
-          "title": "A CFA example – lavaan tutorial",
-          "url": "https://lavaan.ugent.be/tutorial/cfa.html",
-          "source_type": "tutorial",
-          "citationKey": "CFAExampleLavaan"
-        },
-        {
-          "title": "Overview and confirmatory and exploratory factor analysis of AI literacy scale",
-          "url": "https://doi.org/10.1016/j.caeai.2024.100310",
-          "source_type": "application_paper",
-          "authors": [
-            "Martin J. Koch",
-            "Carolin Wienrich",
-            "Samantha Straka",
-            "Marc Erich Latoschik",
-            "Astrid Carolus"
-          ],
-          "publication_date": "2024-12",
-          "citationKey": "kochOverviewConfirmatoryExploratory2024",
-          "abstract": "Comprehensive concepts of AI literacy (AIL) and valid measures are essential for research (e.g., intervention studies) and practice (e.g., personnel selection/development) alike. To date, several scales have been published, sharing standard features but differing in some aspects. We first aim to briefly overview instruments identified from unsystematic literature research in February 2023. We identified four scales and one collection of items. We describe the instruments and compare them. We identified common themes and overlaps in the instruments and developmental procedure. We also found differences regarding scale development procedures and latent dimensions. Following this literature research, we came to the conclusion that the literature on AI literacy measurement was fragmented, and little effort was undertaken to integrate different AI literacy conceptualizations. The second focus of this study is to test the factorial structures of existing AIL measurement instruments and identify latent dimensions of AIL across all instruments. We used robust maximum-likelihood confirmatory factor analysis to test factorial structures in a joint survey of all AIL items in an English-speaking online sample ( N =219). We found general support for all instruments' factorial structures with minor deviations from the original factorial structures for some of the instruments. In a second analysis step, to address the issue of fragmented research on AI literacy conceptualization and measurement, we used principal axis exploratory factor analysis with oblique rotation to identify latent dimensions across all items. We found four correlated latent dimensions of AIL, which were mostly interpretable as the abilities to use and interact with AI, to design/program AI (incl. in-depth technical knowledge), to perform complex cognitive operations regarding AI (e.g., ethical considerations), and a common factor for the abilities to detect AI/differentiate between AI and humans and manage persuasive influences of AI (i.e., persuasion literacy). Our findings sort the multitude of AIL instruments and reveal four latent core dimensions of AIL. Thus, they contribute importantly to the conceptual understanding of AIL that has been fragmented so far. • We give an overview of AI literacy measures. • Their factorial structures were mostly confirmed. • PA EFA identified four correlated latent dimensions across all instruments."
-        }
-      ],
-      "complexity_rating": 3,
-      "computational_cost_rating": 3,
-      "related_techniques": [
-        "principal-component-analysis"
-      ],
-      "sample_claims": [
-        {
-          "text": "The default-risk model's correlated inputs reduce to a small number of named factors that account for most of their shared variance, so its drivers can be explained at factor level.",
-          "domain": "finance",
-          "assuranceGoal": "explainability"
-        },
-        {
-          "text": "The flood-forecasting inputs group into a few factors whose loadings domain experts recognise as physically meaningful drivers.",
-          "domain": "environmental",
-          "assuranceGoal": "explainability"
-        },
-        {
-          "text": "The number of factors retained, the extraction method and the rotation are documented, and the factor structure is stable when the analysis is repeated on a separate sample.",
-          "domain": "general",
           "assuranceGoal": "explainability"
         }
       ]
@@ -970,46 +826,47 @@
     {
       "slug": "t-sne",
       "name": "t-SNE",
-      "description": "t-SNE (t-distributed Stochastic Neighbour Embedding) turns high-dimensional data into a two- or three-dimensional map that can be plotted and inspected. It is a non-linear dimensionality reduction method, so it can unfold curved structure that linear methods such as principal component analysis, which find only straight-line directions of greatest variation, would flatten. For each pair of points it works out how likely they are to be neighbours in the original space. It then moves the points around on the map until the same neighbour probabilities hold there as closely as possible. Because it concentrates on keeping near neighbours together, clusters of similar items usually appear as visible groups, whether the points are raw data or a model's internal representations such as embeddings.",
+      "description": "t-SNE (t-distributed Stochastic Neighbour Embedding) turns high-dimensional data, in which each item is described by many numbers, into a two- or three-dimensional map that can be plotted and inspected. The items can be raw data, such as the activity of thousands of genes in each sample, or a model's internal representations, such as embeddings (the lists of numbers a model uses to stand for its inputs). It is a non-linear dimensionality reduction method, so it can unfold curved structure that linear methods such as principal component analysis, which find only straight-line directions of greatest variation, would flatten. For each pair of points it works out how likely they are to be neighbours in the original space, then moves the points around on the map until the same neighbour probabilities hold there as closely as possible. Because it concentrates on keeping near neighbours together, clusters of similar items usually appear as visible groups.",
       "assurance_goals": [
         "Explainability"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/explains/data-patterns",
         "assurance-goal-category/explainability/explains/internal-mechanisms",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/explainability/representation-analysis/dimensionality-reduction",
-        "assurance-goal-category/explainability/visualization-methods/feature-relationships",
         "data-requirements/no-special-requirements",
         "data-type/any",
         "evidence-type/visualisation",
-        "expertise-needed/statistics",
         "explanatory-scope/global",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "technique-type/algorithmic",
-        "technique-type/visualisation"
+        "technique-type/visualisation",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/statistics",
+        "lifecycle-stage/project-design",
+        "lifecycle-stage/project-design/data-analysis"
       ],
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "A genomics group maps the gene-expression profiles of several thousand tumour samples with t-SNE and checks whether samples of the same clinical subtype form groups before training a subtype classifier. Subtypes that overlap on the map tell the team where the classifier is likely to confuse them."
+          "description": "A genomics group maps the gene-expression profiles of several thousand tumour samples with t-SNE and checks whether samples of the same clinical subtype form groups before training a subtype classifier. Subtypes that overlap on the map are listed as possible confusions to check once the classifier is trained, because classes that overlap in two dimensions can still be separable in the full data."
         },
         {
           "goal": "Explainability",
-          "description": "An image-classification team maps the final hidden-layer activations of a trained network with t-SNE, colouring points by predicted class. It checks whether cars, animals and furniture fall into separate regions and which classes the network places close together, before reviewing misclassifications."
+          "description": "An image-classification team uses t-SNE to map the final hidden-layer activations of a trained network (the numbers it computes for each image just before its prediction), colouring points by predicted class. It checks whether cars, animals and furniture form separate groups, and reviews images that sit inside another class's group. It does not read the gaps between groups as a measure of how similar the network finds the classes."
         },
         {
           "goal": "Explainability",
-          "description": "A trust-and-safety team maps the sentence embeddings used by a content-moderation model, colouring each post by the moderators' label. It checks whether flagged posts form their own group or sit among harmless posts on the same topic, and so decides whether the embedding needs retraining."
+          "description": "A trust-and-safety team maps the sentence embeddings used by a content-moderation model, colouring each post by the moderators' label. It checks, at several settings, whether flagged posts form their own group or sit among harmless posts on the same topic. Where they mix, it measures how well a simple classifier separates the two in the full embedding before deciding whether to retrain."
         }
       ],
       "limitations": [
         {
-          "description": "Results depend on random initialisation and a non-convex optimisation, so separate runs can lay clusters out differently. Fix the random seed, or start from a principal component analysis, and compare several runs before drawing conclusions."
+          "description": "Results depend on where the points start, so separate runs can lay clusters out differently. Compare several runs from different random starting points before drawing conclusions. Fixing the random seed (the setting that makes a random process repeat exactly) only makes one result repeatable. Starting from a principal component analysis also does this, and often keeps the broad arrangement closer to the original data, but neither proves that the layout is reliable."
         },
         {
           "description": "Only local neighbourhoods are reliably preserved. Cluster sizes and the gaps between clusters carry no dependable meaning, so reading distance between groups as similarity will mislead a reviewer."
@@ -1019,6 +876,9 @@
         },
         {
           "description": "Standard t-SNE needs time and memory that grow with the square of the number of points, so datasets beyond roughly 10,000 points need an approximate variant or a subsample."
+        },
+        {
+          "description": "Two or three dimensions cannot hold all the structure of complex data, so classes that overlap on the map may still be separable in the original space. In one study a classifier reached about 93% accuracy on data whose t-SNE map showed poor separation, although one class made up almost 60% of that data (Rauber et al. 2018). Treat overlap as a prompt to test separation on the full data, not as a finding."
         }
       ],
       "resources": [
@@ -1115,17 +975,17 @@
       ],
       "sample_claims": [
         {
-          "text": "The image model's specified hidden-layer representations have been mapped to show local neighbourhoods and mixed-label regions for inspection.",
+          "text": "For at least 90% of animals photographed against an unusual background for their species, the picture that the wildlife model treats as most similar shows the same species.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The tumour expression map supports inspection of local groupings alongside recorded subtype labels, without treating plotted separation as treatment-response evidence.",
+          "text": "For at least 95% of the tumour samples in the training data, at least three of the five closest gene-expression matches have the same recorded subtype.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The customer-profile map documents exploratory neighbourhoods for the specified features, distance measure and perplexity.",
+          "text": "For at least 45% of accounts in training data drawn equally from the bank's two computer systems, the most similar account comes from the other system.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         }
@@ -1140,10 +1000,7 @@
       ],
       "tags": [
         "applicable-models/architecture/neural-networks",
-        "applicable-models/requirements/model-internals",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
-        "assurance-goal-category/explainability/explains/data-patterns",
         "assurance-goal-category/explainability/explains/internal-mechanisms",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/explainability/representation-analysis/concept-identification",
@@ -1151,13 +1008,13 @@
         "data-type/text",
         "evidence-type/quantitative-metric",
         "evidence-type/visualisation",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/deep-learning",
         "explanatory-scope/global",
         "technique-type/algorithmic",
         "data-requirements/labelled-data",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/deep-learning"
       ],
       "example_use_cases": [
         {
@@ -1180,7 +1037,7 @@
           "description": "The analysis shows which inputs make a neuron fire, not what the neuron contributes to the output. Showing that a neuron matters needs a separate experiment that switches it off or alters it and measures the effect."
         },
         {
-          "description": "A neuron can only be matched to concepts the analyst has examples for. In image models this means a densely labelled dataset, and a neuron whose concept is missing from it goes unexplained or is mislabelled."
+          "description": "A neuron can only be matched to concepts that appear in the inputs and, where a method uses a concept list, are on that list. Otherwise it goes unexplained or is mislabelled. Two automatic labelling methods for image models differ in what they need. Network Dissection needs a dataset labelled in fine detail. CLIP-Dissect needs only unlabelled images and a word list, but relies on a pre-trained image-and-text model, so it may work poorly on specialised images that this model does not handle well."
         },
         {
           "description": "The method needs access to the model's internal activations, so it cannot be used on a model reached only through an API. Large language models have hundreds of thousands of neurons or more, so in practice only a chosen subset can be examined and labelled with care."
@@ -1188,30 +1045,24 @@
       ],
       "resources": [
         {
-          "title": "Ecco",
-          "url": "https://ecco.readthedocs.io",
+          "title": "TransformerLens documentation",
+          "url": "https://transformerlensorg.github.io/TransformerLens/",
           "source_type": "documentation",
-          "authors": [
-            "Ecco Developers"
-          ],
-          "publication_date": "2020",
-          "citationKey": "eccodevelopersEcco2020"
-        },
-        {
-          "title": "ecco",
-          "url": "https://github.com/jalammar/ecco",
-          "source_type": "software_package",
-          "publication_date": "2020-11-07",
-          "citationKey": "jalammarEcco2020",
-          "abstract": "Explain, analyze, and visualize NLP language models. Ecco creates interactive visualizations directly in Jupyter notebooks explaining the behavior of Transformer-based language models (like GPT2, BERT, RoBERTA, T5, and T0)."
+          "citationKey": "TransformerLensDocumentation"
         },
         {
           "title": "TransformerLens",
           "url": "https://github.com/TransformerLensOrg/TransformerLens",
           "source_type": "software_package",
-          "publication_date": "2026-10-09T06:56:05Z",
           "citationKey": "TransformerLens2026",
           "abstract": "A library for mechanistic interpretability of GPT-style language models"
+        },
+        {
+          "title": "NetDissect-Lite (CSAILVision/NetDissect-Lite)",
+          "url": "https://github.com/CSAILVision/NetDissect-Lite",
+          "source_type": "software_package",
+          "citationKey": "NetDissectLiteCSAILVisionNetDissectLite2026",
+          "abstract": "Light version of Network Dissection for Quantifying Interpretability of Networks"
         },
         {
           "title": "On the Value of Labeled Data and Symbolic Methods for Hidden Neuron Activation Analysis",
@@ -1245,10 +1096,11 @@
           "abstract": "We propose a general framework called Network Dissection for quantifying the interpretability of latent representations of CNNs by evaluating the alignment between individual hidden units and a set of semantic concepts. Given any CNN model, the proposed method draws on a data set of concepts to score the semantics of hidden units at each intermediate convolutional layer. The units with semantics are labeled across a broad range of visual concepts including objects, parts, scenes, textures, materials, and colors. We use the proposed method to test the hypothesis that interpretability is an axis-independent property of the representation space, then we apply the method to compare the latent representations of various networks when trained to solve different classification problems. We further analyze the effect of training iterations, compare networks trained with different initializations, and measure the effect of dropout and batch normalization on the interpretability of deep visual representations. We demonstrate that the proposed method can shed light on characteristics of CNN models and training methods that go beyond measurements of their discriminative power."
         },
         {
-          "title": "Neuron Activation Analysis with Ecco (Ecco_Neuron_Factors notebook)",
-          "url": "https://colab.research.google.com/github/jalammar/ecco/blob/main/notebooks/Ecco_Neuron_Factors.ipynb",
+          "title": "Interactive Neuroscope (TransformerLens notebook)",
+          "url": "https://github.com/TransformerLensOrg/TransformerLens/blob/main/demos/Interactive_Neuroscope.ipynb",
           "source_type": "tutorial",
-          "citationKey": "NeuronActivationAnalysis"
+          "citationKey": "InteractiveNeuroscopeTransformerLens",
+          "abstract": "A library for mechanistic interpretability of GPT-style language models - TransformerLensOrg/TransformerLens"
         },
         {
           "title": "Multimodal Neurons in Artificial Neural Networks",
@@ -1287,23 +1139,23 @@
       "complexity_rating": 5,
       "computational_cost_rating": 4,
       "related_techniques": [
-        "sparse-autoencoder-feature-analysis",
         "concept-activation-vectors",
+        "sparse-autoencoder-feature-analysis",
         "attention-weight-analysis"
       ],
       "sample_claims": [
         {
-          "text": "For each sampled neuron in the clinical language model, the concept that best explains its strongest activations is recorded with a match score, and neurons below the agreed score are reported as not interpreted.",
+          "text": "No neuron in the clinical language model's final layer has patients' names as more than two of the ten words that activate it most strongly.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The concept labels assigned to the classifier's late-layer neurons hold on held-out images: the labelled neurons activate far more strongly on images of the concept than on images without it.",
+          "text": "No labelled neuron in the image classifier's final layer responds, on average, more than half as strongly to any other concept on the label list as to its own.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The language-model analysis documents the contexts producing high and low activation for each selected unit.",
+          "text": "For at least half of the neurons in the support chatbot's final layer, at least eight of the ten messages that activate the neuron most are about one topic that makes up under 5% of all messages.",
           "domain": "language processing",
           "assuranceGoal": "explainability"
         }
@@ -1322,8 +1174,6 @@
         "applicable-models/architecture/neural-networks/transformer",
         "applicable-models/architecture/neural-networks/transformer/llm",
         "applicable-models/paradigm/generative",
-        "applicable-models/requirements/model-internals",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/causal-analysis/mediation-analysis",
         "assurance-goal-category/explainability/explains/causal-pathways",
@@ -1338,18 +1188,18 @@
         "evidence-type/causal-analysis",
         "explanatory-scope/global",
         "explanatory-scope/local",
-        "expertise-needed/causal-inference",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/deep-learning",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "technique-type/algorithmic",
-        "data-requirements/no-special-requirements"
+        "applicable-models/requirements/model-internals",
+        "data-requirements/test-scenarios",
+        "expertise-needed/deep-learning",
+        "expertise-needed/causal-inference"
       ],
       "example_use_cases": [
         {
           "goal": "Safety",
-          "description": "A safety team finds that a language model gives unsafe medical advice when a request is phrased as an instruction rather than a question. They compare outputs for the two phrasings and use mediation analysis to find which attention heads carry most of the shift in the probability of the unsafe reply, so a fix can target those heads and the analysis can be rerun to check it worked."
+          "description": "A safety team finds that a language model gives unsafe medical advice when a request is phrased as an instruction rather than a question. They write matched pairs of requests, one in each phrasing and equal in length, and use mediation analysis to find which attention heads carry most of the shift in the probability of the unsafe reply, so a fix can target those heads and the analysis can be rerun to check it worked."
         },
         {
           "goal": "Explainability",
@@ -1362,10 +1212,10 @@
       ],
       "limitations": [
         {
-          "description": "Needs white-box access and knowledge of the architecture. The analyst must read and overwrite activations at chosen points inside the model, so it cannot be used on a model offered only through an API, and a poorly chosen intervention point can give misleading conclusions."
+          "description": "Needs white-box access and knowledge of the architecture. The analyst must read and overwrite activations at chosen points inside the model, so it cannot be used on a model offered only through an API, and a poorly chosen point can mislead. Each copied activation needs a matching position in the other input. This is simplest when both have the same number of tokens (words or word pieces), so match reworded prompts in length, or decide which positions correspond."
         },
         {
-          "description": "Conclusions hold for the contrast tested. Swapping 'nurse' for 'man' and tracking one probability ratio tests a single contrast, and a different prompt set or outcome measure can point to different components. Effects also differ between models: larger GPT-2 models showed larger effects, and masked language models matched less well."
+          "description": "Conclusions hold for the contrast tested. Swapping 'nurse' for 'man' and tracking one probability ratio tests a single contrast, and a different prompt set or outcome measure can point to different components. Effects also differ between models. In Vig et al. the overall effect mostly rose with GPT-2 model size on sentences that test who a pronoun refers to, but not reliably on prompts that swap an occupation word, so the analysis has to be rerun for each model."
         },
         {
           "description": "Every component and every prompt needs its own forward passes, so testing all the neurons or heads of a large model on many prompts is expensive. Analysts often test a subset or groups of components, which can miss effects elsewhere in the network."
@@ -1374,7 +1224,7 @@
           "description": "Single-component effects do not simply add up. Vig et al. found that intervening on all neurons together produced an effect far larger than the sum of the single-neuron effects, so ranking components one at a time can understate or misplace where a behaviour is carried."
         },
         {
-          "description": "The split into direct and indirect effects is not guaranteed to be exact. In a non-linear network the total effect need not equal their sum, and Vig et al. report only an approximate match for GPT-2, so the split should be checked rather than assumed."
+          "description": "The split into direct and indirect effects is not guaranteed to be exact. In a non-linear network the total effect (the full shift in the output when the input is changed and no component is held fixed) need not equal their sum. Vig et al. report only an approximate match for GPT-2, so the split should be checked rather than assumed."
         }
       ],
       "resources": [
@@ -1388,7 +1238,6 @@
           "title": "pyvene: A Library for Understanding and Improving PyTorch Models via Interventions",
           "url": "https://github.com/stanfordnlp/pyvene",
           "source_type": "software_package",
-          "publication_date": "2026-10-05T22:52:40Z",
           "citationKey": "PyveneLibraryUnderstanding2026",
           "abstract": "Stanford NLP Python library for understanding and improving PyTorch models via interventions"
         },
@@ -1396,7 +1245,6 @@
           "title": "CausalMediationAnalysis (code for Vig et al. 2020)",
           "url": "https://github.com/sebastianGehrmann/CausalMediationAnalysis",
           "source_type": "software_package",
-          "publication_date": "2026-07-15T15:19:41Z",
           "citationKey": "gehrmannCausalMediationAnalysisCodeVig2026",
           "abstract": "Code for the paper \"Causal Mediation Analysis for Interpreting Neural NLP: The Case of Gender Bias\""
         },
@@ -1459,32 +1307,33 @@
       "complexity_rating": 5,
       "computational_cost_rating": 4,
       "related_techniques": [
+        "attention-weight-analysis",
         "sparse-autoencoder-feature-analysis",
-        "attention-weight-analysis"
+        "chain-of-thought-faithfulness-evaluation"
       ],
       "sample_claims": [
         {
-          "text": "On the tested prompts, most of the effect of the input change on the language model's output is carried by a small number of attention heads, each with a measured indirect effect.",
+          "text": "When a true-or-false statement is negated, ten of the language model's attention heads carry at least 70% of the resulting change in the probability it gives to 'true'.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The model's subject-verb agreement behaviour is carried by identifiable neurons that are reused across sentences of similar structure.",
+          "text": "Of the 20 neurons that do most to make the language model's verbs agree with their subjects in statements, at least 15 are also among the top 20 in questions.",
           "domain": "language technology",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "For the recruitment drafting model, the shift in the probability ratio between 'he' and 'she' caused by replacing an occupation word with a gendered one is traced to named neurons, with the indirect effect of each and the remaining direct effect reported, and the finding is reproduced on held-out occupation prompts.",
+          "text": "The live recruitment drafting model, which holds 40 neurons linked to gender bias at fixed values, changes its odds of 'he' over 'she' by no more than 10% when a prompt's occupation changes.",
           "domain": "employment",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The shift in the probability of the unsafe reply caused by the instruction phrasing is mediated mainly by identified components, and the finding is reproduced on held-out prompts.",
+          "text": "When the attention heads watched by the runtime monitor are stopped from responding to role-play wording, the effect of that wording on the rate of safety-policy breaches falls by at least 80%.",
           "domain": "generative AI",
           "assuranceGoal": "safety"
         },
         {
-          "text": "After mitigation is applied to the components identified as carrying the unsafe behaviour, rerunning the same analysis shows a reduced indirect effect.",
+          "text": "The safety update cuts by at least 90% the increase in safety-policy breaches that role-play wording causes through the assistant's attention heads.",
           "domain": "generative AI",
           "assuranceGoal": "safety"
         }
@@ -1493,7 +1342,7 @@
     {
       "slug": "concept-activation-vectors",
       "name": "Concept Activation Vectors",
-      "description": "A concept activation vector (CAV) is a direction inside a neural network that stands for a human idea such as 'stripes'. The analyst supplies example inputs showing the concept and random counter-examples, and trains a simple linear classifier to separate the network's activations (the values a chosen layer produces) for the two sets. The CAV is the direction at right angles to that classifier's dividing boundary, pointing towards the concept examples. Testing with CAVs (TCAV) then reports, for one output class, the share of its inputs whose class score would rise if the activations moved in the concept's direction, and repeating this with many random counter-example sets and applying a significance test guards against a meaningless direction. Concept sets built from examples of a protected characteristic, such as gender or ethnicity, turn the test into a check of whether a class is sensitive to that characteristic, as the original paper demonstrates.",
+      "description": "A concept activation vector (CAV) represents a human idea, such as 'stripes', as a direction in a neural network's internal values, to test how sensitive the network's predictions are to that idea. The analyst collects inputs that show the concept and random ones for comparison, and treats each input's activations (its values at one chosen layer, or stage, of the network) as a point in space; a linear classifier finds the flat boundary that best separates the two groups, and the CAV points straight across it towards the concept. Testing with CAVs (TCAV) then uses gradients (how the output responds to small changes) to score an output class: the share of its inputs whose class score would rise if their activations moved in that direction. Even random examples produce a direction, so the analyst repeats this with many random sets and tests whether the TCAV score differs by more than chance from 0.5, the value that means no consistent effect. The method needs the network's activations and gradients but no retraining, and concept sets showing a protected characteristic, such as gender, test whether a class is sensitive to it.",
       "assurance_goals": [
         "Explainability",
         "Fairness",
@@ -1502,12 +1351,8 @@
       "tags": [
         "applicable-models/architecture/neural-networks",
         "applicable-models/requirements/gradient-access",
-        "applicable-models/requirements/model-internals",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
-        "assurance-goal-category/explainability/explains/causal-pathways",
         "assurance-goal-category/explainability/explains/internal-mechanisms",
-        "assurance-goal-category/explainability/property/causality",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/explainability/representation-analysis/concept-identification",
         "assurance-goal-category/fairness",
@@ -1516,23 +1361,23 @@
         "assurance-goal-category/transparency/decision-reasons",
         "data-type/any",
         "evidence-type/quantitative-metric",
-        "expertise-needed/domain-expertise",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/global",
-        "explanatory-scope/local",
         "technique-type/algorithmic",
         "data-requirements/labelled-data",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/deep-learning",
+        "expertise-needed/domain-expertise"
       ],
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "Auditing a medical imaging model to check whether its chest X-ray classifications are sensitive to diagnostic concepts (like 'tumour characteristics') or to irrelevant ones (like 'scanner type' or 'patient positioning'), so the clinical team can judge whether the model relies on medically relevant information."
+          "description": "Auditing a medical imaging model to check whether its chest X-ray classifications are sensitive to diagnostic concepts (like 'tumour characteristics') or to irrelevant ones (like 'scanner type' or 'patient positioning'). The clinical team can then see which of the tested concepts the predictions respond to, and decide whether the model needs further checks before use."
         },
         {
           "goal": "Fairness",
-          "description": "A team auditing an image classifier used for content tagging builds concept sets from photographs of people of different ethnicities and genders, with random photographs as the comparison, and tests each output class for significant sensitivity to those concepts, as the original paper did. Classes with significant sensitivity to an ethnicity or gender concept are listed for retraining with balanced data; a low score is not taken as clearance."
+          "description": "A team auditing an image classifier used for content tagging builds concept sets from photographs of people of different ethnicities and genders. Like the original paper, it compares each group's set with the other groups' sets and not with random photographs. This makes the test less likely to pick up just the presence of a person. Output classes with significant sensitivity are listed for retraining with balanced data; a class with no significant result is not treated as cleared."
         },
         {
           "goal": "Transparency",
@@ -1550,10 +1395,10 @@
           "description": "Results depend heavily on which layer is examined, because layers capture different levels of abstraction. A concept can be invisible at one layer and strong at another, so a single-layer result should not be generalised."
         },
         {
-          "description": "The significance test trains hundreds of classifiers per concept and layer (the paper uses about 500), so cost multiplies with the number of concepts and layers tested. FastCAV, a 2025 preprint, reports speed-ups of up to 63.6 times."
+          "description": "The significance test trains hundreds of classifiers per concept and layer (the original paper typically uses 500), so cost multiplies with the number of concepts and layers tested. FastCAV, a method published at the ICML 2025 machine learning conference, computes the vectors faster: its authors report speed-ups of 46.4 times on average and up to 63.6 times."
         },
         {
-          "description": "Scores are class-level and describe sensitivity, not cause. A TCAV score is the share of a class's inputs whose score rises along the concept direction, so it does not explain an individual decision, and a high score does not show that the concept causes the prediction."
+          "description": "Scores are class-level and describe sensitivity, not cause. The standard TCAV score is the share of a class's inputs whose class score would rise along the concept direction. It ignores how large each rise is, so a high score can come from a weak effect. It does not explain an individual decision, and it does not show that the concept causes the prediction or is the main thing the model uses."
         }
       ],
       "resources": [
@@ -1568,7 +1413,6 @@
           "title": "tcav (official TCAV implementation)",
           "url": "https://github.com/tensorflow/tcav",
           "source_type": "software_package",
-          "publication_date": "2026-09-28T08:39:23Z",
           "citationKey": "TcavOfficialTCAV2026",
           "abstract": "Code for the TCAV ML interpretability project"
         },
@@ -1582,7 +1426,7 @@
         },
         {
           "title": "FastCAV: Efficient Computation of Concept Activation Vectors for Explaining Deep Neural Networks",
-          "url": "http://arxiv.org/abs/2505.17883v1",
+          "url": "https://proceedings.mlr.press/v267/schmalwasser25a.html",
           "source_type": "technical_paper",
           "authors": [
             "Laines Schmalwasser",
@@ -1639,10 +1483,10 @@
           "url": "https://doi.org/10.1016/j.compbiomed.2020.103865",
           "source_type": "application_paper",
           "authors": [
-            "Graziani M.",
-            "Andrearczyk V.",
-            "Marchand-Maillet S.",
-            "Müller H."
+            "M. Graziani",
+            "V. Andrearczyk",
+            "S. Marchand-Maillet",
+            "H. Müller"
           ],
           "publication_date": "2020-8",
           "citationKey": "m.ConceptAttributionExplaining2020",
@@ -1654,27 +1498,27 @@
       "acronym": "CAVs",
       "related_techniques": [
         "neuron-activation-analysis",
-        "sparse-autoencoder-feature-analysis",
-        "gradient-weighted-class-activation-mapping"
+        "gradient-weighted-class-activation-mapping",
+        "gradient-saliency"
       ],
       "sample_claims": [
         {
-          "text": "The chest X-ray classifier's 'pneumonia' predictions are significantly sensitive to clinically recognised findings and not significantly sensitive to scanner type or patient positioning, at the layers tested.",
+          "text": "In each of the chest X-ray classifier's last three layers, strengthening signs of lung opacity raises the pneumonia score in more of the pneumonia images than strengthening a visual pattern picked at random does.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The content-tagging classifier's TCAV scores for the ethnicity and gender concept sets are recorded for every output class at the tested layers, and the classes with significant sensitivity are listed for review.",
+          "text": "For every occupation tag, strengthening signs of a woman in the content-tagging classifier's middle layers raises the tag's score in between 45% and 55% of the images of that occupation.",
           "domain": "general",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The traffic-sign classifier's sensitivity to graffiti, snow cover and glare concepts is documented with significance-tested TCAV scores for each sign class the approval authority has requested.",
+          "text": "The traffic-sign classifier's documentation names every sign type whose score falls in at least 80% of its images when the visual pattern of snow cover is strengthened in the network's middle layers.",
           "domain": "autonomous systems",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The object recogniser's class predictions depend mainly on concepts that domain experts regard as meaningful for that class, such as shape and texture, rather than on background concepts.",
+          "text": "Strengthening the visual pattern of a hull in the object recogniser's middle layers raises the 'boat' score in at least 1.5 times as many boat images as strengthening the pattern of open water does.",
           "domain": "general",
           "assuranceGoal": "explainability"
         }
@@ -1683,15 +1527,13 @@
     {
       "slug": "sparse-autoencoder-feature-analysis",
       "name": "Sparse Autoencoder Feature Analysis",
-      "description": "Sparse autoencoder feature analysis looks for human-interpretable units inside a neural network, usually a language model, by learning from the activations at one layer a large dictionary of directions, called features, such that each activation vector can be rebuilt from only a few of them. Unlike neuron activation analysis it does not take the network's own neurons as the units, since single neurons often respond to several unrelated things, and unlike concept activation vectors it needs no labelled examples of a concept chosen in advance, because the features are found without supervision. The analyst records activations at the chosen layer over a large body of ordinary text and trains an autoencoder, a network with one hidden layer usually several times wider than the layer studied, to reconstruct them while a sparsity penalty keeps most hidden units at zero; the decoder weights of each hidden unit then give one feature direction. Each feature is labelled from the inputs on which it fires most strongly, by a person or by a language model that writes a description, which is then scored on how well it predicts the feature's activations on other text, and the label is tested by removing or amplifying the feature inside the running model and checking the change in output. The output is a catalogue of labelled features with example activations, interpretability scores and measured effects, plus a reconstruction score saying how much of the layer's behaviour the dictionary accounts for; the features can then serve as units for causal mediation analysis, which traces pathways, while this method finds and checks the units themselves.",
+      "description": "Sparse autoencoder feature analysis looks for units a person can interpret, called features, inside a neural network, usually a language model. Unlike neuron activation analysis, it does not study single neurons, which often respond to several unrelated things. The analyst records the network's activations (the numbers it computes internally for an input) at one layer over many inputs, and trains a second network, an autoencoder, to rebuild each set of activations from a few entries (the features) in a large learned dictionary; a sparsity penalty, or a fixed limit on active entries, keeps them few, and no labelled examples are needed, unlike concept activation vectors. Each feature is labelled from the inputs that activate it most, by a person or a language model; the label is scored on how well it predicts the feature's activations on other inputs, then tested by removing or amplifying the feature and checking the change in the model's output. The result is a catalogue of labelled features with examples, scores and measured effects, plus a reconstruction score showing how much of the layer's behaviour the dictionary captures; causal mediation analysis can then use the features to trace effects through the model.",
       "assurance_goals": [
         "Explainability"
       ],
       "tags": [
         "applicable-models/architecture/neural-networks/transformer",
         "applicable-models/architecture/neural-networks/transformer/llm",
-        "applicable-models/requirements/model-internals",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/representation-analysis/concept-identification",
         "assurance-goal-category/explainability/explains/internal-mechanisms",
@@ -1701,13 +1543,14 @@
         "data-type/text",
         "evidence-type/quantitative-metric",
         "evidence-type/qualitative-report",
-        "expertise-needed/deep-learning",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/global",
         "explanatory-scope/local",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/deep-learning",
+        "expertise-needed/ml-engineering"
       ],
       "example_use_cases": [
         {
@@ -1725,13 +1568,13 @@
       ],
       "limitations": [
         {
-          "description": "The dictionary does not capture everything the layer carries, and what it misses cannot be inspected. In the originating study, replacing one layer of a small language model with its reconstruction raised perplexity from 25 to 40; a concurrent study recovered 79% of a layer's contribution to the loss in its main run. Not finding a feature for a concept does not show that the model lacks it."
+          "description": "The dictionary does not capture everything the layer carries, and what it misses cannot be inspected. In the originating study, replacing one layer of a small language model with its reconstruction raised perplexity (a measure of prediction error, where lower is better) from 25 to 40. In a concurrent study's main run, the reconstruction kept 79% of the layer's contribution to reducing prediction error. Not finding a feature for a concept does not show that the model lacks it."
         },
         {
-          "description": "The features found are not unique. Larger dictionaries split a feature into narrower ones (one base64 feature at 512 features became three at 4,096), and for a 131,000-feature autoencoder on one layer of Llama 3 8B only about 30% of features were shared by two runs differing only in random seed. A conclusion resting on one feature should name the autoencoder used and be checked on a second run."
+          "description": "The features found are not unique. Larger dictionaries split a feature into narrower ones: in one study, one of 512 features became three when there were 4,096. For a 131,000-feature autoencoder on one layer of Llama 3 8B, only about 30% of features were shared by two runs differing only in random seed. It fixed how many features are active; in tests on the smaller GPT-2, those with a sparsity penalty were more stable. Name the autoencoder behind a conclusion and check it on a second run."
         },
         {
-          "description": "Labels are hypotheses drawn from the top-activating examples, and automated scores are modest: the first five features reported in the originating study scored between -0.11 and 0.57, and the advantage over simpler decompositions faded in later layers. Back a label with an intervention that changes the output as the label predicts before citing it as evidence."
+          "description": "Labels are hypotheses drawn from the top-activating examples, and automated scores are modest. A score is the correlation between the activations a label predicts and the real ones: 1 is a perfect match, 0 no relation. The first five features in the originating study scored between -0.11 and 0.57, and the advantage over simpler decompositions faded in later layers. Before citing a label as evidence, back it with an intervention that changes the output as the label predicts."
         },
         {
           "description": "It needs the model's internal activations, plus storage and compute to train an autoencoder for each layer studied (one concurrent study trained on 8 billion activation vectors from a single layer). For large models practitioners often rely on autoencoders released for particular open-weights models, so the method is not available for a model reached only through an API."
@@ -1752,7 +1595,6 @@
           "title": "SAELens (decoderesearch/SAELens)",
           "url": "https://github.com/decoderesearch/SAELens",
           "source_type": "software_package",
-          "publication_date": "2026-10-12T09:38:04Z",
           "citationKey": "SAELensDecoderesearchSAELens2026",
           "abstract": "Training Sparse Autoencoders on Language Models"
         },
@@ -1798,33 +1640,31 @@
       "computational_cost_rating": 4,
       "acronym": "SAE",
       "related_techniques": [
-        "neuron-activation-analysis",
-        "attention-weight-analysis",
-        "concept-activation-vectors"
+        "neuron-activation-analysis"
       ],
       "sample_claims": [
         {
-          "text": "Substituting the sparse autoencoder's reconstruction for the audited layer recovers at least 90% of that layer's contribution to next-token loss on the audit prompts.",
+          "text": "The language model's prediction error rises by no more than 3% when the output of its middle layer is rebuilt from the sparse autoencoder's features alone.",
           "assuranceGoal": "explainability",
           "domain": "general"
         },
         {
-          "text": "Each feature cited in the refusal analysis has a description that predicts its activations on held-out prompts with a correlation of at least 0.5, and suppressing it lowers the refusal rate on the investment-advice test set by at least 20 percentage points.",
+          "text": "Suppressing the language model's internal features for regulated advice lowers its refusals of personal investment advice by at least 20 percentage points more than its refusals of other unsafe requests.",
           "assuranceGoal": "explainability",
           "domain": "finance"
         },
         {
-          "text": "None of the 50 features with the largest effect on the triage model's 'urgent' score on the validation set responds mainly to the referring practice's letter template.",
+          "text": "In at least 95% of letters, changing only the practice's letter template switches on or off no more than two of the 50 internal features that most affect the triage model's 'urgent' score.",
           "assuranceGoal": "explainability",
           "domain": "healthcare"
         },
         {
-          "text": "Features in the protein model labelled as binding-site detectors activate on annotated binding-site residues of held-out proteins with a precision of at least 0.8, and the same features appear in a second autoencoder trained with a different seed.",
+          "text": "When the protein model's internal binding-site features activate, the position is an annotated binding site at least 80% of the time.",
           "assuranceGoal": "explainability",
           "domain": "healthcare"
         }
       ]
     }
   ],
-  "count": 11
+  "count": 10
 }

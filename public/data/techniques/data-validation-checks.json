@@ -1,26 +1,26 @@
 {
   "slug": "data-validation-checks",
   "name": "Data Validation Checks",
-  "description": "Data validation checks apply a written set of rules about what valid data look like to every new batch of data before a model is trained on it or uses it to make predictions, and flag or hold back any batch that breaks them. In Great Expectations (GX Core), a widely used open-source library for this, each rule is an expectation, a declarative assertion such as that a column exists and has a given type, has no missing values or takes values only from an allowed set or within a range (rules on single values can allow a stated share of rows to fail), or keeps a summary statistic (its mean, a quantile, or the divergence of its histogram from one built on reference data) within bounds the team sets. Expectations are grouped into a suite that a checkpoint runs on each batch as it arrives; the result records for every rule whether it passed and how many values broke it, with examples, configured actions can alert the team or update a human-readable report, and the pipeline can be set to stop training or scoring on a batch that failed. Running the same suite on training batches and on the data a deployed model receives catches differences between the two, such as a feature that is always missing in production, before they degrade predictions; unlike out-of-distribution detectors, the checks need no model and judge whole batches against explicit rules rather than scoring single inputs, and unlike runtime monitoring of a deployed model they act before the model sees the data. Unlike a kernel two-sample test, its distribution rules are fixed bounds set by the team, not a statistical test of whether two samples differ.",
+  "description": "Data validation checks test each new batch of data against written rules before a model is trained on it or uses it to make predictions, and flag or hold back any batch that breaks them. In Great Expectations (GX Core), a widely used open-source library, each rule is called an expectation: for example, that a column exists, keeps to an allowed range or list, has no more than a stated share of missing values, or has a mean, quantile (such as the median) or overall distribution within limits the team sets. The rules form an expectation suite that is run on every batch, and the pipeline (the automated steps that carry data to the model) can alert the team or stop when a batch fails. The result says whether each rule passed; for rules on single values it also counts the failures and gives examples, and for rules on a summary, such as a mean, it gives the figure observed. Running the same suite on training and production data shows differences large enough to break a rule, such as a feature always missing in production, but it is not a statistical test of whether two datasets differ.",
   "assurance_goals": [
     "Reliability"
   ],
   "tags": [
     "applicable-models/architecture/model-agnostic",
-    "applicable-models/requirements/black-box",
     "assurance-goal-category/reliability",
     "assurance-goal-category/reliability/shift-detection",
     "data-requirements/reference-dataset",
     "data-type/tabular",
     "evidence-type/dataset-analysis",
     "evidence-type/quantitative-metric",
-    "expertise-needed/data-engineering",
-    "expertise-needed/domain-expertise",
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
     "lifecycle-stage/system-deployment",
     "lifecycle-stage/system-deployment/system-use-and-monitoring",
-    "technique-type/testing"
+    "technique-type/testing",
+    "applicable-models/requirements/no-model-access",
+    "expertise-needed/data-engineering",
+    "expertise-needed/domain-expertise"
   ],
   "example_use_cases": [
     {
@@ -36,16 +36,16 @@
       "goal": "Reliability"
     },
     {
-      "description": "A bank's credit-scoring team runs the expectation suite written for its training data on a daily sample of the applications its deployed model scores and compares the results, so that a field the online form has stopped collecting, which the scoring service quietly fills with a default value, shows up as a difference between training and production data rather than as an unexplained drop in approval rates.",
+      "description": "A bank's credit-scoring team writes an expectation suite for its training data, including a limit on the share of applications that hold each field's default value. It runs the same suite on a daily sample of the applications its deployed model scores. When the online form stops collecting a field and the scoring service quietly fills in the default, that rule fails and the team traces the cause, instead of being left with an unexplained drop in approval rates.",
       "goal": "Reliability"
     }
   ],
   "limitations": [
     {
-      "description": "Checks catch only what someone thought to write down. A batch can satisfy every rule and still be wrong in a way no rule covers, such as a changed relationship between two columns or a change in how labels were assigned. GX Core does not infer rules from the data, since its automatic profilers were removed in version 1.0, so each rule has to be specified, and for pipelines with thousands of features that effort can put teams off setting up validation at all."
+      "description": "Checks catch only what a written rule covers. A batch can satisfy every rule and still be wrong in a way nobody thought of, such as a changed relationship between two columns or a change in how labels were assigned. Writing rules for thousands of features also takes effort that can put teams off. TensorFlow Data Validation, the open-source tool linked to Google's data validation paper, can draft a first set from existing data for the team to review; current versions of GX Core do not."
     },
     {
-      "description": "Bounds for distribution rules are hard to set. Statistical tests on large batches fire on differences too small to matter: in Google's data validation paper, a chi-square test between 100 million points and a copy with 0.01 per cent of them redrawn from a wider distribution raised an alert in 7 of 10 trials, while thresholds on divergence measures such as KL divergence are hard for teams to interpret. Bounds are therefore tuned by trial, risking too many alerts or missed shifts."
+      "description": "Limits for distribution rules are hard to set. Google's data validation paper reports that teams struggled to interpret thresholds on measures such as KL divergence (a score of how far two distributions differ), so limits are tuned by trial, risking too many alerts or missed shifts. A statistical test is no easy way out: in the same paper a chi-square test on 100 million points raised a needless alert in 7 of 10 trials after only 0.01 per cent of them were redrawn from a wider distribution."
     },
     {
       "description": "The rules describe the input data, not the model's performance. A batch that passes can still produce wrong predictions if the relationship between inputs and outcomes has changed (concept drift), and a batch that fails shows that the data changed, not that predictions got worse, so the checks need pairing with monitoring of performance once outcomes arrive."
@@ -69,7 +69,6 @@
       "title": "great_expectations (GX Core)",
       "url": "https://github.com/fivetran/great_expectations",
       "source_type": "software_package",
-      "publication_date": "2026-10-12T09:53:50Z",
       "citationKey": "gongGreat_expectationsGXCore2026",
       "abstract": "Always know what to expect from your data."
     },
@@ -97,25 +96,28 @@
   ],
   "complexity_rating": 2,
   "computational_cost_rating": 1,
-  "related_techniques": [],
+  "related_techniques": [
+    "kernel-two-sample-test",
+    "external-validation-study"
+  ],
   "sample_claims": [
     {
-      "text": "Every batch of surveillance track reports used by the arrival-time model in 2026 had passed the agreed expectation suite for required fields, units and value ranges; batches that failed were withheld and logged.",
+      "text": "The arrival-time model makes no prediction from a surveillance track report that lacks an aircraft identity, position or time.",
       "assuranceGoal": "reliability",
       "domain": "aviation"
     },
     {
-      "text": "No monthly retraining of the correction model in 2026 used an extract in which any variable had more than 2 per cent missing values or values outside its station's climatological limits.",
+      "text": "No variable in the correction model's monthly training data has more than 2% of its values missing.",
       "assuranceGoal": "reliability",
       "domain": "meteorology"
     },
     {
-      "text": "Over the last quarter, the daily sample of scored applications met the training data's expectation suite on every field, and no field's share of default values exceeded its share in training by more than one percentage point.",
+      "text": "In every week's applications to the credit model, the share of placeholder values in each field is no more than 1 percentage point above its share in the training data.",
       "assuranceGoal": "reliability",
       "domain": "finance"
     },
     {
-      "text": "No deterioration-risk score in 2026 was computed from a laboratory batch that had failed the test-code and unit checks.",
+      "text": "Every laboratory result that the deterioration-risk model uses is recorded in the same unit as that test's results in the model's training data.",
       "assuranceGoal": "reliability",
       "domain": "healthcare"
     }

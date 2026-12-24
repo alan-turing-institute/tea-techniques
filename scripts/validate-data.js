@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import chalk from 'chalk';
+import { checkZoteroFile } from './zotero-privacy.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,6 +15,7 @@ const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 const dataDir = path.join(rootDir, 'public', 'data');
 const schemasDir = path.join(rootDir, 'schemas');
+const zoteroPath = path.join(dataDir, 'zotero-resources.json');
 const tagDefinitionsPath = path.join(
   rootDir,
   'lib',
@@ -356,6 +358,13 @@ async function validateTagVocabulary() {
   return false;
 }
 
+// The Zotero export is public: it must hold nothing private.
+async function validateZoteroPrivacy() {
+  const { ok, message } = await checkZoteroFile(zoteroPath);
+  logger.info(ok ? chalk.green(`✓ ${message}`) : chalk.red(`✗ ${message}`));
+  return ok;
+}
+
 async function validateAllData() {
   logger.info(chalk.blue('\n📋 Validating TEA Techniques data files...\n'));
 
@@ -403,6 +412,7 @@ async function validateAllData() {
 
   logger.info('');
   const vocabularyOk = await validateTagVocabulary();
+  const zoteroOk = await validateZoteroPrivacy();
 
   // Summary
   logger.info(chalk.blue('\n📊 Validation Summary:'));
@@ -419,13 +429,28 @@ async function validateAllData() {
     logger.info(`  ${chalk.red('✗ Tag vocabulary check failed (see above)')}`);
   }
 
-  return totalFailedFiles === 0 && vocabularyOk;
+  if (!zoteroOk) {
+    logger.info(
+      `  ${chalk.red('✗ Zotero export privacy check failed (see above)')}`
+    );
+  }
+
+  return totalFailedFiles === 0 && vocabularyOk && zoteroOk;
 }
 
 // Parse command line arguments
 const args = process.argv.slice(2);
 const _verbose = args.includes('--verbose'); // Prefixed with _ as it's not used yet
 const specificFile = args.find((arg) => !arg.startsWith('--'));
+
+function exitWithResult(success) {
+  logger.info(
+    success
+      ? chalk.green('\n✅ All validations passed!')
+      : chalk.red('\n❌ Validation failed!')
+  );
+  process.exit(success ? 0 : 1);
+}
 
 // Main execution
 async function main() {
@@ -444,7 +469,10 @@ async function main() {
 
     let success;
 
-    if (specificFile) {
+    if (specificFile && path.resolve(specificFile) === zoteroPath) {
+      // The Zotero export has no schema; its check is the privacy one
+      success = await validateZoteroPrivacy();
+    } else if (specificFile) {
       // Validate specific file
       const filePath = path.resolve(specificFile);
       const filePattern = Object.keys(validationConfig).find((pattern) => {
@@ -484,13 +512,7 @@ async function main() {
       success = await validateAllData();
     }
 
-    if (success) {
-      logger.info(chalk.green('\n✅ All validations passed!'));
-      process.exit(0);
-    } else {
-      logger.info(chalk.red('\n❌ Validation failed!'));
-      process.exit(1);
-    }
+    exitWithResult(success);
   } catch (error) {
     logger.error(chalk.red(`❌ Unexpected error: ${error}`));
     process.exit(1);

@@ -1,7 +1,7 @@
 {
   "slug": "platt-scaling",
   "name": "Platt Scaling",
-  "description": "Platt scaling turns a classifier's raw scores into calibrated probabilities, meaning that among the cases given a probability of 0.3, about 30 per cent turn out to be positive. It was introduced for support vector machines, whose outputs are distances from a decision boundary rather than probabilities, and applies to any binary classifier that produces a real-valued score. After the classifier is trained, a two-parameter logistic (sigmoid) curve, P(y = 1 | f) = 1 / (1 + exp(A·f + B)), is fitted by maximum likelihood to map each score f to a probability, using labelled cases the classifier was not trained on, taken from a held-out set or from cross-validation folds. The fitted curve is strictly monotonic, so the order of cases and ranking measures such as the area under the ROC curve (how well the scores separate the two classes) are unchanged; only the probability attached to each case moves. The output is a recalibrated model, assessed before and after with a reliability diagram (predicted probability plotted against observed frequency) and with the Brier score or log loss (two measures of how far predicted probabilities fall from what happened).",
+  "description": "Platt scaling turns a classifier's raw scores into calibrated probabilities, meaning that among cases given a probability of 0.3, about 30 per cent turn out positive. It was introduced for support vector machines, whose outputs are distances from a decision boundary, and applies to any binary classifier with a real-valued score. After training, a two-parameter logistic (sigmoid) curve, P(y = 1 | f) = 1 / (1 + exp(A·f + B)), is fitted by maximum likelihood to map each score f to a probability, using labelled cases the classifier was not trained on; a model's own probabilities can first be converted to log-odds, log(p / (1 - p)), which lets the curve correct more kinds of error. One fitted curve keeps the order of cases, so the area under the ROC curve (how well the scores separate the two classes) is unchanged, but averaging several models and curves from cross-validation can alter it. The output is a recalibrated model, compared with the original on further unseen cases using a reliability diagram (predicted probability plotted against observed frequency) and the Brier score or log loss (two measures of how far predicted probabilities fall from what happened).",
   "assurance_goals": [
     "Reliability",
     "Transparency"
@@ -23,11 +23,12 @@
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/model-testing-and-validation",
     "lifecycle-stage/system-deployment",
-    "lifecycle-stage/system-deployment/model-updating-or-deprovisioning"
+    "lifecycle-stage/system-deployment/model-updating-or-deprovisioning",
+    "data-requirements/labelled-data"
   ],
   "example_use_cases": [
     {
-      "description": "A retail bank's credit-risk team finds that its gradient-boosted default model ranks applicants well but squeezes predicted default probabilities towards the middle of the range. Before the probabilities feed expected-loss provisioning, the team fits Platt scaling on a held-out year of loan outcomes and checks on a reliability diagram that predicted and observed default rates agree in every score decile.",
+      "description": "A retail bank's credit-risk team finds that its gradient-boosted default model ranks applicants well but squeezes predicted default probabilities towards the middle of the range. Before the probabilities feed expected-loss provisioning, the team fits Platt scaling on one held-out year of loan outcomes. It then checks on a reliability diagram for the following year, which was not used to fit the curve, that predicted and observed default rates agree in every score decile.",
       "goal": "Reliability"
     },
     {
@@ -37,16 +38,16 @@
   ],
   "limitations": [
     {
-      "description": "The sigmoid shape is an assumption. It corrects the S-shaped distortion typical of support vector machines and boosted trees, whose probabilities bunch towards the middle, but not the reverse distortion of overconfident models such as naive Bayes, whose probabilities pile up near 0 and 1. Where the reliability diagram shows that pattern, a flexible method such as isotonic regression is needed."
+      "description": "The curve has a fixed shape, and what it can correct depends on its input. Fitted to raw probabilities, it suits models whose probabilities bunch towards the middle, as those of some boosted trees do, but can make overconfident ones, such as naive Bayes, worse. Fitted to log-odds, as scikit-learn does from version 1.10, it can correct both. Check which input your software uses. If the reliability diagram still shows errors, isotonic regression is more flexible but needs more data."
     },
     {
-      "description": "It works best when the classifier's scores for the two classes are spread in a similar way (roughly normal with equal variance). In highly imbalanced problems the scores of the two classes do not have equal spread, so the sigmoid can be a poor match for the data."
+      "description": "It works best when the classifier's scores for the two classes are spread in a similar way (roughly normal with equal variance). In highly imbalanced problems, where one outcome is much rarer than the other, the scores of the two classes do not have equal spread, so the sigmoid can be a poor match for the data. The scikit-learn guide gives no cut-off for this, so check the reliability diagram on unseen cases."
     },
     {
       "description": "The curve should be fitted on labelled cases that played no part in training. The classifier separates its own training data better than new data, so a curve fitted to training scores overstates confidence in use; the cost is a held-out calibration set taken from scarce labelled data, or cross-validation with several model fits."
     },
     {
-      "description": "A single curve fitted across the whole population does not make the model calibrated within each subgroup. In a deployed malnutrition-risk model, recalibration improved calibration within each race and sex group, yet intercepts and slopes still differed significantly between Black and White patients. Fitting a curve per group needs group membership at prediction time, which may be unavailable or unlawful to use, and enough labelled cases in every group."
+      "description": "A single curve fitted across the whole population may not leave the model calibrated within each subgroup. In a deployed malnutrition-risk model, recalibration helped each race and sex group. Calibration intercepts and slopes still differed significantly between Black and White patients, but measures of the gap between predicted and observed risk did not. A curve per group needs group membership at prediction time, which may be unavailable or unlawful to use, and enough labelled cases in each."
     },
     {
       "description": "Recalibration changes every probability, so a decision threshold chosen on the raw scores no longer flags the same cases. After logistic recalibration of a deployed malnutrition-risk model, specificity rose from 0.74 to 0.93 and sensitivity fell from 0.75 to 0.35, so the cut-off has to be reset against the cost of each kind of error and the downstream process checked again."
@@ -114,17 +115,17 @@
   ],
   "sample_claims": [
     {
-      "text": "After Platt scaling on a held-out year of loan outcomes, the default model's predicted probabilities agree with observed default rates in every score decile, within the tolerance set in the model risk policy.",
+      "text": "In each tenth of loans ranked by predicted risk, the number that default within 12 months is between 0.8 and 1.2 times the number the default model predicts.",
       "assuranceGoal": "reliability",
       "domain": "finance"
     },
     {
-      "text": "After Platt scaling, the defect classifier's log loss on the held-out test set is lower than before, and its reliability diagram shows predicted defect rates within the tolerance set in the quality plan.",
+      "text": "The defect classifier's recalibrated probabilities fall closer to what inspection finds on new parts, measured by log loss, than its original ones.",
       "assuranceGoal": "reliability",
       "domain": "manufacturing"
     },
     {
-      "text": "Each flagged claim is shown to caseworkers with a probability calibrated against held-out review outcomes, and the calibration curve and its meaning are published in the caseworker guidance, so a displayed 30 per cent corresponds to roughly 30 in 100 similar claims needing correction.",
+      "text": "The probability shown beside each flagged claim can be recomputed from the model's raw score with the two numbers published in the caseworker guidance.",
       "assuranceGoal": "transparency",
       "domain": "public sector"
     }

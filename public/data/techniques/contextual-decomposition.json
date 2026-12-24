@@ -1,7 +1,7 @@
 {
   "slug": "contextual-decomposition",
   "name": "Contextual Decomposition",
-  "description": "Contextual Decomposition explains why an LSTM, a neural network that reads text one word at a time, made a particular prediction. The user picks a word or phrase, and the method splits the network's output score into two parts: the part due to that phrase alone, and the part due to everything else, including how the phrase interacts with the words around it. Comparing a phrase's score with the scores of its parts reveals effects that word-by-word methods miss, such as a negation reversing the sentiment of the word that follows it. The split is tracked through the LSTM's internal gates, so the model itself is not changed or retrained. The output is a numerical score for each phrase examined.",
+  "description": "Contextual Decomposition explains why an LSTM, a neural network that reads a sequence such as a sentence one item at a time, made a particular prediction. The user picks a word or phrase (or, in other sequences, a run of steps), and the method splits the network's output score into two parts: the part due to that phrase alone, and the part due to everything else, including how the phrase interacts with the words around it. Comparing a phrase's score with the scores of its parts reveals effects that word-by-word methods miss, such as a negation making a whole phrase negative although a word in it is positive. The split is tracked through the LSTM's internal gates, the parts that control what it keeps and forgets as it reads, so the model itself is not changed or retrained. The output is a numerical score for each phrase examined.",
   "assurance_goals": [
     "Explainability",
     "Transparency"
@@ -19,19 +19,20 @@
     "data-requirements/no-special-requirements",
     "data-type/text",
     "evidence-type/quantitative-metric",
-    "expertise-needed/ml-engineering",
     "explanatory-scope/local",
     "technique-type/algorithmic",
     "applicable-models/architecture/neural-networks/recurrent",
-    "applicable-models/requirements/white-box",
     "applicable-models/requirements/architecture-specific",
     "lifecycle-stage/model-development",
-    "lifecycle-stage/model-development/model-testing-and-validation"
+    "lifecycle-stage/model-development/model-testing-and-validation",
+    "applicable-models/requirements/model-internals",
+    "expertise-needed/deep-learning",
+    "data-type/time-series"
   ],
   "example_use_cases": [
     {
       "goal": "Explainability",
-      "description": "Analysing why an LSTM-based spam filter flagged an email by decomposing contributions from individual words ('free', 'urgent') versus their contextual interactions ('free trial' together)."
+      "description": "An email security team reviews genuine messages that its LSTM-based spam filter blocked. For each one, it compares the contextual decomposition score of a phrase such as 'free trial' with the scores of 'free' and 'trial' alone. This shows whether the filter reacts to single words or to the combination, which tells the team what kind of examples to add before retraining."
     },
     {
       "goal": "Explainability",
@@ -44,7 +45,7 @@
   ],
   "limitations": [
     {
-      "description": "Developed for LSTMs, whose gates the method uses to separate a phrase's own effect from its interactions. The source does not cover plain recurrent networks, transformers or attention models, so teams using those cannot apply the published method as it stands."
+      "description": "Developed for LSTMs, whose gates the method uses to separate a phrase's own effect from its interactions. The published method cannot be applied as it stands to other networks, including plain recurrent networks and transformers. Later work extends the idea with different rules: ACD, listed in the resources, covers other networks including convolutional ones, and CD-T covers transformers. The original paper's tests do not cover these extensions."
     },
     {
       "description": "Needs internal states, gate parameters and classifier weights. Output labels or probabilities alone do not reveal the phrase-related and remaining-input components."
@@ -53,10 +54,10 @@
       "description": "The user must choose each phrase to examine, and the published method handles contiguous phrases. The number of possible phrases grows quickly with text length, so scanning a whole document for interactions is costly and easy to leave incomplete."
     },
     {
-      "description": "The split relies on linearising the gate and activation functions and averaging over orderings of the terms. Interaction scores are therefore approximate, and the source validates them only on sentiment tasks (Stanford Sentiment Treebank, Yelp), so scores on other tasks need checking independently."
+      "description": "How credit is shared between the phrase and everything else depends on a design choice: the method rewrites the result of each non-linear function in the LSTM as a sum of shares, averaged over different orders of the terms. A different choice would give different scores, so none is the only correct one. The original paper tests the scores only on sentiment data (Stanford Sentiment Treebank, Yelp), so check them independently on other tasks."
     },
     {
-      "description": "Components combine additively in hidden states and class scores before the probability transformation. They should not be read as independent probabilities or as the exact effect of deleting a phrase."
+      "description": "For any one phrase, its score and the score for everything else add up to the model's raw output score (apart from a fixed offset), before that is turned into a probability. A positive score raises that output's score and a negative one lowers it. The scores of separate phrases do not add up in this way, because the effect they have on each other is left out. A score is not a probability, nor the exact effect of deleting the phrase."
     }
   ],
   "resources": [
@@ -64,7 +65,6 @@
       "title": "ContextualDecomposition (jamie-murdoch/ContextualDecomposition)",
       "url": "https://github.com/jamie-murdoch/ContextualDecomposition",
       "source_type": "software_package",
-      "publication_date": "2026-03-16T13:04:00Z",
       "citationKey": "murdochContextualDecompositionJamiemurdochContextualDecomposition2026",
       "abstract": "Demo for method introduced in \"Beyond Word Importance:  Contextual Decomposition to Extract Interactions from LSTMs\""
     },
@@ -72,7 +72,6 @@
       "title": "Hierarchical neural-net interpretations (ACD) (csinva/hierarchical-dnn-interpretations)",
       "url": "https://github.com/csinva/hierarchical-dnn-interpretations",
       "source_type": "software_package",
-      "publication_date": "2026-10-06T08:52:13Z",
       "citationKey": "singhHierarchicalNeuralnetInterpretations2026",
       "abstract": "Using / reproducing ACD from the paper \"Hierarchical interpretations for neural network predictions\" 🧠 (ICLR 2019)"
     },
@@ -101,10 +100,10 @@
       "url": "https://doi.org/10.1186/s12911-019-0951-4",
       "source_type": "application_paper",
       "authors": [
-        "Alsaad R.",
-        "Boughorbel S.",
-        "Janahi I.",
-        "Malluhi Q."
+        "Rawan AlSaad",
+        "Qutaibah Malluhi",
+        "Ibrahim Janahi",
+        "Sabri Boughorbel"
       ],
       "publication_date": "2019-01-01",
       "citationKey": "r.InterpretingPatientSpecificRisk2019",
@@ -114,26 +113,28 @@
   "complexity_rating": 5,
   "computational_cost_rating": 3,
   "related_techniques": [
-    "taylor-decomposition"
+    "layer-wise-relevance-propagation",
+    "taylor-decomposition",
+    "deeplift"
   ],
   "sample_claims": [
     {
-      "text": "In the clinical-note classifier, negated findings such as 'no evidence of pneumonia' lower the score for that condition, as the contextual decomposition of the full phrase shows.",
+      "text": "For at least 95% of negated findings, such as 'no evidence of pneumonia', the negated phrase lowers the clinical-note classifier's score for that condition.",
       "domain": "healthcare",
       "assuranceGoal": "explainability"
     },
     {
-      "text": "Each removal decision of the toxicity classifier that is sent to appeal can be traced to named words or phrases whose contextual decomposition scores account for most of the output score.",
+      "text": "Every reply to an appeal over a removed post quotes the phrase of up to five words that raised the post's toxicity score most.",
       "domain": "general",
       "assuranceGoal": "transparency"
     },
     {
-      "text": "In the news-sentiment model used for credit monitoring, the contribution of a sentiment word changes sign when a negation or contrast precedes it, and contextual decomposition separates the word's own effect from its context.",
+      "text": "The news-sentiment model used for credit monitoring scores each of the analysts' warning terms, such as 'profit warning', lower than the total of its words' separate scores.",
       "domain": "finance",
       "assuranceGoal": "explainability"
     },
     {
-      "text": "For the audited support tickets, the routing model's decision is not driven by any single trigger word: phrase-level contextual decomposition scores account for more of the output than the strongest single-word score.",
+      "text": "For every service name of two or more words, such as 'housing benefit', the ticket-routing model scores the whole name higher for the right team than for any other team.",
       "domain": "public sector",
       "assuranceGoal": "explainability"
     }

@@ -9,7 +9,7 @@
     {
       "slug": "contextual-decomposition",
       "name": "Contextual Decomposition",
-      "description": "Contextual Decomposition explains why an LSTM, a neural network that reads text one word at a time, made a particular prediction. The user picks a word or phrase, and the method splits the network's output score into two parts: the part due to that phrase alone, and the part due to everything else, including how the phrase interacts with the words around it. Comparing a phrase's score with the scores of its parts reveals effects that word-by-word methods miss, such as a negation reversing the sentiment of the word that follows it. The split is tracked through the LSTM's internal gates, so the model itself is not changed or retrained. The output is a numerical score for each phrase examined.",
+      "description": "Contextual Decomposition explains why an LSTM, a neural network that reads a sequence such as a sentence one item at a time, made a particular prediction. The user picks a word or phrase (or, in other sequences, a run of steps), and the method splits the network's output score into two parts: the part due to that phrase alone, and the part due to everything else, including how the phrase interacts with the words around it. Comparing a phrase's score with the scores of its parts reveals effects that word-by-word methods miss, such as a negation making a whole phrase negative although a word in it is positive. The split is tracked through the LSTM's internal gates, the parts that control what it keeps and forgets as it reads, so the model itself is not changed or retrained. The output is a numerical score for each phrase examined.",
       "assurance_goals": [
         "Explainability",
         "Transparency"
@@ -27,19 +27,20 @@
         "data-requirements/no-special-requirements",
         "data-type/text",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/local",
         "technique-type/algorithmic",
         "applicable-models/architecture/neural-networks/recurrent",
-        "applicable-models/requirements/white-box",
         "applicable-models/requirements/architecture-specific",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/deep-learning",
+        "data-type/time-series"
       ],
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "Analysing why an LSTM-based spam filter flagged an email by decomposing contributions from individual words ('free', 'urgent') versus their contextual interactions ('free trial' together)."
+          "description": "An email security team reviews genuine messages that its LSTM-based spam filter blocked. For each one, it compares the contextual decomposition score of a phrase such as 'free trial' with the scores of 'free' and 'trial' alone. This shows whether the filter reacts to single words or to the combination, which tells the team what kind of examples to add before retraining."
         },
         {
           "goal": "Explainability",
@@ -52,7 +53,7 @@
       ],
       "limitations": [
         {
-          "description": "Developed for LSTMs, whose gates the method uses to separate a phrase's own effect from its interactions. The source does not cover plain recurrent networks, transformers or attention models, so teams using those cannot apply the published method as it stands."
+          "description": "Developed for LSTMs, whose gates the method uses to separate a phrase's own effect from its interactions. The published method cannot be applied as it stands to other networks, including plain recurrent networks and transformers. Later work extends the idea with different rules: ACD, listed in the resources, covers other networks including convolutional ones, and CD-T covers transformers. The original paper's tests do not cover these extensions."
         },
         {
           "description": "Needs internal states, gate parameters and classifier weights. Output labels or probabilities alone do not reveal the phrase-related and remaining-input components."
@@ -61,10 +62,10 @@
           "description": "The user must choose each phrase to examine, and the published method handles contiguous phrases. The number of possible phrases grows quickly with text length, so scanning a whole document for interactions is costly and easy to leave incomplete."
         },
         {
-          "description": "The split relies on linearising the gate and activation functions and averaging over orderings of the terms. Interaction scores are therefore approximate, and the source validates them only on sentiment tasks (Stanford Sentiment Treebank, Yelp), so scores on other tasks need checking independently."
+          "description": "How credit is shared between the phrase and everything else depends on a design choice: the method rewrites the result of each non-linear function in the LSTM as a sum of shares, averaged over different orders of the terms. A different choice would give different scores, so none is the only correct one. The original paper tests the scores only on sentiment data (Stanford Sentiment Treebank, Yelp), so check them independently on other tasks."
         },
         {
-          "description": "Components combine additively in hidden states and class scores before the probability transformation. They should not be read as independent probabilities or as the exact effect of deleting a phrase."
+          "description": "For any one phrase, its score and the score for everything else add up to the model's raw output score (apart from a fixed offset), before that is turned into a probability. A positive score raises that output's score and a negative one lowers it. The scores of separate phrases do not add up in this way, because the effect they have on each other is left out. A score is not a probability, nor the exact effect of deleting the phrase."
         }
       ],
       "resources": [
@@ -72,7 +73,6 @@
           "title": "ContextualDecomposition (jamie-murdoch/ContextualDecomposition)",
           "url": "https://github.com/jamie-murdoch/ContextualDecomposition",
           "source_type": "software_package",
-          "publication_date": "2026-03-16T13:04:00Z",
           "citationKey": "murdochContextualDecompositionJamiemurdochContextualDecomposition2026",
           "abstract": "Demo for method introduced in \"Beyond Word Importance:  Contextual Decomposition to Extract Interactions from LSTMs\""
         },
@@ -80,7 +80,6 @@
           "title": "Hierarchical neural-net interpretations (ACD) (csinva/hierarchical-dnn-interpretations)",
           "url": "https://github.com/csinva/hierarchical-dnn-interpretations",
           "source_type": "software_package",
-          "publication_date": "2026-10-06T08:52:13Z",
           "citationKey": "singhHierarchicalNeuralnetInterpretations2026",
           "abstract": "Using / reproducing ACD from the paper \"Hierarchical interpretations for neural network predictions\" 🧠 (ICLR 2019)"
         },
@@ -109,10 +108,10 @@
           "url": "https://doi.org/10.1186/s12911-019-0951-4",
           "source_type": "application_paper",
           "authors": [
-            "Alsaad R.",
-            "Boughorbel S.",
-            "Janahi I.",
-            "Malluhi Q."
+            "Rawan AlSaad",
+            "Qutaibah Malluhi",
+            "Ibrahim Janahi",
+            "Sabri Boughorbel"
           ],
           "publication_date": "2019-01-01",
           "citationKey": "r.InterpretingPatientSpecificRisk2019",
@@ -122,26 +121,28 @@
       "complexity_rating": 5,
       "computational_cost_rating": 3,
       "related_techniques": [
-        "taylor-decomposition"
+        "layer-wise-relevance-propagation",
+        "taylor-decomposition",
+        "deeplift"
       ],
       "sample_claims": [
         {
-          "text": "In the clinical-note classifier, negated findings such as 'no evidence of pneumonia' lower the score for that condition, as the contextual decomposition of the full phrase shows.",
+          "text": "For at least 95% of negated findings, such as 'no evidence of pneumonia', the negated phrase lowers the clinical-note classifier's score for that condition.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Each removal decision of the toxicity classifier that is sent to appeal can be traced to named words or phrases whose contextual decomposition scores account for most of the output score.",
+          "text": "Every reply to an appeal over a removed post quotes the phrase of up to five words that raised the post's toxicity score most.",
           "domain": "general",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "In the news-sentiment model used for credit monitoring, the contribution of a sentiment word changes sign when a negation or contrast precedes it, and contextual decomposition separates the word's own effect from its context.",
+          "text": "The news-sentiment model used for credit monitoring scores each of the analysts' warning terms, such as 'profit warning', lower than the total of its words' separate scores.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "For the audited support tickets, the routing model's decision is not driven by any single trigger word: phrase-level contextual decomposition scores account for more of the output than the strongest single-word score.",
+          "text": "For every service name of two or more words, such as 'housing benefit', the ticket-routing model scores the whole name higher for the right team than for any other team.",
           "domain": "public sector",
           "assuranceGoal": "explainability"
         }
@@ -150,7 +151,7 @@
     {
       "slug": "gradient-weighted-class-activation-mapping",
       "name": "Gradient-weighted Class Activation Mapping",
-      "description": "Grad-CAM (Gradient-weighted Class Activation Mapping) draws a heatmap over an image showing which regions most raise a convolutional neural network's score for a chosen class, which need not be the one the model predicted. The last convolutional layer produces a stack of feature maps, each a coarse grid recording where one learned pattern appears. Grad-CAM takes the gradient of the class score with respect to each map (how much the score changes as that map's values change), averages it to give the map a weight, and adds the weighted maps together. It keeps only the positive values, so the result marks regions that count in favour of the class, then enlarges the coarse grid to the image's size and lays it over the image, so the output shows broad regions rather than pixels. In a bias-diagnosis use, the maps are laid over the errors of a classifier already known to err more for one group, to see which image region the model relies on; the group-wise errors and the training-data counts come from separate checks.",
+      "description": "Grad-CAM (Gradient-weighted Class Activation Mapping) draws a heatmap over an image showing which regions most raise a model's score for a chosen class, which need not be the one the model predicted. It was designed for convolutional neural networks, image models that scan a picture with small learned filters and whose last convolutional layer produces feature maps, coarse grids that each record where one learned pattern appears. Grad-CAM weights each map by the average gradient of the class score with respect to it (how much the score changes as the map's values change), adds the weighted maps together and keeps only the positive values, so the result marks regions that count in favour of the class. The grid is then enlarged to the image's size, so the output shows broad regions rather than pixels. In a bias-diagnosis use, the maps are laid over the errors of a classifier already known to err more for some groups, to see which image regions raised the wrong class's score; the group-wise errors and the training-data counts come from separate checks.",
       "assurance_goals": [
         "Explainability",
         "Fairness"
@@ -159,7 +160,6 @@
         "applicable-models/architecture/neural-networks/convolutional",
         "applicable-models/requirements/architecture-specific",
         "applicable-models/requirements/gradient-access",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/attribution-methods/gradient-based",
         "assurance-goal-category/explainability/explains/feature-importance",
@@ -170,17 +170,16 @@
         "assurance-goal-category/explainability/visualization-methods/activation-maps",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/bias-diagnosis",
-        "applicable-models/requirements/model-internals",
         "data-type/image",
         "evidence-type/visualisation",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/deep-learning",
         "explanatory-scope/local",
         "lifecycle-stage/model-development",
         "technique-type/algorithmic",
         "technique-type/visualisation",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "data-requirements/no-special-requirements"
+        "data-requirements/no-special-requirements",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/deep-learning"
       ],
       "example_use_cases": [
         {
@@ -193,12 +192,12 @@
         },
         {
           "goal": "Fairness",
-          "description": "A team studying dataset bias fine-tunes an image classifier to separate doctors from nurses in photographs and finds, on a gender-balanced test set, that it errs far more often for one gender. It overlays Grad-CAM on those errors: heat on faces and hairstyles rather than on uniforms or equipment shows the model has learned a gender shortcut, and a count of the training photographs by gender shows why. The team rebalances the photographs, retrains and checks that the heat moves."
+          "description": "A team fine-tunes an image classifier to tell doctors from nurses. On a gender-balanced test set it often labels female doctors as nurses and male nurses as doctors. Grad-CAM on those errors puts the heat on faces and hair, not on uniforms or equipment, which points to a gender shortcut. A count of the training photographs supports this: most doctors are men and most nurses are women. The team rebalances the photographs, retrains, then checks that the errors fall and the heat moves."
         }
       ],
       "limitations": [
         {
-          "description": "Needs the network's gradients and its last convolutional feature maps, so it cannot be run on a model reached only through an API, or on architectures without convolutional layers. The user must also choose which layer to use, and the paper reports that maps become progressively worse for earlier layers (Selvaraju et al., Sec 3)."
+          "description": "Needs the network's gradients and internal feature maps, so it cannot be run on a model reached only through an API. It was designed for networks with convolutional layers. Software such as pytorch-grad-cam adapts it to vision transformers by reshaping a layer's output into a grid, which goes beyond what the original paper tested. The user must also choose the layer, and the paper reports that maps become progressively worse for earlier layers (Selvaraju et al., Sec 3)."
         },
         {
           "description": "The map has the resolution of the last convolutional layer (14 by 14 for VGG-16 and AlexNet), then is enlarged to the image. Small or irregular findings, such as a few-millimetre lesion or a thin sign pole, fall inside one or two cells, so the overlay cannot show whether the model attended to the finding or to its surroundings."
@@ -207,7 +206,7 @@
           "description": "In a chest X-ray benchmark Grad-CAM generally located pathologies better than six other saliency methods but worse than radiologists, with the largest gap for small, complex-shaped findings, and it located them better when the model was confident (Saporta et al., 2022). The overlays are least reliable for the uncertain, hard cases where a reviewer most wants an explanation."
         },
         {
-          "description": "A bright region means features there raise the class score under a local linear approximation, not that the model relied on them. In the paper's own check, Grad-CAM's ranking of image patches agreed only moderately with occlusion, which masks patches and re-scores the image (rank correlation 0.254, Sec 5.3). The ReLU also hides regions that count against the class."
+          "description": "A bright region means that the patterns found there would raise the class score if they became very slightly stronger. It does not mean the model relied on them, since the score might hold up if the region were hidden. In the paper's own check, Grad-CAM's ranking of image patches agreed only weakly with hiding each patch and re-scoring (rank correlation 0.254, where 1 is full agreement, Sec 5.3), though better than three other methods. Regions that count against the class are not shown."
         }
       ],
       "resources": [
@@ -308,27 +307,27 @@
       "acronym": "Grad-CAM",
       "related_techniques": [
         "gradient-saliency",
-        "attention-weight-analysis",
-        "integrated-gradients"
+        "integrated-gradients",
+        "concept-activation-vectors"
       ],
       "sample_claims": [
         {
-          "text": "For the melanoma classifier's validation images, the Grad-CAM region for the predicted class overlaps the clinician-drawn lesion outline in at least the proportion of cases set in the acceptance criteria",
+          "text": "In at least 95% of melanoma images, the area that counts most towards the melanoma classifier's score lies on the lesion and not on clear skin, a ruler or a pen mark.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "For the traffic sign recogniser's misclassified test images, the Grad-CAM region falls on the sign face and not the background in all but a reported fraction of cases, and each remaining case has been reviewed",
+          "text": "For at least 90% of signs, the part of the sign that most supports the traffic sign recogniser's answer is the same by day and by night.",
           "domain": "autonomous systems",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The land-cover classifier's Grad-CAM region for each class in the labelled satellite tiles falls on the matching surface type and not on shadows or neighbouring land",
+          "text": "In at least 90% of satellite tiles that show both forest and open water, the land-cover classifier's forest score and water score are raised most by different areas of the tile.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "On the audit images, the retrained doctor-versus-nurse classifier's Grad-CAM regions fall on uniforms and equipment rather than on faces and hair, the cue found on its errors before the training photographs were rebalanced",
+          "text": "Faces and hair supply no more than 10% of the support for either job in the doctor-versus-nurse image classifier's score.",
           "domain": "general",
           "assuranceGoal": "fairness"
         }
@@ -337,7 +336,7 @@
     {
       "slug": "attention-weight-analysis",
       "name": "Attention Weight Analysis",
-      "description": "Attention weight analysis reads the weights an attention-based neural network assigns to the parts of its input, to see which positions it draws on at each step. The weights come from an ordinary forward pass and are plotted as heatmaps, one row per output step or token. In recurrent encoder-decoder models, such as early neural machine translation or image captioning, each output step has a row over the source words or image regions, read as a soft alignment in which weight is shared across several source positions. In transformers, each attention head (one of several parallel attention units in a layer) has its own matrix at every layer; the analyst views these per head and layer, or averages them over many inputs to profile a head, for example by how much attention it gives each kind of token, or how often its strongest attention lands on a labelled relation such as a verb and its object. The heatmaps show where each step looks; on their own they do not measure how much each input contributed to the prediction, because the weights leave out what is done with the attended values and information mixes between layers.",
+      "description": "Attention weight analysis reads the weights an attention-based neural network assigns to the parts of its input, to see which positions it draws on at each step. Such networks include transformers, the design behind BERT and GPT-2, and recurrent encoder-decoder models, which read an input and then write the output step by step, as in early translation and image captioning. The weights are read out as the model runs and plotted as heatmaps, one row per output step or token (a word or part of a word). In a recurrent model, each row shows how one output word's attention is spread over the source words or image regions; a transformer has a heatmap for each attention head (one of several parallel attention units) in each layer (processing stage), viewed singly or averaged over many inputs to profile a head, such as how much attention it gives each kind of token or how often its strongest attention links a verb to its object. The heatmaps show where each step looks, not how much each input contributed to the prediction: a highly weighted position may pass on little, and layers mix information between positions.",
       "assurance_goals": [
         "Explainability"
       ],
@@ -355,14 +354,13 @@
         "data-type/image",
         "data-type/text",
         "evidence-type/visualisation",
-        "expertise-needed/deep-learning",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/global",
         "explanatory-scope/local",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "technique-type/algorithmic",
-        "technique-type/visualisation"
+        "technique-type/visualisation",
+        "expertise-needed/deep-learning"
       ],
       "example_use_cases": [
         {
@@ -378,7 +376,7 @@
           "goal": "Explainability"
         },
         {
-          "description": "A model-risk team reviewing a contract-clause classifier uses attention maps as a first look at which phrases the model draws on, then tests the highlighted phrases with an attribution or ablation method before reporting them, because its validation policy does not accept attention weights alone as evidence of what drove a decision.",
+          "description": "A model-risk team reviewing a contract-clause classifier uses attention maps as a first look at which phrases the model draws on. Before reporting a phrase, it removes the phrase and checks whether the output changes (ablation), or uses a method that scores each input's contribution to the output (attribution), because its validation policy does not accept attention weights alone as evidence of what drove a decision.",
           "goal": "Explainability"
         }
       ],
@@ -471,27 +469,26 @@
       "computational_cost_rating": 2,
       "related_techniques": [
         "gradient-weighted-class-activation-mapping",
-        "sparse-autoencoder-feature-analysis",
         "neuron-activation-analysis"
       ],
       "sample_claims": [
         {
-          "text": "For a sample of equipment-manual sentences, the recurrent translation model's source attention put its largest weight on the source counterpart of each translated technical term, and sentences where it did not were reviewed by a translator.",
+          "text": "In at least 95% of cases, when the recurrent translation model writes a technical term, the source word it attends to most belongs to the matching term.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "In the reviewed sample of alt-text captions, the share of generated object nouns whose attention fell on the matching object in the image met the release threshold, and captions that fell short were checked by hand before release.",
+          "text": "The ten words highlighted for caseworkers in each incoming letter are the ten to which the letter-sorting model gives most attention.",
           "domain": "public sector",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The attention heads identified as linking drug names to doses behave consistently across discharge letters from both hospitals in the validation set",
+          "text": "At every hospital that uses it, the discharge-letter model attends to a drug's own dose more than to any other drug's dose for at least 95% of drug names.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Phrases that attention maps suggested were decisive for the clause classifier were confirmed by an independent attribution method before being reported to reviewers",
+          "text": "The clause classifier gives a contract clause's heading and number together no more than 10% of its attention.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         }
@@ -510,7 +507,6 @@
         "applicable-models/paradigm/supervised",
         "applicable-models/requirements/architecture-specific",
         "applicable-models/requirements/model-internals",
-        "applicable-models/requirements/probabilistic-output",
         "assurance-goal-category/reliability",
         "assurance-goal-category/reliability/uncertainty-quantification",
         "data-requirements/no-special-requirements",
@@ -527,7 +523,7 @@
       "example_use_cases": [
         {
           "goal": "Reliability",
-          "description": "Quantifying diagnostic uncertainty in medical imaging models by running 50+ Monte Carlo forward passes to detect when a chest X-ray classification is highly uncertain, prompting radiologist review for borderline cases."
+          "description": "A radiology department validating a chest X-ray classifier that was trained with dropout runs each held-out image through it 100 times. It checks whether the images with the widest spread contain more of the classifier's errors. It uses the result to decide whether to refer uncertain cases to a radiologist, and at what level of spread."
         },
         {
           "goal": "Reliability",
@@ -543,16 +539,16 @@
           "description": "The spread across passes reflects uncertainty about the model's parameters, not noise in the data that varies from input to input. An input in a very noisy region can still show a narrow spread, so a narrow spread does not mean the outcome is predictable."
         },
         {
-          "description": "Each prediction needs many forward passes, typically 50 to 100, so inference costs that many times more compute, and too few passes make the spread itself unstable. The passes can run in parallel, which limits added delay but not total compute, so real-time or edge deployments with tight budgets may not afford it."
+          "description": "Each prediction needs many passes, often tens to a hundred, and too few make the spread itself unstable. If dropout is used throughout the network, compute rises by that multiple. If it appears only in the final layers, the earlier layers can be run once and their result reused, which can cost much less. Passes can run in parallel, which limits added delay but not total compute, so real-time or edge deployments with tight budgets may not afford it."
         },
         {
-          "description": "The network must have been trained with dropout, and the derivation assumes it sits before every weight layer. A model trained without dropout has to be retrained, so the technique is often unavailable for models already built or bought in."
+          "description": "The network must have been trained with dropout, and the derivation assumes it sits before every weight layer. Where only the last layers have dropout, the spread leaves out uncertainty about the earlier layers. A model trained without dropout has to be retrained, so the technique is often unavailable for models already built or bought in."
         },
         {
           "description": "The size of the spread depends on the dropout probability and weight decay, which the developer sets or tunes on validation data rather than learns from the data. The uncertainty scale is partly a design choice and needs checking against held-out errors."
         },
         {
-          "description": "The spread is an approximation, and its behaviour depends on the architecture. In the original paper's regression experiments, uncertainty kept growing away from the training data with ReLU activations but stayed bounded with TanH, so a narrow spread on unfamiliar inputs is not proof of familiarity."
+          "description": "The spread may not widen on unfamiliar inputs. In the original paper's regression experiments it grew away from the training data with ReLU units but stayed bounded with TanH units (two common building blocks of networks). A later study of small ReLU networks (Djupskås et al., 2025) found it roughly constant even where there was no training data. A narrow spread is therefore not proof of familiarity, so test the model on inputs known to be unlike its training data."
         }
       ],
       "resources": [
@@ -619,21 +615,23 @@
       "complexity_rating": 3,
       "computational_cost_rating": 3,
       "related_techniques": [
-        "deep-ensembles"
+        "deep-ensembles",
+        "bootstrapping",
+        "conformal-prediction"
       ],
       "sample_claims": [
         {
-          "text": "On held-out chest X-ray cases, the classifier's error rate among the 10% of cases with the highest Monte Carlo dropout uncertainty is at least double its error rate on the remaining cases.",
+          "text": "The 10% of new chest X-ray cases with the highest Monte Carlo dropout uncertainty contain at least 40% of the classifier's errors.",
           "domain": "healthcare",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "The fraud model's Monte Carlo dropout variance is higher on transaction types held out of training than on types it was trained on, in a held-out check run before deployment.",
+          "text": "The fraud model's uncertainty on at least 90% of transactions of types it was never trained on is higher than its median uncertainty on types it was trained on.",
           "domain": "finance",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "Object detections flagged as high-uncertainty by Monte Carlo dropout are missed or mislabelled more often than unflagged detections when recorded driving scenes are replayed offline.",
+          "text": "In each 20-metre band of distance up to 100 metres, the driving system's 90% range for the distance to the vehicle ahead contains the true distance between 88% and 92% of the time.",
           "domain": "autonomous systems",
           "assuranceGoal": "reliability"
         }

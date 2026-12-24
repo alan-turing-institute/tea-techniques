@@ -141,7 +141,7 @@ curl --fail http://localhost:3100/embedding-spec
 
 `GET /healthz` reports the model id of the loaded vectors as `embeddingModel` (null when none are loaded), `rankingModel`, `rankingAvailable`, `lastRankingSucceeded` and `dataVersion`.
 
-`GET /embedding-spec` returns `{ modelId, dimensions, queryPrefix, documentFormat, dataVersion, probes }`, all read from the vectors file. `queryPrefix` is prepended to a claim before it is embedded as a question; `documentFormat` is the format the catalogue entries were embedded with. `probes` holds four sentences (three short assurance claims and one of about 2,000 characters) with the vectors the generation step produced for them as queries (prefix plus sentence), so a client can embed the same sentences with the same prefix and confirm that its vectors agree before relying on it. The endpoint answers 404 when the loaded vectors carry no probes.
+`GET /embedding-spec` returns `{ modelId, dimensions, queryPrefix, documentFormat, dataVersion, probes }`, all read from the vectors file. `queryPrefix` is prepended to a claim before it is embedded as a question; `documentFormat` is the format the catalogue entries were embedded with. `probes` holds four sentences (three short assurance claims and one of about 2,000 characters) with the vectors a local run of the model produced for them as queries (prefix plus sentence; a file made through a host carries the ones from the local run it was checked against), so a client can embed the same sentences with the same prefix and confirm that its vectors agree before relying on it. The endpoint answers 404 when the loaded vectors carry no probes.
 
 **Hosts that pass the check.** The check (every probe, including the long one, at cosine 0.999 or better against the served vector) is `scripts/check-embedding-host.ts`:
 
@@ -168,7 +168,7 @@ Rebuild against another data cut with one command (replace the ref with a full c
 DATA_REF=<data-tag-or-commit> docker compose build mcp
 ```
 
-The default data cut is `5de9359ad7f41ce228b53b2f502e156d848da625` (tag `data-2026-11-10`), whose corpus the committed vectors were made from. A full 40-character SHA is used as given; a tag, branch or short SHA is resolved through the unauthenticated GitHub API, which allows 60 requests an hour per address. `/healthz.dataVersion` reports the commit. The claim-to-tag map used for keyword narrowing (`CONCEPT_TAGS`) names the consolidated tags `system-implementation` and `model-testing-and-validation`.
+The default data cut is `bed480fff9fc9042783de724333b3a76c7322fc9`, whose corpus the committed vectors were made from. A full 40-character SHA is used as given; a tag, branch or short SHA is resolved through the unauthenticated GitHub API, which allows 60 requests an hour per address. `/healthz.dataVersion` reports the commit. The claim-to-tag map used for keyword narrowing (`CONCEPT_TAGS`) names the consolidated tags `system-implementation` and `model-testing-and-validation`.
 
 The runtime stage installs production dependencies without optional packages (`pnpm install --prod --no-optional`). `@huggingface/transformers` and `onnxruntime-node` are optional dependencies, so the image holds neither, nor any model files. The container starts with `TEA_OFFLINE=1`, which requires the vectors and graph to be present locally, makes no downloads and contacts no other service. `PORT` (default 3100) sets the listening port, and the image's health check reads it.
 
@@ -235,9 +235,9 @@ docker image inspect tea-techniques-mcp:local --format '{{.Size}}'
 docker stats --no-stream
 ```
 
-**The HTTP service's vectors.** `vectors/embeddings.qwen3.json` (about 11 MB) holds 813 catalogue entries and 4 probe vectors made by `Qwen/Qwen3-Embedding-4B`: the `onnx-community/Qwen3-Embedding-4B-ONNX` export at revision `7d046e08591811ddd93dfe815b1d3bfccb16c041`, fp32 (16 GB of weights), through onnxruntime-node, taking the exported `sentence_embedding` output and scaling it to unit length. Each input ends with the end-of-text token. Technique descriptions and sample claims are embedded as `title: {technique name} | text: {content}` with no prefix; questions with the instruction prefix described under [Question vectors](#question-vectors). Vectors are stored as base64 little-endian float32, which is exact. The file records the model, repository, revision, dtype, dimensions, both formats, the data commit and the corpus hash, and the loader checks them against `CATALOGUE_MODEL` in `src/embedding/specs.ts`.
+**The HTTP service's vectors.** `vectors/embeddings.qwen3.json` (about 12 MB) holds 899 catalogue entries and 4 probe vectors made by `Qwen/Qwen3-Embedding-4B`, each scaled to unit length. The catalogue entries were made through a hosted copy of the model on OpenRouter. The probe vectors were made locally, and every hosted request was checked against them. A local run uses the `onnx-community/Qwen3-Embedding-4B-ONNX` export at revision `7d046e08591811ddd93dfe815b1d3bfccb16c041`, fp32 (16 GB of weights), through onnxruntime-node, and takes the exported `sentence_embedding` output. There, each input ends with the end-of-text token. Technique descriptions and sample claims are embedded as `title: {technique name} | text: {content}` with no prefix; questions with the instruction prefix described under [Question vectors](#question-vectors). Vectors are stored as base64 little-endian float32, which is exact. The file records the model, repository, revision, dtype, dimensions, both formats, the data commit and the corpus hash, and the loader checks them against `CATALOGUE_MODEL` in `src/embedding/specs.ts`. A file made through a hosted copy of the model names it in `host`, and its probe vectors are the ones from the local run it was checked against.
 
-Generating it needs about 14 GB of free memory and took about 8 minutes for the 813 entries on 16 threads, so it runs on a build host and not in the image build.
+Generating it locally needs about 14 GB of free memory and took about 8 minutes for 813 entries on 16 threads, so it runs on a build host and not in the image build.
 
 **The stdio server's vectors.** `public/data/ld/embeddings.json` (about 6.5 MB) is made by `Xenova/all-MiniLM-L12-v2` at revision `beeb2e4b69e95f188a15cc2e90d09fd035dac229`, fp32, mean pooling, normalized, 384 dimensions, over the published graph. Questions carry no prefix. It stores plain number arrays, so earlier releases of this package can read it.
 
@@ -250,6 +250,10 @@ The website build makes the file and git does not hold it. On every push and pul
 pnpm generate-embeddings --model=qwen3 --model-dir=<snapshot dir> \
   --data-dir=<dir with ld/graph.jsonld and data-version> --output=vectors/embeddings.qwen3.json
 
+# The same file through a hosted copy of the model on OpenRouter.
+pnpm generate-embeddings --model=qwen3 --host=openrouter \
+  --data-dir=<dir with ld/graph.jsonld and data-version> --output=vectors/embeddings.qwen3.json
+
 # The stdio server's file, from the published graph. The website build runs this
 # command, with the commit being built as --data-commit; run it from a clone to use --local.
 pnpm generate-embeddings --model=minilm --data-dir=../public/data \
@@ -259,6 +263,8 @@ pnpm generate-embeddings --model=minilm --data-dir=../public/data \
 
 `--data-dir/data-version` (written by `scripts/fetch-build-data.mjs`) or `--data-commit` is recorded as the data commit. The Qwen3 generator refuses a model directory that is not the pinned snapshot: `model.onnx` must have the snapshot's SHA-256 and `model.onnx_data` its exact size (`CATALOGUE_SNAPSHOT` in `scripts/qwen3-onnx.ts`, from the repository's LFS records).
 
+The hosted route needs `OPENROUTER_API_KEY` set in the environment and no model files; `--openrouter-model` names another hosted model id. Each request carries one probe sentence, which is compared with the same probe in `--reference` (default `vectors/embeddings.qwen3.json`), and the run stops without writing below cosine 0.999. The file it writes records the hosted model in `host`.
+
 **Ranking.** The optional ranker needs a local Ollama daemon (0.35.1 or newer) with `clef-flash`, whose initial download is about 11–12 GB. [Ollama Clef-Flash model page](https://ollama.com/library/clef-flash). It is off in the image. To use it with the HTTP service run from source, leave `RANKING_ENABLED` unset (or `true`) and set `OLLAMA_URL` to a local daemon (`localhost`, `127.0.0.1`, `[::1]` or `host.docker.internal`); `/healthz.rankingAvailable` then checks whether the daemon lists Clef-Flash, and `/healthz.lastRankingSucceeded` reports the outcome of the most recent ranking call (null before the first). Each tool response records whether ranking actually succeeded.
 
 ### Local development and evaluation
@@ -266,7 +272,7 @@ pnpm generate-embeddings --model=minilm --data-dir=../public/data \
 Run the HTTP service from source against the committed Qwen3 vectors (the directory needs the graph and the vectors file under `ld/`):
 
 ```sh
-BUILD_DATA_DIR=generated/data DATA_REF=5de9359ad7f41ce228b53b2f502e156d848da625 node scripts/fetch-build-data.mjs
+BUILD_DATA_DIR=generated/data DATA_REF=bed480fff9fc9042783de724333b3a76c7322fc9 node scripts/fetch-build-data.mjs
 cp vectors/embeddings.qwen3.json generated/data/ld/embeddings.json
 pnpm build
 DATA_DIR=generated/data TEA_OFFLINE=1 RANKING_ENABLED=false pnpm start:http

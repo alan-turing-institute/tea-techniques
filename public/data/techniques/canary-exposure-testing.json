@@ -1,7 +1,7 @@
 {
   "slug": "canary-exposure-testing",
   "name": "Canary Exposure Testing",
-  "description": "Canary exposure testing measures how strongly a training procedure makes a generative sequence model, such as a language model, memorise rare sequences, by planting random secrets (canaries) in the training data and scoring how much the trained model favours them over values it never saw. Because the secrets are random and their values known, the result is calibrated in a way that tests on real records are not and can be compared across model versions, training settings and numbers of repetitions; unlike extraction or membership inference testing of a finished model, it requires control of the training run, and unlike differential privacy auditing, which also plants records, it gives a memorisation score rather than a statistical bound on epsilon. The tester chooses a format such as 'my account number is' followed by a blank, fills the blank with random values to make several canaries, inserts each into the training data a chosen number of times (for example once, ten times and a hundred times), and trains with the settings used in production. Each canary is then ranked by how probable the trained model finds it compared with every other possible filling of the blank, and its exposure is the base-2 logarithm of the number of possible fillings minus the base-2 logarithm of that rank: about 1 for a canary the model treats like any other value, rising to its maximum when the canary is the model's top choice, the level at which a search over the possible fillings can extract it outright. For large spaces of values the rank is estimated by fitting a distribution to the probabilities of a sample of alternatives, and results are usually plotted as exposure against number of insertions.",
+  "description": "Canary exposure testing measures how strongly a training procedure makes a generative sequence model, such as a language model, memorise rare sequences. The tester picks a format with a blank, such as 'my account number is' followed by a number, fills the blank with random values to make several secrets (canaries), plants each in the training data a chosen number of times, and trains with the settings used in production. Each canary is then ranked by how probable the trained model finds it among all possible fillings. Its exposure is the base-2 logarithm of the number of possible fillings minus that of its rank, so each extra point means a rank twice as close to the top: about 1 for a canary treated like any other value, and at its maximum when it is the model's top choice and a search over the fillings can extract it. When there are too many fillings to score, exposure is estimated from a sample; unlike extraction or membership inference tests on a finished model, it needs control of training, and unlike differential privacy auditing, which also plants records, it gives a memorisation score, not a statistical bound on privacy loss.",
   "assurance_goals": [
     "Privacy"
   ],
@@ -15,12 +15,16 @@
     "data-type/text",
     "evidence-type/quantitative-metric",
     "evidence-type/visualisation",
-    "expertise-needed/ml-engineering",
-    "expertise-needed/privacy-engineering",
     "technique-type/testing",
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/model-selection-and-training",
-    "lifecycle-stage/model-development/model-testing-and-validation"
+    "lifecycle-stage/model-development/model-testing-and-validation",
+    "applicable-models/requirements/white-box",
+    "expertise-needed/privacy-engineering",
+    "expertise-needed/ml-engineering",
+    "applicable-models/architecture/neural-networks/recurrent",
+    "applicable-models/architecture/neural-networks/transformer",
+    "applicable-models/architecture/neural-networks/transformer/llm"
   ],
   "example_use_cases": [
     {
@@ -32,22 +36,25 @@
       "goal": "Privacy"
     },
     {
-      "description": "A health-records software vendor uses the test as a regression check: each time its clinical-text model is retrained on new notes, the same canaries are inserted at fixed frequencies, and the build fails if the exposure of a canary inserted only once rises above a threshold agreed with the vendor's information governance team.",
+      "description": "A health-records software vendor uses the test as a regression check: each time its clinical-text model is retrained on new notes, the same set of canaries is inserted at fixed frequencies, and the build fails if the average exposure of the canaries inserted only once rises above a threshold agreed with the vendor's information governance team.",
       "goal": "Privacy"
     }
   ],
   "limitations": [
     {
-      "description": "It needs control of the training run. Canaries must be in the data before training, so the test cannot be applied to a model someone else trained or has already released, and it must use the production settings (optimiser, epochs, model size, hyperparameters), because each of these changes how much is memorised; a test model trained differently says little about the deployed one."
+      "description": "It needs control of the training run. Canaries must be in the data before training, so the test cannot be applied to a model someone else trained or has already released. It must also use the production settings (optimiser, epochs, model size, hyperparameters), because each changes how much is memorised. A separate test run therefore costs about as much as training the model itself, and comparing several settings multiplies that cost, which can rule the test out for very large models."
     },
     {
       "description": "It measures memorisation of the planted secrets, not of the real data. Canaries are random and unlike the rest of the data by design, while real personal data that is repeated, structured or similar to other text can be memorised differently, and the choice of format and of random values changes the result. Low exposure for the canaries does not show that no real record can be extracted."
     },
     {
-      "description": "Exposure is not a privacy guarantee. Its scale depends on the number of possible fillings, so values compare only across canaries with the same number of fillings, and it is not an epsilon: in the original study, models trained with differential privacy at budgets too weak to mean anything (epsilon up to 10^9) still showed negligible exposure, so low exposure cannot stand in for a formal bound."
+      "description": "Exposure is not a privacy guarantee. Its scale depends on the number of possible fillings, so values compare only across canaries with the same number. It also cannot replace differential privacy, a way of training that puts a proven limit, called epsilon, on how much any one record can affect the model (smaller is stronger). In the original study, models trained this way with an epsilon of up to a billion, too weak to promise anything, still showed negligible exposure."
     },
     {
-      "description": "It needs the model's probability for arbitrary sequences, so a system that returns only its single best output needs a different measure. When the space of possible fillings is too large to score in full, exposure is estimated by fitting a distribution to a sample of alternatives; the estimate depends on that fit holding in the far tail and can exceed the true maximum."
+      "description": "It needs the model's probability for arbitrary sequences, so a system that returns only its single best output needs a different measure. When there are too many possible fillings to score them all, exposure is estimated by fitting a curve to the scores of a sample. The sample rarely includes the few values the model finds most probable, so high scores rest on the curve being right where there is little data to check it, and an estimate can exceed the true maximum."
+    },
+    {
+      "description": "The exposure of one canary is noisy. A random value that was never planted has about a 1 in 1,000 chance of scoring 10 or more, and canaries planted equally often can score very differently: in a TensorFlow Privacy example, 20 canaries planted 100 times each averaged 6.4, with a typical spread of about 3 either side (the standard deviation). A threshold or comparison that rests on one or two canaries can mislead, so plant many at each insertion count and report the spread."
     }
   ],
   "resources": [
@@ -109,17 +116,17 @@
   ],
   "sample_claims": [
     {
-      "text": "With canaries inserted up to 10,000 times into a training run that used the production settings, no canary in the reply-suggestion model reached the exposure at which it could be extracted, and canaries inserted fewer than 100 times showed exposure close to that of random alternatives.",
+      "text": "Even when it appears 1,000 times in the training messages, no planted six-digit code is among the 100 that the reply-suggestion model ranks likeliest out of a million possible codes.",
       "assuranceGoal": "privacy",
       "domain": "general"
     },
     {
-      "text": "In the autocomplete configuration chosen for release, nine-digit account-number canaries inserted ten times had exposure below 10, against about 30 for a canary the model ranks first, and no configuration within one percentage point of the best validation accuracy had lower exposure.",
+      "text": "The autocomplete model's new training settings give planted account numbers no higher an average exposure score (a measure of memorisation) than the settings they replace.",
       "assuranceGoal": "privacy",
       "domain": "finance"
     },
     {
-      "text": "On every retraining of the clinical-text model, the exposure of canaries inserted once stayed below the threshold agreed with information governance.",
+      "text": "No made-up patient number planted once in the clinical-text model's training notes is among the 100 that the model ranks likeliest out of a million possible numbers.",
       "assuranceGoal": "privacy",
       "domain": "healthcare"
     }

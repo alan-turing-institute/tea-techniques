@@ -16,7 +16,10 @@ import {
   enrichOptionsWithCounts,
   loadDynamicOptions,
 } from '../lib/wizard/options';
-import { matchesModelTypeAnswer } from '../lib/wizard/tag-matching';
+import {
+  matchesModelAccessAnswer,
+  matchesModelTypeAnswer,
+} from '../lib/wizard/tag-matching';
 import type { QuestionOption, WizardState } from '../lib/wizard/types';
 import { WizardStateMachine } from '../lib/wizard/wizard-machine';
 
@@ -158,12 +161,10 @@ test('a value page lists its own techniques beside its sub-values', async () => 
       '/categories/privacy/exposure-reduction/data-minimisation'
     )
   );
-  for (const slug of ['k-anonymity', 'machine-unlearning']) {
-    assert.ok(
-      withSubValues.includes(`href="/techniques/${slug}"`),
-      `${slug} is listed`
-    );
-  }
+  assert.ok(
+    withSubValues.includes('href="/techniques/k-anonymity"'),
+    'k-anonymity is listed'
+  );
 
   const withoutSubValues = await render('safety', 'monitoring');
   assert.match(statsLine(withoutSubValues) ?? '', MANY_TECHNIQUES_STATS);
@@ -262,6 +263,45 @@ test('type-tagged techniques sort before any-model ones at equal score', () => {
   const specific = sorted.map((t) => carriesModelType(t, answer));
   assert.ok(specific.some(Boolean) && specific.some((s) => !s));
   assert.equal(specific.indexOf(false) > specific.lastIndexOf(true), true);
+});
+
+test('each level of model access opens the techniques that need less', () => {
+  const levels = ['no-model-access', 'black-box', 'gray-box', 'white-box'];
+  const opened = (answer: string) =>
+    levels.filter((level) =>
+      matchesModelAccessAnswer(
+        [`applicable-models/requirements/${level}`],
+        answer
+      )
+    );
+  assert.deepEqual(opened('requirements/black-box'), levels.slice(0, 2));
+  assert.deepEqual(opened('requirements/gray-box'), levels.slice(0, 3));
+  assert.deepEqual(opened('requirements/white-box'), levels);
+
+  // Only a technique that trains or changes the model needs full access.
+  const whiteBox = 'applicable-models/requirements/white-box';
+  const partial = filterOption(
+    'model-access',
+    'General',
+    'requirements/gray-box'
+  );
+  assert.deepEqual(
+    techniques.filter((t) => !partial.includes(t)).map((t) => t.slug),
+    techniques.filter((t) => t.tags?.includes(whiteBox)).map((t) => t.slug)
+  );
+
+  const question = wizardConfig.questions['model-access'];
+  for (const option of enrichOptionsWithCounts(
+    question.options as QuestionOption[],
+    question.filterTag ?? '',
+    techniques
+  )) {
+    assert.equal(
+      option.count,
+      filterOption('model-access', 'General', option.value).length,
+      option.value
+    );
+  }
 });
 
 const LLM = 'architecture/neural-networks/transformer/llm';

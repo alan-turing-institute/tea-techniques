@@ -11,25 +11,24 @@
     "applicable-models/paradigm/generative",
     "applicable-models/paradigm/unsupervised",
     "data-requirements/access-to-training-data",
-    "applicable-models/requirements/gradient-access",
     "assurance-goal-category/privacy",
     "assurance-goal-category/privacy/exposure-reduction",
     "assurance-goal-category/privacy/exposure-reduction/data-minimisation",
     "data-type/tabular",
     "evidence-type/synthetic-data",
-    "expertise-needed/ml-engineering",
-    "expertise-needed/statistics",
-    "expertise-needed/privacy-engineering",
     "technique-type/algorithmic",
     "lifecycle-stage/project-design",
     "lifecycle-stage/project-design/data-extraction-or-procurement",
     "lifecycle-stage/model-development",
-    "lifecycle-stage/model-development/preprocessing-and-feature-engineering"
+    "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
+    "applicable-models/requirements/no-model-access",
+    "expertise-needed/ml-engineering",
+    "expertise-needed/privacy-engineering"
   ],
   "example_use_cases": [
     {
       "goal": "Privacy",
-      "description": "Generating synthetic patient records from hospital databases using CTGAN to enable multi-institution collaborative research on treatment outcomes without sharing identifiable health data across organisational boundaries."
+      "description": "A hospital wants to join a multi-site study of treatment outcomes but cannot share patient records. It trains CTGAN on its own table and offers partners a synthetic version. Before release, its data protection team tests how closely the synthetic rows match real patients and decides whether the remaining risk is acceptable."
     },
     {
       "goal": "Privacy",
@@ -42,16 +41,16 @@
   ],
   "limitations": [
     {
-      "description": "Training instability inherent to GAN architectures (mode collapse, vanishing gradients) can result in synthetic data that fails to capture the full diversity of the original distribution, particularly for rare categories or tail distributions."
+      "description": "GAN training can be unstable. The generator may settle on a narrow range of outputs (known as mode collapse) and leave out part of the original distribution, particularly rare categories and extreme values. CTGAN includes steps to reduce this, but coverage of rare groups still needs checking before the table is used."
     },
     {
-      "description": "There is no reliable rule for setting CTGAN's hyperparameters, such as epochs, batch size and learning rates, so users must experiment and watch whether the generator and discriminator losses converge. Training time grows with the number of epochs and can be shortened with a GPU."
+      "description": "There is no reliable rule for setting CTGAN's hyperparameters (settings chosen before training), such as the number of epochs (passes over the data), batch size and learning rates, so users must experiment. One sign to watch is the loss, a score that each of the two networks tries to minimise and that can be reported after every epoch. If the losses do not settle, the settings or the data may be unsuitable. Training time grows with the number of epochs and can be shortened with a GPU."
     },
     {
-      "description": "Privacy guarantees are not inherent. Without additional mechanisms such as differential privacy, GAN-generated data may leak information about training records through memorisation or membership inference attacks."
+      "description": "Privacy is not guaranteed. The generator can memorise and reproduce training rows, and an attacker may be able to work out whether a particular person was in the training table (membership inference). CTGAN does not itself limit this. A formal limit needs an added mechanism such as differential privacy, which adds measured random noise so that no single record has much influence on the result."
     },
     {
-      "description": "CTGAN samples each row independently from fully connected networks, so it does not preserve row order, time dependencies or links between tables, and columns with many categories are harder to learn because each value is one-hot encoded."
+      "description": "CTGAN generates each row on its own, so it does not preserve row order, change over time or links between tables. Columns with many categories, such as detailed occupation codes, are harder to learn, because the network has to generate a separate yes/no value for every category (one-hot encoding)."
     },
     {
       "description": "The synthetic table can only reproduce what the training table contains: biases, gaps and thinly covered subgroups carry over or are lost, and models trained on synthetic rows are normally no better than models trained on the real table they imitate. Fidelity has to be tested separately against real data before the table is used."
@@ -77,7 +76,6 @@
       "title": "sdv-dev/CTGAN",
       "url": "https://github.com/sdv-dev/CTGAN",
       "source_type": "software_package",
-      "publication_date": "2026-02-25T08:42:10Z",
       "citationKey": "SdvdevCTGAN2026",
       "abstract": "Conditional GAN for generating synthetic tabular data."
     },
@@ -135,22 +133,21 @@
   "complexity_rating": 4,
   "computational_cost_rating": 4,
   "related_techniques": [
-    "sequential-cart-synthesis",
-    "fairness-gan"
+    "sequential-cart-synthesis"
   ],
   "sample_claims": [
     {
-      "text": "The patient table shared with partner institutions consists only of model-generated rows, so no original patient record leaves the hospital's controlled environment",
+      "text": "No row in the patient table that the hospital shares with partner institutions is an exact copy of a real patient's record.",
       "domain": "healthcare",
       "assuranceGoal": "privacy"
     },
     {
-      "text": "The external vendor built and tested its dashboard on a synthetic copy of the transaction table, so no real customer row was disclosed outside the bank",
+      "text": "The bank's synthetic transactions let an attacker identify no more than 2% of the customers whose records trained the generator when the attacker also wrongly picks out 1% of other customers.",
       "domain": "finance",
       "assuranceGoal": "privacy"
     },
     {
-      "text": "Every row in the published survey file was generated by a model trained on the restricted data, not copied from a respondent's record",
+      "text": "Rows in the published synthetic survey share 15 or more of 20 answers with a training respondent no more often than with a respondent from an equally large group held back from training.",
       "domain": "public sector",
       "assuranceGoal": "privacy"
     }

@@ -1,15 +1,13 @@
 {
   "slug": "sparse-autoencoder-feature-analysis",
   "name": "Sparse Autoencoder Feature Analysis",
-  "description": "Sparse autoencoder feature analysis looks for human-interpretable units inside a neural network, usually a language model, by learning from the activations at one layer a large dictionary of directions, called features, such that each activation vector can be rebuilt from only a few of them. Unlike neuron activation analysis it does not take the network's own neurons as the units, since single neurons often respond to several unrelated things, and unlike concept activation vectors it needs no labelled examples of a concept chosen in advance, because the features are found without supervision. The analyst records activations at the chosen layer over a large body of ordinary text and trains an autoencoder, a network with one hidden layer usually several times wider than the layer studied, to reconstruct them while a sparsity penalty keeps most hidden units at zero; the decoder weights of each hidden unit then give one feature direction. Each feature is labelled from the inputs on which it fires most strongly, by a person or by a language model that writes a description, which is then scored on how well it predicts the feature's activations on other text, and the label is tested by removing or amplifying the feature inside the running model and checking the change in output. The output is a catalogue of labelled features with example activations, interpretability scores and measured effects, plus a reconstruction score saying how much of the layer's behaviour the dictionary accounts for; the features can then serve as units for causal mediation analysis, which traces pathways, while this method finds and checks the units themselves.",
+  "description": "Sparse autoencoder feature analysis looks for units a person can interpret, called features, inside a neural network, usually a language model. Unlike neuron activation analysis, it does not study single neurons, which often respond to several unrelated things. The analyst records the network's activations (the numbers it computes internally for an input) at one layer over many inputs, and trains a second network, an autoencoder, to rebuild each set of activations from a few entries (the features) in a large learned dictionary; a sparsity penalty, or a fixed limit on active entries, keeps them few, and no labelled examples are needed, unlike concept activation vectors. Each feature is labelled from the inputs that activate it most, by a person or a language model; the label is scored on how well it predicts the feature's activations on other inputs, then tested by removing or amplifying the feature and checking the change in the model's output. The result is a catalogue of labelled features with examples, scores and measured effects, plus a reconstruction score showing how much of the layer's behaviour the dictionary captures; causal mediation analysis can then use the features to trace effects through the model.",
   "assurance_goals": [
     "Explainability"
   ],
   "tags": [
     "applicable-models/architecture/neural-networks/transformer",
     "applicable-models/architecture/neural-networks/transformer/llm",
-    "applicable-models/requirements/model-internals",
-    "applicable-models/requirements/white-box",
     "assurance-goal-category/explainability",
     "assurance-goal-category/explainability/representation-analysis/concept-identification",
     "assurance-goal-category/explainability/explains/internal-mechanisms",
@@ -19,13 +17,14 @@
     "data-type/text",
     "evidence-type/quantitative-metric",
     "evidence-type/qualitative-report",
-    "expertise-needed/deep-learning",
-    "expertise-needed/ml-engineering",
     "explanatory-scope/global",
     "explanatory-scope/local",
     "technique-type/algorithmic",
     "lifecycle-stage/model-development",
-    "lifecycle-stage/model-development/model-testing-and-validation"
+    "lifecycle-stage/model-development/model-testing-and-validation",
+    "applicable-models/requirements/model-internals",
+    "expertise-needed/deep-learning",
+    "expertise-needed/ml-engineering"
   ],
   "example_use_cases": [
     {
@@ -43,13 +42,13 @@
   ],
   "limitations": [
     {
-      "description": "The dictionary does not capture everything the layer carries, and what it misses cannot be inspected. In the originating study, replacing one layer of a small language model with its reconstruction raised perplexity from 25 to 40; a concurrent study recovered 79% of a layer's contribution to the loss in its main run. Not finding a feature for a concept does not show that the model lacks it."
+      "description": "The dictionary does not capture everything the layer carries, and what it misses cannot be inspected. In the originating study, replacing one layer of a small language model with its reconstruction raised perplexity (a measure of prediction error, where lower is better) from 25 to 40. In a concurrent study's main run, the reconstruction kept 79% of the layer's contribution to reducing prediction error. Not finding a feature for a concept does not show that the model lacks it."
     },
     {
-      "description": "The features found are not unique. Larger dictionaries split a feature into narrower ones (one base64 feature at 512 features became three at 4,096), and for a 131,000-feature autoencoder on one layer of Llama 3 8B only about 30% of features were shared by two runs differing only in random seed. A conclusion resting on one feature should name the autoencoder used and be checked on a second run."
+      "description": "The features found are not unique. Larger dictionaries split a feature into narrower ones: in one study, one of 512 features became three when there were 4,096. For a 131,000-feature autoencoder on one layer of Llama 3 8B, only about 30% of features were shared by two runs differing only in random seed. It fixed how many features are active; in tests on the smaller GPT-2, those with a sparsity penalty were more stable. Name the autoencoder behind a conclusion and check it on a second run."
     },
     {
-      "description": "Labels are hypotheses drawn from the top-activating examples, and automated scores are modest: the first five features reported in the originating study scored between -0.11 and 0.57, and the advantage over simpler decompositions faded in later layers. Back a label with an intervention that changes the output as the label predicts before citing it as evidence."
+      "description": "Labels are hypotheses drawn from the top-activating examples, and automated scores are modest. A score is the correlation between the activations a label predicts and the real ones: 1 is a perfect match, 0 no relation. The first five features in the originating study scored between -0.11 and 0.57, and the advantage over simpler decompositions faded in later layers. Before citing a label as evidence, back it with an intervention that changes the output as the label predicts."
     },
     {
       "description": "It needs the model's internal activations, plus storage and compute to train an autoencoder for each layer studied (one concurrent study trained on 8 billion activation vectors from a single layer). For large models practitioners often rely on autoencoders released for particular open-weights models, so the method is not available for a model reached only through an API."
@@ -70,7 +69,6 @@
       "title": "SAELens (decoderesearch/SAELens)",
       "url": "https://github.com/decoderesearch/SAELens",
       "source_type": "software_package",
-      "publication_date": "2026-10-12T09:38:04Z",
       "citationKey": "SAELensDecoderesearchSAELens2026",
       "abstract": "Training Sparse Autoencoders on Language Models"
     },
@@ -116,28 +114,26 @@
   "computational_cost_rating": 4,
   "acronym": "SAE",
   "related_techniques": [
-    "neuron-activation-analysis",
-    "attention-weight-analysis",
-    "concept-activation-vectors"
+    "neuron-activation-analysis"
   ],
   "sample_claims": [
     {
-      "text": "Substituting the sparse autoencoder's reconstruction for the audited layer recovers at least 90% of that layer's contribution to next-token loss on the audit prompts.",
+      "text": "The language model's prediction error rises by no more than 3% when the output of its middle layer is rebuilt from the sparse autoencoder's features alone.",
       "assuranceGoal": "explainability",
       "domain": "general"
     },
     {
-      "text": "Each feature cited in the refusal analysis has a description that predicts its activations on held-out prompts with a correlation of at least 0.5, and suppressing it lowers the refusal rate on the investment-advice test set by at least 20 percentage points.",
+      "text": "Suppressing the language model's internal features for regulated advice lowers its refusals of personal investment advice by at least 20 percentage points more than its refusals of other unsafe requests.",
       "assuranceGoal": "explainability",
       "domain": "finance"
     },
     {
-      "text": "None of the 50 features with the largest effect on the triage model's 'urgent' score on the validation set responds mainly to the referring practice's letter template.",
+      "text": "In at least 95% of letters, changing only the practice's letter template switches on or off no more than two of the 50 internal features that most affect the triage model's 'urgent' score.",
       "assuranceGoal": "explainability",
       "domain": "healthcare"
     },
     {
-      "text": "Features in the protein model labelled as binding-site detectors activate on annotated binding-site residues of held-out proteins with a precision of at least 0.8, and the same features appear in a second autoencoder trained with a different seed.",
+      "text": "When the protein model's internal binding-site features activate, the position is an annotated binding site at least 80% of the time.",
       "assuranceGoal": "explainability",
       "domain": "healthcare"
     }

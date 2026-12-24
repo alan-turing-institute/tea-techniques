@@ -2,14 +2,14 @@
   "tag": {
     "name": "technique-type/visualisation",
     "slug": "technique-type-visualisation",
-    "count": 8,
+    "count": 10,
     "category": "technique-type"
   },
   "techniques": [
     {
       "slug": "partial-dependence-plots",
       "name": "Partial Dependence Plots",
-      "description": "Partial Dependence Plots show how changing one or two features affects a model's predictions on average. The technique works by varying the selected feature(s) across their full range whilst keeping all other features fixed at their original values, then averaging the predictions. This creates a clear visualisation of whether increasing or decreasing a feature tends to increase or decrease predictions, and reveals patterns like linear trends, plateaus, or threshold effects that help explain model behaviour.",
+      "description": "Partial Dependence Plots show how changing one or two features (inputs) affects a model's predictions on average. The method needs only a trained model that can be queried and a dataset. It sets the chosen feature, or pair of features, to one value for every row, keeps all other features at their original values, averages the model's predictions, and repeats this for a series of values. Plotting the averages shows whether predictions tend to rise or fall with the feature, level off, or change sharply at a certain value. The curve covers only the values chosen, and software may leave out the extremes (for a feature with many distinct values, scikit-learn by default plots only the range between its lowest and highest 5 per cent, though it still averages over every row), so the range has to be widened before making a claim about extreme values.",
       "assurance_goals": [
         "Explainability"
       ],
@@ -19,7 +19,6 @@
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/attribution-methods/perturbation-based",
         "assurance-goal-category/explainability/explains/data-patterns",
-        "assurance-goal-category/explainability/explains/feature-importance",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/explainability/property/fidelity",
         "assurance-goal-category/explainability/visualization-methods/feature-relationships",
@@ -34,15 +33,15 @@
       ],
       "example_use_cases": [
         {
-          "description": "Analysing how house prices change with property size in a real estate prediction model, revealing whether the relationship is linear or if there are diminishing returns for very large properties.",
+          "description": "A property valuation team reviews a house-price model before release. It plots the average predicted price across the full range of floor areas to see whether predictions rise steadily and level off for very large homes, as its valuers expect. Because floor area and number of rooms rise together, the ends of the curve partly reflect unrealistic homes, so the team also checks prediction errors on real sales of very large homes before deciding whether to use the model for them.",
           "goal": "Explainability"
         },
         {
-          "description": "Examining how customer age affects predicted loan default probability in a credit scoring model, showing whether risk increases steadily with age or has specific age ranges with higher risk.",
+          "description": "A lender's model validation team plots the average predicted default probability against applicant age to see whether predicted risk changes steadily or jumps at certain ages, and decides whether the model's use of age needs further review before approval. It also draws a separate curve for each of a sample of applicants, because opposite effects in different groups can cancel out in the average.",
           "goal": "Explainability"
         },
         {
-          "description": "Visualising how temperature affects crop yield predictions in agricultural models, identifying optimal temperature ranges and potential threshold effects.",
+          "description": "An agronomy team reviewing a crop-yield model plots its average predicted yield against growing-season temperature to see where predictions peak and where they fall sharply. It compares that range with what its agronomists know about the crop to decide whether the model is credible enough to support planning advice. The curve shows how the model behaves, so the team does not read it as the best temperature for the crop.",
           "goal": "Explainability"
         }
       ],
@@ -57,7 +56,10 @@
           "description": "Limited to one or two features at a time, because higher-dimensional plots cannot be read. Effects that depend on three or more features together cannot be shown."
         },
         {
-          "description": "The basic method needs a pass over the whole dataset for every grid value, so cost grows with dataset size, the number of grid points and the time the model takes to predict."
+          "description": "The basic method needs a pass over the whole dataset for every value plotted, so cost grows with dataset size, the number of values and the time the model takes to predict."
+        },
+        {
+          "description": "The curve shows how the model's predictions respond to a feature, not how the real outcome would respond. A model that has learned a misleading pattern can give an equally convincing curve. A plot alone therefore cannot support a claim that changing the feature would change the outcome, or that the model is right."
         }
       ],
       "resources": [
@@ -136,26 +138,27 @@
       "acronym": "PDP",
       "related_techniques": [
         "individual-conditional-expectation-plots",
-        "permutation-importance"
+        "permutation-importance",
+        "ridge-regression-surrogates"
       ],
       "sample_claims": [
         {
-          "text": "The readmission model's average predicted risk rises with the number of prior admissions and does not fall at any point, as clinical guidance would expect.",
+          "text": "Setting every patient's prior admissions to three instead of none, with all else unchanged, raises the readmission model's average predicted risk by at least 5 percentage points.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The credit model's average predicted default probability falls as income rises, with no unexplained reversal at any income level.",
+          "text": "At every level of existing debt up to £50,000, the credit model's average predicted chance of default is lower at an income of £60,000 than at £20,000.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The crop-yield model's average predicted yield peaks within the agronomically plausible temperature range and declines on either side.",
+          "text": "The crop-yield model's average predicted wheat yield is highest at a mean growing-season temperature between 14 and 20 degrees Celsius.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The driving model's average predicted safe speed falls as visibility worsens across the full range of visibility values seen in testing.",
+          "text": "On motorways, the driving model's average predicted safe speed falls with every 10-metre loss of visibility between 100 metres and 20 metres.",
           "domain": "autonomous systems",
           "assuranceGoal": "explainability"
         }
@@ -164,7 +167,7 @@
     {
       "slug": "individual-conditional-expectation-plots",
       "name": "Individual Conditional Expectation Plots",
-      "description": "Individual Conditional Expectation (ICE) plots display the predicted output for individual instances as a function of a feature, with all other features held fixed for each instance. Each line on an ICE plot represents one instance's prediction trajectory as the feature of interest changes, revealing whether different instances are affected differently by that feature. This complements Partial Dependence Plots by showing heterogeneous effects across individual instances rather than just the average trend.",
+      "description": "An Individual Conditional Expectation (ICE) plot shows how a model's prediction for each single case changes as one input feature is varied and that case's other features stay fixed. To draw it, the case's value for the chosen feature is replaced in turn by a range of values, usually those seen in the dataset, and the model makes a new prediction each time. Joining these predictions gives one line per case, and averaging all the lines gives the partial dependence plot, which shows only the average effect. Parallel lines mean the feature has the same effect in the model for every case, while lines of different shapes mean its effect depends on the case's other features. The method works with any model that returns a numerical prediction, such as a price or a probability, and it describes the model, not cause and effect in the world.",
       "assurance_goals": [
         "Explainability"
       ],
@@ -173,7 +176,6 @@
         "applicable-models/requirements/black-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/explains/data-patterns",
-        "assurance-goal-category/explainability/explains/feature-importance",
         "assurance-goal-category/explainability/property/fidelity",
         "assurance-goal-category/explainability/visualization-methods/feature-relationships",
         "data-requirements/no-special-requirements",
@@ -189,7 +191,7 @@
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "A valuation team checks a house-price model before using it for automated estimates. ICE lines for property age show most homes losing value as they age, but a group of pre-1900 homes gaining value. The team asks whether the model has learned a real heritage premium or is reacting to a handful of unusual sales."
+          "description": "A valuation team checks a house-price model before using it for automated estimates. ICE lines for property age show the predicted price falling with age for most homes, but rising for a smaller group. Colouring the lines by location shows that the group is mostly homes in conservation areas. The team asks whether the model has learned a real premium for older homes there or is reacting to a handful of unusual sales."
         },
         {
           "goal": "Explainability",
@@ -205,13 +207,13 @@
           "description": "With hundreds or thousands of cases the lines overlap into a dense band that hides individual behaviour. Plotting a sample of lines, shifting them to start at the same point, or colouring them by a second feature is usually needed before the plot can be read."
         },
         {
-          "description": "Each line changes one feature while holding the case's other features fixed. Where features are correlated, parts of a line describe combinations that never occur in the data, so the model is extrapolating there. Marking each case's actual feature value on its line shows which part of the line the data supports."
+          "description": "Each line changes one feature while holding the case's other features fixed. Where features are correlated, parts of a line describe combinations that never occur in the data, so the model is extrapolating there. Marking each case's actual feature value on its line helps to spot this: a stretch where no similar case has a mark has little or no data behind it."
         },
         {
           "description": "Lines that are not parallel show that the feature's effect depends on other features, but not which ones. Finding out means colouring the lines by candidate features one at a time, so the search is by trial and error."
         },
         {
-          "description": "Judging whether lines differ by more than chance is done by eye, and a model can produce uneven lines from noise alone. The authors' formal check hides the real plot among plots made from additive fits, which needs the model to be refitted many times."
+          "description": "Lines of different shapes show how this model behaves, not that the same pattern exists in the world, because a model can learn uneven lines from noise. A check by the method's authors refits the same kind of model many times to simulated data in which the feature's effect does not depend on other features, then hides the real plot among the resulting plots. If a viewer can pick out the real one, chance is an unlikely explanation. This is slow, and the judgement is made by eye."
         },
         {
           "description": "In its basic form the plot needs a model prediction for every case at every observed value of the feature, so the number of predictions grows with the square of the dataset size. Large datasets or slow models call for sampling."
@@ -287,26 +289,27 @@
       "acronym": "ICE",
       "related_techniques": [
         "partial-dependence-plots",
+        "explanation-infidelity",
         "permutation-importance"
       ],
       "sample_claims": [
         {
-          "text": "The model's feature-response relationship varies across individual patient subgroups in clinically interpretable ways",
+          "text": "For at least 95% of patients, the diabetes model's predicted risk is higher at a body mass index of 35 than at 25, other details unchanged.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The prediction trajectories for individual samples reveal heterogeneous effects that differ from the population-average trend",
+          "text": "Going from five to six years of experience raises the salary model's prediction by the same amount, to within £200, for every applicant.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The flood model shows distinct response patterns to rainfall intensity across different watershed characteristics",
+          "text": "For an extra 10 millimetres of rain, the flood model's predicted peak flow per square kilometre rises more, on average, in urban catchments than in wooded ones.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The loan pricing model's sensitivity to income varies across applicant profiles without averaging over these differences",
+          "text": "Within the income range of its training data, the loan pricing model never changes an applicant's rate by more than 0.25 percentage points for a £1,000 difference in income.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         }
@@ -329,25 +332,23 @@
         "assurance-goal-category/explainability/explains/feature-importance",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/explainability/property/efficiency",
-        "assurance-goal-category/explainability/visualization-methods/activation-maps",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/bias-diagnosis",
         "applicable-models/requirements/model-internals",
         "data-type/image",
         "evidence-type/visualisation",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/deep-learning",
         "explanatory-scope/local",
         "technique-type/algorithmic",
         "technique-type/visualisation",
         "data-requirements/no-special-requirements",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "expertise-needed/deep-learning"
       ],
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "A hospital imaging team validating a pneumonia detection model on chest X-rays computes gradient saliency for a sample of confirmed cases and checks whether the most sensitive pixels lie over the lungs rather than over tubes, monitoring leads or position markers. They use the result to decide whether the model is ready for a clinical pilot or needs retraining on cleaner images."
+          "description": "A hospital imaging team validating a pneumonia detection model on chest X-rays computes gradient saliency for a sample of confirmed cases. It checks whether the most sensitive pixels lie over the lungs or over tubes, monitoring leads and position markers. Maps that repeatedly highlight the devices prompt the team to investigate and consider retraining on cleaner images. Maps over the lungs are recorded as supporting evidence only and do not by themselves clear the model for a clinical pilot."
         },
         {
           "goal": "Explainability",
@@ -355,7 +356,7 @@
         },
         {
           "goal": "Fairness",
-          "description": "A team studying dataset bias fine-tunes an image classifier to separate doctors from nurses in photographs and finds, on a gender-balanced test set, that it errs far more often for one gender. It then inspects gradient saliency on those errors. Where the most sensitive pixels sit on faces and hair rather than on uniforms or equipment, the model is using appearance linked to gender as a shortcut, so the team rebalances the training photographs and retrains."
+          "description": "A team studying dataset bias finds that a classifier telling doctors from nurses in photos errs far more often for one gender on a gender-balanced test set. It inspects gradient saliency on those errors. Where the most sensitive pixels sit on faces and hair, not uniforms or equipment, the team records evidence of a possible cue linked to gender, not proof that the model relies on it. It covers faces and hair to see if predictions change, then decides whether to rebalance the photos and retrain."
         }
       ],
       "limitations": [
@@ -369,7 +370,10 @@
           "description": "Because only the size of each gradient is kept, the map cannot say whether a pixel supports or counts against the chosen class. Evidence that argues against the prediction looks the same as evidence for it, so a map cannot show that a pixel was used in the way a reviewer assumes."
         },
         {
-          "description": "A high score means the output is sensitive to a small change in that pixel, not that the model relied on it or that removing it would change the decision. Pixel-level scores are scattered and often capture only the most discriminative part of an object (Simonyan et al., 2013), so they rarely outline a whole lesion or object a reviewer can name."
+          "description": "A high score means the output is sensitive to a small change in that pixel, not that the model relied on it or that removing it would change the decision. A map may also capture only the most discriminative part of an object (Simonyan et al., 2013), so it may not outline the whole lesion or object a reviewer is looking for."
+        },
+        {
+          "description": "The method needs the gradient of the class score with respect to the pixels. The reviewer must therefore be able to run the model itself and calculate back through it, and the model must be a neural network or another type for which gradients can be computed. It cannot be used in this form on a classifier available only through a service that returns predictions, which can rule out bought-in systems."
         }
       ],
       "resources": [
@@ -437,26 +441,26 @@
       "related_techniques": [
         "gradient-weighted-class-activation-mapping",
         "integrated-gradients",
-        "sanity-checks-for-saliency-maps"
+        "taylor-decomposition"
       ],
       "sample_claims": [
         {
-          "text": "For the pneumonia model's confirmed cases in the validation sample, gradient saliency places the most sensitive pixels over the lung fields and not over tubes, leads or position markers, in at least the proportion of cases the acceptance criteria set",
+          "text": "On at least 95% of X-rays of confirmed pneumonia, the pneumonia model's score is more sensitive to the average lung pixel than to the average pixel on a tube, lead or position marker.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The plant disease classifier's gradient saliency maps for its misclassified field photographs show sensitivity concentrated on the leaf area and not on soil, trays or hands in the frame",
+          "text": "When the plant disease classifier misreads a photograph, soil, trays and hands contain no more than 20 of the 100 pixels to which its score is most sensitive.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Gradient saliency maps used as evidence for this classifier were repeated on models retrained with different random seeds, and the sensitive regions agree across runs above the stated threshold",
+          "text": "In at least 90% of pictures, the object to which the image classifier's score is most sensitive stays the same when the model is retrained from a different random start.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "On the audit images, the retrained doctor-versus-nurse classifier's gradient saliency maps place the most sensitive pixels on uniforms and equipment rather than on faces and hair, the cue found on its errors before the training photographs were rebalanced",
+          "text": "Pixel for pixel, the doctor-versus-nurse image classifier's score is at most half as sensitive to small changes in faces and hair as to small changes in clothing and medical equipment.",
           "domain": "general",
           "assuranceGoal": "fairness"
         }
@@ -465,7 +469,7 @@
     {
       "slug": "gradient-weighted-class-activation-mapping",
       "name": "Gradient-weighted Class Activation Mapping",
-      "description": "Grad-CAM (Gradient-weighted Class Activation Mapping) draws a heatmap over an image showing which regions most raise a convolutional neural network's score for a chosen class, which need not be the one the model predicted. The last convolutional layer produces a stack of feature maps, each a coarse grid recording where one learned pattern appears. Grad-CAM takes the gradient of the class score with respect to each map (how much the score changes as that map's values change), averages it to give the map a weight, and adds the weighted maps together. It keeps only the positive values, so the result marks regions that count in favour of the class, then enlarges the coarse grid to the image's size and lays it over the image, so the output shows broad regions rather than pixels. In a bias-diagnosis use, the maps are laid over the errors of a classifier already known to err more for one group, to see which image region the model relies on; the group-wise errors and the training-data counts come from separate checks.",
+      "description": "Grad-CAM (Gradient-weighted Class Activation Mapping) draws a heatmap over an image showing which regions most raise a model's score for a chosen class, which need not be the one the model predicted. It was designed for convolutional neural networks, image models that scan a picture with small learned filters and whose last convolutional layer produces feature maps, coarse grids that each record where one learned pattern appears. Grad-CAM weights each map by the average gradient of the class score with respect to it (how much the score changes as the map's values change), adds the weighted maps together and keeps only the positive values, so the result marks regions that count in favour of the class. The grid is then enlarged to the image's size, so the output shows broad regions rather than pixels. In a bias-diagnosis use, the maps are laid over the errors of a classifier already known to err more for some groups, to see which image regions raised the wrong class's score; the group-wise errors and the training-data counts come from separate checks.",
       "assurance_goals": [
         "Explainability",
         "Fairness"
@@ -474,7 +478,6 @@
         "applicable-models/architecture/neural-networks/convolutional",
         "applicable-models/requirements/architecture-specific",
         "applicable-models/requirements/gradient-access",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/attribution-methods/gradient-based",
         "assurance-goal-category/explainability/explains/feature-importance",
@@ -485,17 +488,16 @@
         "assurance-goal-category/explainability/visualization-methods/activation-maps",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/bias-diagnosis",
-        "applicable-models/requirements/model-internals",
         "data-type/image",
         "evidence-type/visualisation",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/deep-learning",
         "explanatory-scope/local",
         "lifecycle-stage/model-development",
         "technique-type/algorithmic",
         "technique-type/visualisation",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "data-requirements/no-special-requirements"
+        "data-requirements/no-special-requirements",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/deep-learning"
       ],
       "example_use_cases": [
         {
@@ -508,12 +510,12 @@
         },
         {
           "goal": "Fairness",
-          "description": "A team studying dataset bias fine-tunes an image classifier to separate doctors from nurses in photographs and finds, on a gender-balanced test set, that it errs far more often for one gender. It overlays Grad-CAM on those errors: heat on faces and hairstyles rather than on uniforms or equipment shows the model has learned a gender shortcut, and a count of the training photographs by gender shows why. The team rebalances the photographs, retrains and checks that the heat moves."
+          "description": "A team fine-tunes an image classifier to tell doctors from nurses. On a gender-balanced test set it often labels female doctors as nurses and male nurses as doctors. Grad-CAM on those errors puts the heat on faces and hair, not on uniforms or equipment, which points to a gender shortcut. A count of the training photographs supports this: most doctors are men and most nurses are women. The team rebalances the photographs, retrains, then checks that the errors fall and the heat moves."
         }
       ],
       "limitations": [
         {
-          "description": "Needs the network's gradients and its last convolutional feature maps, so it cannot be run on a model reached only through an API, or on architectures without convolutional layers. The user must also choose which layer to use, and the paper reports that maps become progressively worse for earlier layers (Selvaraju et al., Sec 3)."
+          "description": "Needs the network's gradients and internal feature maps, so it cannot be run on a model reached only through an API. It was designed for networks with convolutional layers. Software such as pytorch-grad-cam adapts it to vision transformers by reshaping a layer's output into a grid, which goes beyond what the original paper tested. The user must also choose the layer, and the paper reports that maps become progressively worse for earlier layers (Selvaraju et al., Sec 3)."
         },
         {
           "description": "The map has the resolution of the last convolutional layer (14 by 14 for VGG-16 and AlexNet), then is enlarged to the image. Small or irregular findings, such as a few-millimetre lesion or a thin sign pole, fall inside one or two cells, so the overlay cannot show whether the model attended to the finding or to its surroundings."
@@ -522,7 +524,7 @@
           "description": "In a chest X-ray benchmark Grad-CAM generally located pathologies better than six other saliency methods but worse than radiologists, with the largest gap for small, complex-shaped findings, and it located them better when the model was confident (Saporta et al., 2022). The overlays are least reliable for the uncertain, hard cases where a reviewer most wants an explanation."
         },
         {
-          "description": "A bright region means features there raise the class score under a local linear approximation, not that the model relied on them. In the paper's own check, Grad-CAM's ranking of image patches agreed only moderately with occlusion, which masks patches and re-scores the image (rank correlation 0.254, Sec 5.3). The ReLU also hides regions that count against the class."
+          "description": "A bright region means that the patterns found there would raise the class score if they became very slightly stronger. It does not mean the model relied on them, since the score might hold up if the region were hidden. In the paper's own check, Grad-CAM's ranking of image patches agreed only weakly with hiding each patch and re-scoring (rank correlation 0.254, where 1 is full agreement, Sec 5.3), though better than three other methods. Regions that count against the class are not shown."
         }
       ],
       "resources": [
@@ -623,27 +625,27 @@
       "acronym": "Grad-CAM",
       "related_techniques": [
         "gradient-saliency",
-        "attention-weight-analysis",
-        "integrated-gradients"
+        "integrated-gradients",
+        "concept-activation-vectors"
       ],
       "sample_claims": [
         {
-          "text": "For the melanoma classifier's validation images, the Grad-CAM region for the predicted class overlaps the clinician-drawn lesion outline in at least the proportion of cases set in the acceptance criteria",
+          "text": "In at least 95% of melanoma images, the area that counts most towards the melanoma classifier's score lies on the lesion and not on clear skin, a ruler or a pen mark.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "For the traffic sign recogniser's misclassified test images, the Grad-CAM region falls on the sign face and not the background in all but a reported fraction of cases, and each remaining case has been reviewed",
+          "text": "For at least 90% of signs, the part of the sign that most supports the traffic sign recogniser's answer is the same by day and by night.",
           "domain": "autonomous systems",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The land-cover classifier's Grad-CAM region for each class in the labelled satellite tiles falls on the matching surface type and not on shadows or neighbouring land",
+          "text": "In at least 90% of satellite tiles that show both forest and open water, the land-cover classifier's forest score and water score are raised most by different areas of the tile.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "On the audit images, the retrained doctor-versus-nurse classifier's Grad-CAM regions fall on uniforms and equipment rather than on faces and hair, the cue found on its errors before the training photographs were rebalanced",
+          "text": "Faces and hair supply no more than 10% of the support for either job in the doctor-versus-nurse image classifier's score.",
           "domain": "general",
           "assuranceGoal": "fairness"
         }
@@ -652,7 +654,7 @@
     {
       "slug": "attention-weight-analysis",
       "name": "Attention Weight Analysis",
-      "description": "Attention weight analysis reads the weights an attention-based neural network assigns to the parts of its input, to see which positions it draws on at each step. The weights come from an ordinary forward pass and are plotted as heatmaps, one row per output step or token. In recurrent encoder-decoder models, such as early neural machine translation or image captioning, each output step has a row over the source words or image regions, read as a soft alignment in which weight is shared across several source positions. In transformers, each attention head (one of several parallel attention units in a layer) has its own matrix at every layer; the analyst views these per head and layer, or averages them over many inputs to profile a head, for example by how much attention it gives each kind of token, or how often its strongest attention lands on a labelled relation such as a verb and its object. The heatmaps show where each step looks; on their own they do not measure how much each input contributed to the prediction, because the weights leave out what is done with the attended values and information mixes between layers.",
+      "description": "Attention weight analysis reads the weights an attention-based neural network assigns to the parts of its input, to see which positions it draws on at each step. Such networks include transformers, the design behind BERT and GPT-2, and recurrent encoder-decoder models, which read an input and then write the output step by step, as in early translation and image captioning. The weights are read out as the model runs and plotted as heatmaps, one row per output step or token (a word or part of a word). In a recurrent model, each row shows how one output word's attention is spread over the source words or image regions; a transformer has a heatmap for each attention head (one of several parallel attention units) in each layer (processing stage), viewed singly or averaged over many inputs to profile a head, such as how much attention it gives each kind of token or how often its strongest attention links a verb to its object. The heatmaps show where each step looks, not how much each input contributed to the prediction: a highly weighted position may pass on little, and layers mix information between positions.",
       "assurance_goals": [
         "Explainability"
       ],
@@ -670,14 +672,13 @@
         "data-type/image",
         "data-type/text",
         "evidence-type/visualisation",
-        "expertise-needed/deep-learning",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/global",
         "explanatory-scope/local",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "technique-type/algorithmic",
-        "technique-type/visualisation"
+        "technique-type/visualisation",
+        "expertise-needed/deep-learning"
       ],
       "example_use_cases": [
         {
@@ -693,7 +694,7 @@
           "goal": "Explainability"
         },
         {
-          "description": "A model-risk team reviewing a contract-clause classifier uses attention maps as a first look at which phrases the model draws on, then tests the highlighted phrases with an attribution or ablation method before reporting them, because its validation policy does not accept attention weights alone as evidence of what drove a decision.",
+          "description": "A model-risk team reviewing a contract-clause classifier uses attention maps as a first look at which phrases the model draws on. Before reporting a phrase, it removes the phrase and checks whether the output changes (ablation), or uses a method that scores each input's contribution to the output (attribution), because its validation policy does not accept attention weights alone as evidence of what drove a decision.",
           "goal": "Explainability"
         }
       ],
@@ -786,27 +787,26 @@
       "computational_cost_rating": 2,
       "related_techniques": [
         "gradient-weighted-class-activation-mapping",
-        "sparse-autoencoder-feature-analysis",
         "neuron-activation-analysis"
       ],
       "sample_claims": [
         {
-          "text": "For a sample of equipment-manual sentences, the recurrent translation model's source attention put its largest weight on the source counterpart of each translated technical term, and sentences where it did not were reviewed by a translator.",
+          "text": "In at least 95% of cases, when the recurrent translation model writes a technical term, the source word it attends to most belongs to the matching term.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "In the reviewed sample of alt-text captions, the share of generated object nouns whose attention fell on the matching object in the image met the release threshold, and captions that fell short were checked by hand before release.",
+          "text": "The ten words highlighted for caseworkers in each incoming letter are the ten to which the letter-sorting model gives most attention.",
           "domain": "public sector",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The attention heads identified as linking drug names to doses behave consistently across discharge letters from both hospitals in the validation set",
+          "text": "At every hospital that uses it, the discharge-letter model attends to a drug's own dose more than to any other drug's dose for at least 95% of drug names.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Phrases that attention maps suggested were decisive for the clause classifier were confirmed by an independent attribution method before being reported to reviewers",
+          "text": "The clause classifier gives a contract clause's heading and number together no more than 10% of its attention.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         }
@@ -815,46 +815,47 @@
     {
       "slug": "t-sne",
       "name": "t-SNE",
-      "description": "t-SNE (t-distributed Stochastic Neighbour Embedding) turns high-dimensional data into a two- or three-dimensional map that can be plotted and inspected. It is a non-linear dimensionality reduction method, so it can unfold curved structure that linear methods such as principal component analysis, which find only straight-line directions of greatest variation, would flatten. For each pair of points it works out how likely they are to be neighbours in the original space. It then moves the points around on the map until the same neighbour probabilities hold there as closely as possible. Because it concentrates on keeping near neighbours together, clusters of similar items usually appear as visible groups, whether the points are raw data or a model's internal representations such as embeddings.",
+      "description": "t-SNE (t-distributed Stochastic Neighbour Embedding) turns high-dimensional data, in which each item is described by many numbers, into a two- or three-dimensional map that can be plotted and inspected. The items can be raw data, such as the activity of thousands of genes in each sample, or a model's internal representations, such as embeddings (the lists of numbers a model uses to stand for its inputs). It is a non-linear dimensionality reduction method, so it can unfold curved structure that linear methods such as principal component analysis, which find only straight-line directions of greatest variation, would flatten. For each pair of points it works out how likely they are to be neighbours in the original space, then moves the points around on the map until the same neighbour probabilities hold there as closely as possible. Because it concentrates on keeping near neighbours together, clusters of similar items usually appear as visible groups.",
       "assurance_goals": [
         "Explainability"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/explains/data-patterns",
         "assurance-goal-category/explainability/explains/internal-mechanisms",
         "assurance-goal-category/explainability/property/comprehensibility",
         "assurance-goal-category/explainability/representation-analysis/dimensionality-reduction",
-        "assurance-goal-category/explainability/visualization-methods/feature-relationships",
         "data-requirements/no-special-requirements",
         "data-type/any",
         "evidence-type/visualisation",
-        "expertise-needed/statistics",
         "explanatory-scope/global",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "technique-type/algorithmic",
-        "technique-type/visualisation"
+        "technique-type/visualisation",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/statistics",
+        "lifecycle-stage/project-design",
+        "lifecycle-stage/project-design/data-analysis"
       ],
       "example_use_cases": [
         {
           "goal": "Explainability",
-          "description": "A genomics group maps the gene-expression profiles of several thousand tumour samples with t-SNE and checks whether samples of the same clinical subtype form groups before training a subtype classifier. Subtypes that overlap on the map tell the team where the classifier is likely to confuse them."
+          "description": "A genomics group maps the gene-expression profiles of several thousand tumour samples with t-SNE and checks whether samples of the same clinical subtype form groups before training a subtype classifier. Subtypes that overlap on the map are listed as possible confusions to check once the classifier is trained, because classes that overlap in two dimensions can still be separable in the full data."
         },
         {
           "goal": "Explainability",
-          "description": "An image-classification team maps the final hidden-layer activations of a trained network with t-SNE, colouring points by predicted class. It checks whether cars, animals and furniture fall into separate regions and which classes the network places close together, before reviewing misclassifications."
+          "description": "An image-classification team uses t-SNE to map the final hidden-layer activations of a trained network (the numbers it computes for each image just before its prediction), colouring points by predicted class. It checks whether cars, animals and furniture form separate groups, and reviews images that sit inside another class's group. It does not read the gaps between groups as a measure of how similar the network finds the classes."
         },
         {
           "goal": "Explainability",
-          "description": "A trust-and-safety team maps the sentence embeddings used by a content-moderation model, colouring each post by the moderators' label. It checks whether flagged posts form their own group or sit among harmless posts on the same topic, and so decides whether the embedding needs retraining."
+          "description": "A trust-and-safety team maps the sentence embeddings used by a content-moderation model, colouring each post by the moderators' label. It checks, at several settings, whether flagged posts form their own group or sit among harmless posts on the same topic. Where they mix, it measures how well a simple classifier separates the two in the full embedding before deciding whether to retrain."
         }
       ],
       "limitations": [
         {
-          "description": "Results depend on random initialisation and a non-convex optimisation, so separate runs can lay clusters out differently. Fix the random seed, or start from a principal component analysis, and compare several runs before drawing conclusions."
+          "description": "Results depend on where the points start, so separate runs can lay clusters out differently. Compare several runs from different random starting points before drawing conclusions. Fixing the random seed (the setting that makes a random process repeat exactly) only makes one result repeatable. Starting from a principal component analysis also does this, and often keeps the broad arrangement closer to the original data, but neither proves that the layout is reliable."
         },
         {
           "description": "Only local neighbourhoods are reliably preserved. Cluster sizes and the gaps between clusters carry no dependable meaning, so reading distance between groups as similarity will mislead a reviewer."
@@ -864,6 +865,9 @@
         },
         {
           "description": "Standard t-SNE needs time and memory that grow with the square of the number of points, so datasets beyond roughly 10,000 points need an approximate variant or a subsample."
+        },
+        {
+          "description": "Two or three dimensions cannot hold all the structure of complex data, so classes that overlap on the map may still be separable in the original space. In one study a classifier reached about 93% accuracy on data whose t-SNE map showed poor separation, although one class made up almost 60% of that data (Rauber et al. 2018). Treat overlap as a prompt to test separation on the full data, not as a finding."
         }
       ],
       "resources": [
@@ -960,17 +964,17 @@
       ],
       "sample_claims": [
         {
-          "text": "The image model's specified hidden-layer representations have been mapped to show local neighbourhoods and mixed-label regions for inspection.",
+          "text": "For at least 90% of animals photographed against an unusual background for their species, the picture that the wildlife model treats as most similar shows the same species.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The tumour expression map supports inspection of local groupings alongside recorded subtype labels, without treating plotted separation as treatment-response evidence.",
+          "text": "For at least 95% of the tumour samples in the training data, at least three of the five closest gene-expression matches have the same recorded subtype.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The customer-profile map documents exploratory neighbourhoods for the specified features, distance measure and perplexity.",
+          "text": "For at least 45% of accounts in training data drawn equally from the bank's two computer systems, the most similar account comes from the other system.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         }
@@ -979,26 +983,27 @@
     {
       "slug": "umap",
       "name": "UMAP",
-      "description": "UMAP (Uniform Manifold Approximation and Projection) is a non-linear dimensionality reduction method that turns high-dimensional data into a two- or three-dimensional map for plotting. It assumes the data lie on a lower-dimensional curved surface, called a manifold, and links each point to its nearest neighbours, giving each link a strength that says how likely the two points are to be neighbours. It then arranges the points on the map so that the link strengths there match those in the original space as closely as possible. Like t-SNE, it concentrates on keeping near neighbours together, so groups of similar items appear as clusters, whether the points are raw data or a model's embeddings. Its authors argue that it keeps more of the large-scale layout than t-SNE and runs faster, but gaps between clusters and cluster sizes should not be read as exact.",
+      "description": "UMAP (Uniform Manifold Approximation and Projection) is a non-linear dimensionality reduction method that turns high-dimensional data into a two- or three-dimensional map for plotting. It assumes the data lie on a lower-dimensional curved surface, called a manifold, and links each point to its nearest neighbours, giving each link a strength that says how likely the two points are to be neighbours. It then arranges the points on the map so that the link strengths there match those in the original space as closely as possible. Like t-SNE, a similar mapping method, it concentrates on keeping near neighbours together, so groups of similar items appear as clusters, whether the points are raw data or a model's embeddings (the lists of numbers a model uses internally to represent its inputs). Its authors argue that it runs faster than t-SNE and keeps more of the large-scale layout, but add that part of the layout advantage comes from the starting positions and that other methods may suit better when large-scale structure matters most.",
       "assurance_goals": [
         "Explainability"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/explainability",
         "assurance-goal-category/explainability/explains/data-patterns",
-        "assurance-goal-category/explainability/property/fidelity",
         "assurance-goal-category/explainability/representation-analysis/dimensionality-reduction",
         "data-requirements/no-special-requirements",
         "data-type/any",
         "evidence-type/visualisation",
-        "expertise-needed/statistics",
         "explanatory-scope/global",
         "technique-type/algorithmic",
         "technique-type/visualisation",
         "lifecycle-stage/project-design",
-        "lifecycle-stage/project-design/data-analysis"
+        "lifecycle-stage/project-design/data-analysis",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/statistics",
+        "lifecycle-stage/model-development",
+        "lifecycle-stage/model-development/model-testing-and-validation"
       ],
       "example_use_cases": [
         {
@@ -1016,7 +1021,7 @@
       ],
       "limitations": [
         {
-          "description": "The number of neighbours sets the scale at which structure is detected. Small values show fine detail but fragment the data and read noise as structure, and large values blur small groups, so the same dataset can tell different stories. Report the settings used."
+          "description": "Two settings shape the map, so the same dataset can tell different stories. The number of neighbours sets the scale of structure: small values show fine detail but fragment the data and read noise as structure, and large values blur small groups. The minimum distance sets how tightly points may be packed, so low values make clusters look tighter than high ones on the same data. Check that a pattern holds across several values of both, and report the settings used."
         },
         {
           "description": "UMAP preserves neighbourhood topology, not distances or densities. Gaps between clusters and cluster sizes should not be read as quantities, and the map's axes have no meaning, so it cannot show which features separate the groups."
@@ -1028,7 +1033,7 @@
           "description": "Results vary between runs and under subsampling because neighbour search and optimisation are stochastic. Fix the random seed and check that the conclusion survives a rerun on a subsample."
         },
         {
-          "description": "It rests on a chosen distance measure and on the data forming a connected, locally smooth manifold. Where the distance suits the data badly, for example mixed numeric and categorical features, the neighbour graph and so the map may mislead."
+          "description": "It rests on a chosen distance measure and on the assumption that the points lie on a manifold, possibly in separate pieces, with no point isolated from all others. UMAP also treats the data as evenly spread, adjusting distances around each point to make it so. This puts dense and sparse regions on a similar footing, which is why the map is a poor guide to density. Where the distance suits the data badly, for example with mixed numeric and categorical features, the map may mislead."
         }
       ],
       "resources": [
@@ -1135,22 +1140,22 @@
       ],
       "sample_claims": [
         {
-          "text": "Cell populations annotated by the biology team form distinct, separable groups in a UMAP projection of the expression data, and the grouping holds across three settings of the neighbour count.",
+          "text": "For every cell type in the model's training data, at least 90% of cells have a closest gene-expression match of the same laboratory-confirmed type.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The fraud model's hidden-layer representations place flagged and unflagged transactions in largely separate regions of a UMAP projection, and the pattern repeats across five random seeds.",
+          "text": "For no more than 5% of the frauds it misses, the case that the fraud model treats as most similar is another missed fraud.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The perception model's embeddings of pedestrian and cyclist images form separate groups in a UMAP projection, and the overlapping region has been listed for review.",
+          "text": "For at least 90% of cyclists filmed at night, the closest daytime image in the perception model's embeddings also shows a cyclist.",
           "domain": "autonomous systems",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Cases that the triage model assigns to different priority bands occupy separable regions in a UMAP projection of the case features, and cases lying between regions have been reviewed by a caseworker.",
+          "text": "At least 95% of this year's council cases have a case from the triage model's training data among their ten closest matches.",
           "domain": "public sector",
           "assuranceGoal": "explainability"
         }
@@ -1159,7 +1164,7 @@
     {
       "slug": "reliability-diagram-with-expected-calibration-error",
       "name": "Reliability Diagram with Expected Calibration Error",
-      "description": "A reliability diagram with expected calibration error (ECE) measures whether a classifier's stated confidence matches how often it is right, so that a reader can tell whether predictions given a probability of 70 per cent come true about 70 per cent of the time. Using labelled cases the model was not trained on, each prediction's confidence (the probability given to the predicted class, or to an event such as rain above a threshold) is placed in one of a fixed number of bins, commonly ten or fifteen equal-width intervals between 0 and 1, and in each bin the average confidence is compared with the observed frequency, the share of its cases in which the predicted class or event actually occurred. The reliability diagram plots observed frequency against average confidence bin by bin, so that bins below the diagonal show overconfidence and bins above it underconfidence, and is usually shown with a histogram of how many cases fall in each bin, which the diagram itself does not show; the ECE condenses the same comparison into one number, the average gap between confidence and observed frequency weighted by each bin's share of the cases, and the maximum calibration error reports the largest gap in any bin. The technique measures and changes nothing: Platt scaling, isotonic regression calibration and temperature scaling repair a model's probabilities, and this measurement, run before and after on the same held-out cases, none of them used to fit the repair, is the evidence that a repair worked.",
+      "description": "A reliability diagram with expected calibration error (ECE) measures whether a classifier's stated probabilities match what happens: whether predictions given 70 per cent come true about 70 per cent of the time. Using labelled cases the model was not trained on, each prediction's confidence (the probability given to the predicted class, or to an event such as rain above a threshold) is placed in a bin (commonly ten or fifteen of equal width between 0 and 1), and each bin's average confidence is compared with its observed frequency, the share of cases where the class or event occurred. The diagram plots observed frequency against confidence: bins on the diagonal match, bins below it show probabilities that are too high (for the predicted class, overconfidence) and bins above it too low; a histogram beside it usually shows the number of cases per bin. The ECE is the average size of the gap, weighted by each bin's share of cases, so lower is better; the maximum calibration error is the largest gap. The technique repairs nothing; run before and after a repair such as temperature or Platt scaling, on held-out cases not used to fit it, it shows whether that worked.",
       "assurance_goals": [
         "Reliability"
       ],
@@ -1227,7 +1232,6 @@
           "title": "netcal: calibration-framework (EFS-OpenSource)",
           "url": "https://github.com/EFS-OpenSource/calibration-framework",
           "source_type": "software_package",
-          "publication_date": "2026-10-11T08:41:15Z",
           "citationKey": "NetcalCalibrationframeworkEFSOpenSource2026",
           "abstract": "The net:cal calibration framework is a Python 3 library for measuring and mitigating miscalibration of uncertainty estimates, e.g., by a neural network."
         },
@@ -1296,31 +1300,362 @@
       "computational_cost_rating": 1,
       "acronym": "ECE",
       "related_techniques": [
-        "isotonic-regression-calibration"
+        "continuous-ranked-probability-score",
+        "bootstrap-confidence-intervals-for-evaluation-metrics"
       ],
       "sample_claims": [
         {
-          "text": "On the held-out 2025 convective season, the nowcast's probabilities of exceeding 25 dBZ at 30-minute lead time have an expected calibration error below 0.01 over ten equal-width bins, no higher than that of the current extrapolation ensemble.",
+          "text": "In every ten-point band of stated probability, the nowcast's 30-minute rain forecasts are no further from the observed frequency of rain than those of the current forecasting system.",
           "assuranceGoal": "reliability",
           "domain": "meteorology"
         },
         {
-          "text": "After temperature scaling, the chest X-ray classifier's expected calibration error on the hospital's untouched test split is below 0.03 with 15 equal-width bins, and no bin holding more than 2 per cent of studies shows a gap above five percentage points.",
+          "text": "When this hospital's patients are grouped by the chest X-ray classifier's stated confidence, the gap between confidence and accuracy, ignoring its direction, averages no more than 3 percentage points.",
           "assuranceGoal": "reliability",
           "domain": "healthcare"
         },
         {
-          "text": "For each practice area with at least 300 evaluation questions, the research assistant's self-reported confidence has an expected calibration error below 0.08 against verified answers.",
+          "text": "In every practice area, the answers that the legal research assistant gives with at least 90% confidence are correct at least 85% of the time.",
           "assuranceGoal": "reliability",
           "domain": "legal"
         },
         {
-          "text": "In every month of 2026, in each high-score bin fixed at model sign-off, the fraud model's average predicted probability was within two percentage points of the observed fraud rate among transactions with confirmed outcomes.",
+          "text": "Among transactions it scores above 80%, the fraud model's average predicted probability is within 2 percentage points of the actual fraud rate in every month.",
           "assuranceGoal": "reliability",
           "domain": "finance"
         }
       ]
+    },
+    {
+      "slug": "control-chart-monitoring-of-model-performance",
+      "name": "Control Chart Monitoring of Model Performance",
+      "description": "A control chart plots a performance measure over time against limits worked out from a period when the model was known to work well. The measure might be the weekly share of wrong answers, or how far a forecast is from the true value each day. The chart has a line at the average for that reference period and a limit above and below it, usually three standard deviations away (the standard deviation measures the ordinary spread around the average). Points inside the limits are treated as ordinary variation. A point outside them, or a long run of points on one side of the average, is a signal to look for a cause. The method comes from factory quality control, where it is part of statistical process control; Walter Shewhart proposed it in the 1920s. One variant, the cumulative sum (CUSUM) chart, adds up small differences from the average and finds small, lasting changes sooner. The result is a dated record of signals; a signal suggests that performance has changed, but it does not say why, it can come some time after the change, and some signals are false alarms.",
+      "assurance_goals": [
+        "Reliability"
+      ],
+      "tags": [
+        "applicable-models/architecture/model-agnostic",
+        "applicable-models/requirements/black-box",
+        "assurance-goal-category/reliability",
+        "assurance-goal-category/reliability/performance-assessment",
+        "data-requirements/labelled-data",
+        "data-requirements/reference-dataset",
+        "data-type/any",
+        "evidence-type/quantitative-metric",
+        "evidence-type/visualisation",
+        "expertise-needed/statistics",
+        "lifecycle-stage/system-deployment",
+        "lifecycle-stage/system-deployment/system-use-and-monitoring",
+        "technique-type/algorithmic",
+        "technique-type/visualisation"
+      ],
+      "example_use_cases": [
+        {
+          "description": "A factory's camera system rejects faulty circuit boards. On every shift an inspector who does not see its answers re-checks 200 boards chosen at random, and the share that the system judged wrongly goes on a chart. The limits come from the first 60 shifts, when a separate audit showed that the system met its target. A point outside the limits stops automatic rejection until the camera and lighting have been checked.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "An electricity network operator adapts the factory method to its demand forecast. It plots each day's average error as a percentage of demand, with limits for each season taken from the year after the forecast passed its acceptance test. It first checks that one day's error does not carry over to the next. One point outside the limits, or eight in a row on one side of the average, sends the forecast to an analyst.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "A benefits office uses a model to read amounts from scanned claim forms. Each week staff who cannot see the model's answers key in 300 forms chosen at random, and the share with a wrong amount is charted. The limits come from the first 30 weeks, which auditors had checked. After a scanner is replaced, no single week crosses the limit, but eight in a row lie above the average, and the team finds that one form is being cropped.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "A telecoms company's model decides which reported faults need an engineer's visit. The team charts the weekly share of visits that found nothing to repair, using a CUSUM chart set to detect a rise of two percentage points, because a small lasting rise is costly long before any one week looks unusual. Faults that the model wrongly turned away are charted separately, using repeat calls from customers.",
+          "goal": "Reliability"
+        }
+      ],
+      "limitations": [
+        {
+          "description": "The chart shows whether performance has changed, not whether it is good enough. A model that is steadily wrong 30% of the time will mostly stay inside its limits. The reference period must be shown separately to meet the performance requirement, and the required level should be checked alongside the control limits, because a model can drift below it without a signal if the limits are wide."
+        },
+        {
+          "description": "The chart needs the right answers, and these can come late. If a loan default takes a year to show, the chart reports on decisions made a year earlier. A stand-in that arrives sooner, such as how often staff correct the model, gives an earlier signal, but it can also move for reasons that have nothing to do with the model, such as staff who stop checking carefully."
+        },
+        {
+          "description": "When staff act on the model's answers, they can change the result it is marked against. If a warning leads to a repair and the machine does not break down, the warning is recorded as a false alarm. The chart may then signal a fault in a model that works, or hide one in a model that does not. Record what staff did in each case, and judge the warnings that were acted on separately."
+        },
+        {
+          "description": "The limits are only as good as the reference period. A rule of thumb from Shewhart, quoted in NIST's handbook, asks for at least 25 samples of four measurements each, taken while the process is stable. At one point a month, 25 points take more than two years. Limits from fewer points can be well out, and one bad month in the reference period widens them and hides later faults."
+        },
+        {
+          "description": "Standard limits assume independent points that follow a bell curve. A yearly cycle, errors that carry over to the next day, or a low error rate can break this. NIST gives one false alarm in about 371 points for the three-standard-deviation limits alone, and one in about 92 with a common set of extra rules, but only for data that fit. For 200 checks a point and a true error rate of 2%, the limits alone give about one in 134. Work out the rate for your own case."
+        }
+      ],
+      "resources": [
+        {
+          "title": "What are Control Charts? (NIST/SEMATECH e-Handbook of Statistical Methods, section 6.3.1)",
+          "url": "https://www.itl.nist.gov/div898/handbook/pmc/section3/pmc31.htm",
+          "source_type": "documentation",
+          "authors": [
+            "National Institute of Standards and Technology",
+            "SEMATECH"
+          ],
+          "citationKey": "nationalInstituteStandarControlChartsNIST"
+        },
+        {
+          "title": "qcc: Quality Control Charts",
+          "url": "https://doi.org/10.32614/cran.package.qcc",
+          "source_type": "software_package",
+          "citationKey": "scruccaQccQualityControl"
+        },
+        {
+          "title": "Clinical artificial intelligence quality improvement: towards continual monitoring and updating of AI algorithms in healthcare",
+          "url": "https://doi.org/10.1038/s41746-022-00611-y",
+          "source_type": "technical_paper",
+          "authors": [
+            "Jean Feng",
+            "Rachael V. Phillips",
+            "Ivana Malenica",
+            "Andrew Bishara",
+            "Alan E. Hubbard",
+            "Leo A. Celi",
+            "Romain Pirracchio"
+          ],
+          "publication_date": "2022-05-31",
+          "citationKey": "fengClinicalArtificialIntelligence2022"
+        },
+        {
+          "title": "A quick tour of qcc",
+          "url": "https://cran.r-project.org/web/packages/qcc/vignettes/qcc_a_quick_tour.html",
+          "source_type": "tutorial",
+          "authors": [
+            "Luca Scrucca"
+          ],
+          "publication_date": "2017-07-10",
+          "citationKey": "scruccaQuickTourQcc2017"
+        },
+        {
+          "title": "Statistical process control for performance monitoring and continuous quality assurance of deep learning segmentations in radiotherapy",
+          "url": "https://doi.org/10.1016/j.phro.2025.100873",
+          "source_type": "application_paper",
+          "authors": [
+            "Niels van Acht",
+            "Dave van Gruijthuijsen",
+            "Johanna Bluemink",
+            "Els Hagelaar",
+            "Coen Hurkmans"
+          ],
+          "publication_date": "2025-10",
+          "citationKey": "vanAchtStatisticalProcessControl2025"
+        },
+        {
+          "title": "Detecting changes in the performance of a clinical machine learning tool over time",
+          "url": "https://doi.org/10.1016/j.ebiom.2023.104823",
+          "source_type": "application_paper",
+          "authors": [
+            "Michiel Schinkel",
+            "Anneroos W. Boerman",
+            "Ketan Paranjape",
+            "W. Joost Wiersinga",
+            "Prabath W.B. Nanayakkara"
+          ],
+          "publication_date": "2023-10-02",
+          "citationKey": "schinkelDetectingChangesPerformance2023"
+        }
+      ],
+      "related_techniques": [],
+      "sample_claims": [
+        {
+          "text": "The share of circuit boards that the inspection system misjudges is less than 2 percentage points higher than it was in the system's first 60 shifts of use.",
+          "assuranceGoal": "reliability",
+          "domain": "manufacturing"
+        },
+        {
+          "text": "Since the scanner fault was corrected, the share of amounts that the form-reading system enters wrongly is no more than 0.5 percentage points higher than before the fault.",
+          "assuranceGoal": "reliability",
+          "domain": "public sector"
+        },
+        {
+          "text": "In the past year, the demand forecast's average error has not stayed more than one percentage point above its level in the first year of use for longer than two weeks.",
+          "assuranceGoal": "reliability",
+          "domain": "energy"
+        },
+        {
+          "text": "When set to give no more than one false alarm a year, the line-fault model's monitoring takes no more than four weeks on average to signal a two-percentage-point rise in wasted engineer visits.",
+          "assuranceGoal": "reliability",
+          "domain": "telecommunications"
+        }
+      ]
+    },
+    {
+      "slug": "decision-curve-analysis",
+      "name": "Decision Curve Analysis",
+      "acronym": "DCA",
+      "description": "Decision curve analysis tests whether acting on a risk model would do more good than acting on everyone or on no one. For each case it needs the predicted risk, or a simple rule's yes or no, and what actually happened. The user first agrees a range of cut-offs, the predicted risks at which someone would act. A cut-off of 10% says that missing a true case is nine times as bad as one needless action. At each one, net benefit is the share of all cases that are true positives (rightly acted on), minus the share that are false positives (needlessly acted on) times the odds of the cut-off (1/9 for 10%). For example, if 100 of 1,000 people have a condition and at 10% a model flags 60 of them and 180 others, its net benefit is 0.06 − (0.18 × 1/9) = 0.04, equal to finding 4 true cases per 100 people with no needless action. Acting on everyone scores 0 there, but about 0.05 at a 5% cut-off; acting on no one always scores 0. What comes out is a graph of net benefit against cut-off, with a line for the model and each default.",
+      "assurance_goals": [
+        "Reliability"
+      ],
+      "tags": [
+        "applicable-models/architecture/model-agnostic",
+        "applicable-models/paradigm/supervised",
+        "applicable-models/requirements/black-box",
+        "applicable-models/requirements/probabilistic-output",
+        "assurance-goal-category/reliability",
+        "assurance-goal-category/reliability/performance-assessment",
+        "data-requirements/labelled-data",
+        "data-type/any",
+        "evidence-type/quantitative-metric",
+        "evidence-type/visualisation",
+        "expertise-needed/statistics",
+        "expertise-needed/domain-expertise",
+        "lifecycle-stage/model-development",
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "lifecycle-stage/system-deployment",
+        "lifecycle-stage/system-deployment/system-implementation",
+        "technique-type/metric",
+        "technique-type/visualisation"
+      ],
+      "example_use_cases": [
+        {
+          "description": "A GP network is choosing between two published models that predict which patients with a persistent cough have lung cancer, to decide who is sent for a scan. Its doctors first agree that any cut-off between 2% and 10% would be reasonable. Using the network's own past patients, the team keeps a model only if its net benefit is above scanning everyone, scanning no one and the other model across that range.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "As an adaptation of this medical method, a fire service tests a model that predicts which homes will have a serious fire, used to choose homes for safety visits. Officers first agree how many needless visits they would accept to reach one such home. The team applies the model and the present rule, which picks the postcodes with most past fires, to two years of records from a neighbouring service that made no visits, because visits prevent some of the fires on which the model is scored.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "As an adaptation, a water company's team tests a model that predicts which pipes will burst within a year, used to choose pipes for inspection. It studies pipes of similar size in similar streets, so that each missed burst and each needless inspection costs about the same. The team adopts the model for these pipes only if it beats inspecting all of them and inspecting none across the agreed cut-offs.",
+          "goal": "Reliability"
+        },
+        {
+          "description": "As an adaptation, a university tests a model that predicts which first-year students will leave, used to decide who gets a call from an adviser. A call costs little, so the agreed cut-offs are low, and the main comparison is with calling every student. If the model does not beat that, the university calls everyone and does not use the model.",
+          "goal": "Reliability"
+        }
+      ],
+      "limitations": [
+        {
+          "description": "The range of cut-offs must be agreed beforehand by people who know what a missed case and a needless action cost. Choosing the cut-off at which the model's line looks best reverses the logic, and the method's authors call this a frequent and fundamental misunderstanding. If the best option changes within the agreed range, the result does not show that the model is useful for everyone in it."
+        },
+        {
+          "description": "Each point on the curve assumes that every true case gains the same from action and every needless action costs the same. The curve misleads where these differ widely, as with loans of very different sizes. Draw a separate curve for each group with different stakes, or add up the actual gains and costs case by case."
+        },
+        {
+          "description": "Net benefit is a calculation on past cases and not an observed improvement. It assumes that acting on a true case helps. If some of the past cases were acted on, the harm this prevented is missing from the records and the curve can mislead. The basic form leaves out the cost of collecting the data and running the model, though a cost for each case can be subtracted. A good curve is a reason to run a trial or a monitored launch, and does not show that people were better off."
+        },
+        {
+          "description": "A curve drawn from the data used to build the model can hide risks that are too high or too low elsewhere. In one published example, a prostate biopsy model did worse than a biopsy for every man at raised risk, because it underestimated the risk. Use separate cases from the place where the model will be used, and check whether stated risks match what happened."
+        },
+        {
+          "description": "Small gaps between lines can be chance, above all when there are few true cases. The method's authors note that few published curves show confidence intervals (ranges of plausible values), because they hold that the option with the highest expected benefit should be chosen anyway. When the curve is offered as evidence, report the number of true cases and an interval for the gap."
+        }
+      ],
+      "resources": [
+        {
+          "title": "Decision Curve Analysis",
+          "url": "https://mskcc-epi-bio.github.io/decisioncurveanalysis/",
+          "source_type": "documentation",
+          "authors": [
+            "Memorial Sloan Kettering Cancer Center"
+          ],
+          "citationKey": "memorialSloanKetteringCaDecisionCurveAnalysis"
+        },
+        {
+          "title": "dcurves: Decision Curve Analysis for Model Evaluation",
+          "url": "https://github.com/ddsjoberg/dcurves",
+          "source_type": "software_package",
+          "citationKey": "sjobergDcurvesDecisionCurve"
+        },
+        {
+          "title": "Decision Curve Analysis: A Novel Method for Evaluating Prediction Models",
+          "url": "https://doi.org/10.1177/0272989x06295361",
+          "source_type": "technical_paper",
+          "authors": [
+            "Andrew J. Vickers",
+            "Elena B. Elkin"
+          ],
+          "publication_date": "2006-11",
+          "citationKey": "vickersDecisionCurveAnalysis2006"
+        },
+        {
+          "title": "A simple, step-by-step guide to interpreting decision curve analysis",
+          "url": "https://doi.org/10.1186/s41512-019-0064-7",
+          "source_type": "tutorial",
+          "authors": [
+            "Andrew J. Vickers",
+            "Ben van Calster",
+            "Ewout W. Steyerberg"
+          ],
+          "publication_date": "2019-10-04",
+          "citationKey": "vickersSimpleStepStep2019"
+        },
+        {
+          "title": "Decision Curve Analysis Tutorial",
+          "url": "https://mskcc-epi-bio.github.io/decisioncurveanalysis/dca-tutorial.html",
+          "source_type": "tutorial",
+          "authors": [
+            "Memorial Sloan Kettering Cancer Center"
+          ],
+          "citationKey": "memorialSloanKetteringCaDecisionCurveAnalysisb"
+        },
+        {
+          "title": "Validation of models to diagnose ovarian cancer in patients managed surgically or conservatively: multicentre cohort study",
+          "url": "https://doi.org/10.1136/bmj.m2614",
+          "source_type": "application_paper",
+          "authors": [
+            "Ben Van Calster",
+            "Lil Valentin",
+            "Wouter Froyman",
+            "Chiara Landolfo",
+            "Jolien Ceusters",
+            "Antonia C Testa",
+            "Laure Wynants",
+            "Povilas Sladkevicius",
+            "Caroline Van Holsbeke",
+            "Ekaterini Domali",
+            "Robert Fruscio",
+            "Elisabeth Epstein",
+            "Dorella Franchi",
+            "Marek J Kudla",
+            "Valentina Chiappa",
+            "Juan L Alcazar",
+            "Francesco P G Leone",
+            "Francesca Buonomo",
+            "Maria Elisabetta Coccia",
+            "Stefano Guerriero",
+            "Nandita Deo",
+            "Ligita Jokubkiene",
+            "Luca Savelli",
+            "Daniela Fischerová",
+            "Artur Czekierdowski",
+            "Jeroen Kaijser",
+            "An Coosemans",
+            "Giovanni Scambia",
+            "Ignace Vergote",
+            "Tom Bourne",
+            "Dirk Timmerman"
+          ],
+          "publication_date": "2020-07-30",
+          "citationKey": "vanCalsterValidationModelsDiagnose2020"
+        }
+      ],
+      "related_techniques": [],
+      "sample_claims": [
+        {
+          "text": "At every risk cut-off from 1% to 5%, the lung-cancer risk model gives a higher net benefit (cancers found less weighted unnecessary scans) than scanning everyone or scanning no one.",
+          "assuranceGoal": "reliability",
+          "domain": "healthcare"
+        },
+        {
+          "text": "At a 5% risk cut-off, the lung-cancer model's net benefit exceeds the present referral rule's by the equivalent of at least 5 more cancers found per 1,000 patients.",
+          "assuranceGoal": "reliability",
+          "domain": "healthcare"
+        },
+        {
+          "text": "At every cut-off from 0.1% to 0.5% yearly risk of fire, the fire-risk model gives a higher net benefit (homes with a later fire found, minus weighted needless visits) than choosing homes by postcode.",
+          "assuranceGoal": "reliability",
+          "domain": "public sector"
+        },
+        {
+          "text": "For each pipe material and every risk cut-off from 2% to 8%, the burst-risk model gives at least as high a net benefit (bursts found less weighted needless inspections) as inspecting every pipe or none.",
+          "assuranceGoal": "reliability",
+          "domain": "environmental"
+        }
+      ]
     }
   ],
-  "count": 8
+  "count": 10
 }

@@ -1,7 +1,7 @@
 {
   "slug": "reject-option-classification",
   "name": "Reject Option Classification",
-  "description": "Reject Option Classification is a post-processing method, proposed by Kamiran and colleagues (2012), that changes some of a trained classifier's decisions to reduce unfair outcomes between groups, without retraining it. It defines a 'critical region' around the decision boundary, where the predicted probability is close to 50 per cent and the model is least sure. Inside that region it gives the favourable outcome to people from the disadvantaged group and the unfavourable outcome to people from the advantaged group, whatever the model predicted, and decisions outside it are left alone. The width of the region is searched on a labelled validation set, so that a chosen fairness measure, such as statistical parity difference or equal opportunity difference, falls within a set bound while accuracy stays as high as possible. The method needs each person's group at prediction time.",
+  "description": "Reject Option Classification is a post-processing method, proposed by Kamiran and colleagues (2012), that changes some of a trained yes/no classifier's decisions to reduce unfair outcomes between groups, without retraining it. Inside a 'critical region', a band of scores around the decision cut-off where the model is least sure (in the original paper, around a predicted probability of 50 per cent), it gives the favourable outcome to the disadvantaged group and the unfavourable one to the advantaged group, whatever the model predicted, while everyone else is decided by the cut-off alone. The width of the region is searched on a labelled validation set (cases with known outcomes), so that a chosen fairness measure falls within a set bound while accuracy stays as high as possible. That measure can be, for example, statistical parity difference (the gap between groups in the rate of favourable outcomes) or equal opportunity difference (the same gap, counted only among people whose true outcome is favourable). The AIF360 toolkit searches the cut-off as well, so some decisions outside the region can also change, and the method needs each person's group at prediction time.",
   "assurance_goals": [
     "Fairness"
   ],
@@ -32,24 +32,24 @@
     },
     {
       "goal": "Fairness",
-      "description": "A court service reviewing a pre-trial risk score applies the method with race as the group attribute, so that defendants whose scores sit close to the high-risk cut-off are not decided by small score differences that may reflect the model's bias. The service reports to its oversight body how many decisions the band changes, in which direction, and what it costs in accuracy."
+      "description": "A court service reviewing a pre-trial risk score applies the method with race as the group attribute, so that defendants whose scores sit close to the high-risk cut-off are not decided by small score differences that may reflect the model's bias. The service reports to its oversight body how many decisions the method changes, inside and outside the band, in which direction, and what it costs in accuracy."
     }
   ],
   "limitations": [
     {
-      "description": "Needs a model that outputs scores, because the critical region is defined on them, so a model that outputs only yes/no labels cannot be used. The scores need not be calibrated probabilities, but if they are poorly calibrated or bunched together, the wrong people fall inside the region."
+      "description": "Covers only yes/no decisions with one clearly favourable outcome, and splits people into one disadvantaged and one advantaged group, so several groups must be combined into two. It needs a model that outputs scores, so one that gives only labels cannot be used. The scores need not be calibrated (meaning that of cases scored 70 per cent, about 70 per cent turn out positive), but if they are unreliable or bunched together, the wrong people fall inside the region."
     },
     {
       "description": "Inside the region the outcome is set by group membership, so the method needs each person's group at decision time and treats people differently by group. This may be unlawful or unacceptable in some settings, such as hiring or lending, and the group attribute must be available when decisions are made."
     },
     {
-      "description": "A person from the advantaged group with a borderline score receives the unfavourable outcome, and one from the other group the favourable outcome, whatever their individual merit. A wider band closes more of the fairness gap but sets more decisions by group instead of by score, so accuracy falls as the band widens."
+      "description": "A person from the advantaged group with a borderline score receives the unfavourable outcome, and one from the other group the favourable outcome, whatever their individual merit. Widening the band narrows the fairness gap at first, but past the point where the gap closes it opens one in the other direction. It also sets more decisions by group instead of by score, so accuracy usually falls."
     },
     {
-      "description": "Cannot address bias in confident predictions outside the region. The method assumes discrimination is concentrated near the decision boundary, so where a model is confidently wrong about one group, the adjustment leaves those decisions as they are."
+      "description": "Does not target bias in confident predictions outside the region. The method assumes discrimination is concentrated near the decision boundary, so where a model is confidently wrong about one group, those people are still decided by the cut-off alone and the errors can remain."
     },
     {
-      "description": "The band is chosen by grid search on a labelled validation set against a fairness bound (the AIF360 default is plus or minus 0.05). A small or unrepresentative validation set gives an unreliable band, and if no setting meets the bound the search returns a fallback that may not be acceptable."
+      "description": "The band is chosen by trying a grid of settings on a labelled validation set against a fairness bound (the AIF360 default is plus or minus 0.05), so a small or unrepresentative set gives an unreliable band. If no setting meets the bound, AIF360 only warns, and returns the setting where the fairness measure is lowest; a gap against the disadvantaged group counts as negative, so this can be the most unfair setting. Check for that warning, and measure the gap again on separate test data."
     }
   ],
   "resources": [
@@ -136,28 +136,22 @@
   "complexity_rating": 3,
   "computational_cost_rating": 2,
   "related_techniques": [
-    "threshold-optimiser",
-    "calibration-with-equality-of-opportunity"
+    "threshold-optimiser"
   ],
   "sample_claims": [
     {
-      "text": "On a held-out validation sample, the gap in approval rates between men and women is within the agreed bound after the critical-region adjustment, and the share of decisions the adjustment changed is reported.",
+      "text": "The loan model's approval rates for men and women are within 2 percentage points of each other.",
       "domain": "finance",
       "assuranceGoal": "fairness"
     },
     {
-      "text": "Every shortlisting decision outside the critical region is the unmodified model decision. Only borderline candidates have outcomes set by group, and the share of candidates affected is reported.",
-      "domain": "general",
+      "text": "The fairness adjustment to the bursary-outreach model changes no invitation for a student whose score is more than 5 points out of 100 from the cut-off.",
+      "domain": "education",
       "assuranceGoal": "fairness"
     },
     {
-      "text": "After adjustment, the readmission alert model's missed-readmission rates differ by less than five percentage points between insurance groups, with accuracy and alert volume inside the limits agreed with clinicians.",
+      "text": "The readmission alert misses readmissions at rates that differ by less than 5 percentage points between privately and publicly insured patients.",
       "domain": "healthcare",
-      "assuranceGoal": "fairness"
-    },
-    {
-      "text": "The pre-trial risk tool's equal opportunity difference between racial groups is inside the stated bound on held-out cases, with the number of changed decisions reported to the oversight body.",
-      "domain": "public sector",
       "assuranceGoal": "fairness"
     }
   ]

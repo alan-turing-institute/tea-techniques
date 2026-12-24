@@ -82,7 +82,7 @@ A comprehensive explanation of what the technique does and how it works.
 **Guidelines:**
 - **Write for a broad audience**: Avoid jargon and technical terms without explanation; assume readers have general AI knowledge but may not be domain experts
 - **Use British English**: Employ British spelling and grammar conventions (e.g., "categorise" not "categorize", "behaviour" not "behavior")
-- **Structure clearly**: Begin with a concise overview (1-2 sentences), then elaborate on the mechanism and outputs; aim for 3-5 sentences total
+- **Structure clearly**: Begin with a concise overview (1-2 sentences), then elaborate on the mechanism and outputs; aim for 3-8 sentences and at most 200 words in total, and prefer two short sentences to one long one
 
 **Example:**
 > Permutation Importance quantifies a feature's contribution to a model's performance by randomly shuffling its values and measuring the resulting drop in predictive accuracy. If shuffling a feature significantly degrades the model's performance, that feature is considered important. This model-agnostic technique helps identify which inputs are genuinely driving predictions, rather than just being correlated with the outcome.
@@ -121,7 +121,9 @@ Hierarchical categorisation tags following the structured taxonomy.
 - **Follow the established taxonomy**: every tag must be defined in `lib/data/tag-definitions.ts` (shown at [/docs/tag-reference](/docs/tag-reference)); a tag that is not defined there fails validation. Propose a new tag by adding its definition in the same change
 - **One sub-category per goal**: for each listed assurance goal, include one `assurance-goal-category/<goal>/...` tag that says which kind of work under that goal the technique does
 - **Use appropriate granularity**: Include both broad category tags and specific hierarchical tags (e.g., both `assurance-goal-category/explainability` and `assurance-goal-category/explainability/attribution-methods/perturbation-based`)
-- **Tag comprehensively**: Apply all relevant tags across all categories to maximise discoverability and accurate filtering
+- **Tag comprehensively**: Apply all relevant tags across all categories to maximise discoverability and accurate filtering, except for the two categories below
+- **Give the least model access that works**: `requirements/no-model-access` for work on documents, data or files; `requirements/black-box` when the model's outputs are enough; `requirements/model-internals` when the model has to be read; `requirements/white-box` only when it has to be trained or changed
+- **Name one or two areas of expertise**: only those without which a user could not carry the technique out
 
 ### 6. `example_use_cases` (Required)
 
@@ -158,7 +160,9 @@ Known constraints, assumptions, or scenarios where the technique may not be suit
 
 ### 8. `resources` (Required)
 
-Supporting materials. Each entry is a **Zotero citation key** for an item in the TEA Techniques group library; the build resolves keys into full records from `public/data/zotero-resources.json`, which Better BibTeX keeps up to date from that library. Do not write resource objects into `techniques.json`.
+Supporting materials. Each entry is a **Zotero citation key** for an item in the TEA Techniques group library; the build resolves keys into full records from `public/data/zotero-resources.json`. Do not write resource objects into `techniques.json`.
+
+To refresh that file, have Zotero export the library to `tmp/zotero-resources.json` (which git ignores) with format "BetterBibTeX JSON" and only "Items" and "Keep updated" ticked, then run `pnpm clean-zotero` to write the public copy. The export holds private details, so do not point it at the public file.
 
 **The five slots** (from the quality standard):
 

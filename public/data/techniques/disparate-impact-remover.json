@@ -1,51 +1,50 @@
 {
   "slug": "disparate-impact-remover",
   "name": "Disparate Impact Remover",
-  "description": "Disparate Impact Remover is a pre-processing method that edits the numerical features of a dataset so that they reveal less about a protected attribute such as race or sex. For each feature it compares how the values are distributed within each protected group, then moves every value towards a shared distribution while keeping its rank within its own group, so people near the top of their group stay near the top. The user sets a repair level from 0 (no change) to 1 (each feature is distributed identically in every group). The aim is to avoid disparate impact, where one group's selection rate falls below 80 per cent of the most favoured group's rate. Stronger repair narrows that gap but costs predictive accuracy.",
+  "description": "Disparate Impact Remover is a pre-processing method: before a model is trained, it edits the numerical features of a dataset so that they reveal less about a protected attribute such as race or sex. For each feature it compares how the values are distributed within each protected group, then moves every value towards a shared distribution while keeping its rank within its own group, so people near the top of their group stay near the top. The user sets a repair level from 0 (no change) to 1, a full repair that aims to give each feature the same distribution in every group, although software may fall short of this when many people share the same values. The result is a repaired dataset, meant to help a model trained on it avoid disparate impact, where one group's selection rate falls below 80 per cent of the most favoured group's rate. Stronger repair tends to narrow that gap but usually costs predictive accuracy.",
   "assurance_goals": [
     "Fairness"
   ],
   "tags": [
     "applicable-models/architecture/model-agnostic",
     "applicable-models/paradigm/supervised",
-    "applicable-models/requirements/black-box",
     "data-requirements/access-to-training-data",
     "assurance-goal-category/fairness",
     "assurance-goal-category/fairness/pre-processing",
     "data-requirements/sensitive-attributes",
     "data-type/tabular",
-    "expertise-needed/domain-expertise",
-    "expertise-needed/statistics",
     "technique-type/algorithmic",
     "lifecycle-stage/model-development",
     "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
-    "evidence-type/modified-dataset"
+    "evidence-type/modified-dataset",
+    "applicable-models/requirements/no-model-access",
+    "expertise-needed/statistics"
   ],
   "example_use_cases": [
     {
       "goal": "Fairness",
-      "description": "A lender's data science team finds that income, length of employment and credit history length in its loan dataset differ systematically between applicants under and over 25. It repairs those three features at a level of 0.8, trains its scoring model on the repaired data, and checks the approval-rate ratio between the age groups against the 80 per cent threshold to decide whether a stronger repair is needed."
+      "description": "A lender's data science team finds that income, length of employment and credit history length in its loan dataset differ between applicants under and over 25. After legal advice that adjusting features by age group is permitted, it repairs all three at a level of 0.8 and checks that the groups' distributions are closer. It then trains its scoring model and checks the approval-rate ratio between the age groups against the 80 per cent threshold to decide whether a stronger repair is needed."
     },
     {
       "goal": "Fairness",
-      "description": "A fire service reviewing a promotion process finds that written and oral exam scores differ between ethnic groups, so a 70 per cent pass mark selects far fewer candidates from one group. It repairs both scores while keeping each candidate's rank within their own group, then checks whether the repaired scores still separate stronger candidates from weaker ones."
+      "description": "A hospital group finds that past appointments and past treatment costs, which its model uses to choose patients for a support programme, are distributed differently between ethnic groups, so a fixed cut-off picks far fewer from one group. After legal advice that adjusting features by group is permitted, it repairs both, keeping each patient's rank within their own group. It then compares the groups again and checks whether the repaired features still identify the patients with the greatest need."
     }
   ],
   "limitations": [
     {
-      "description": "Repair costs predictive accuracy, and the cost varies sharply by dataset. In the original experiments a full repair cut a measure of classifier utility on the German credit data from about 72 per cent to about 50 per cent, close to chance, but the Adult income data lost only about two points. The repair level has to be chosen and justified."
+      "description": "Repair usually costs predictive accuracy, and the cost varies sharply by dataset. In the original experiments a full repair cut a measure of classifier utility on the German credit data from about 72 per cent to about 50 per cent, close to chance, but the Adult income data lost only about two points. The repair level has to be chosen and justified."
     },
     {
-      "description": "It repairs numerical features only, and the AIF360 implementation takes one protected attribute at a time. Categorical features such as job title or postcode are left unchanged and can still carry the protected attribute, and repairing several attributes together means the user must define the joint groups."
+      "description": "The original method repairs numerical features only, so unordered categories, such as job title, can still carry the protected attribute. In the AIF360 and holisticai software, a feature whose values many people share, such as whole years in a job, can stay largely unrepaired even at level 1, because the code matches groups on distinct values, not on how many people hold each. Compare the groups after repair. AIF360 takes one protected attribute at a time; for several, define joint groups."
     },
     {
-      "description": "Each feature is repaired separately, so every feature can look identical across groups while combinations of features still reveal the protected attribute. A model trained on several repaired features may therefore still show disparate impact, which is why the original paper pairs the repair with a test that tries to predict the protected attribute from all the features together."
+      "description": "Each feature is repaired separately, so every feature can look identical across groups while combinations of features still reveal the protected attribute. A model trained on several repaired features may therefore still show disparate impact. The original paper describes a test that tries to predict the protected attribute from all the other features together. Running it again on the repaired data helps to detect this."
     },
     {
       "description": "The repair depends on each person's protected attribute and on the group distributions seen in the training data. AIF360 notes that new data can be transformed the same way only if those conditional distributions match, and each new record needs its protected attribute, which makes the method awkward for a live scoring service."
     },
     {
-      "description": "The target is the US 80 per cent rule, a comparison of group selection rates, and the paper notes that other legal frameworks may need a different formulation. The rule says nothing about how individuals are treated, and the paper points out that disparate impact is not itself unlawful where a business necessity can be shown."
+      "description": "The target is the US 80 per cent rule, which compares group selection rates and says nothing about individuals. Other legal systems may use a different test, and disparate impact is not itself unlawful where a business necessity can be shown. The repair changes a person's values because of their group, which can itself be unlawful: US law, for example, bars employers from adjusting employment test scores by race, colour, religion, sex or national origin. Check the law that applies."
     }
   ],
   "resources": [
@@ -141,27 +140,27 @@
   "computational_cost_rating": 2,
   "related_techniques": [
     "attribute-removal-fairness-through-unawareness",
-    "relabelling",
-    "reweighing"
+    "fair-adversarial-networks",
+    "statistical-oversampling-methods"
   ],
   "sample_claims": [
     {
-      "text": "After repair at level 1.0, the income, employment length and credit history features in the lending dataset have the same distribution for applicants under and over 25.",
+      "text": "In the repaired lending data, the share of applicants whose income falls below any given amount differs by no more than 2 percentage points between those under 25 and those 25 or over.",
       "domain": "finance",
       "assuranceGoal": "fairness"
     },
     {
-      "text": "A classifier trained to predict applicants' age group from the repaired features performs no better than chance.",
+      "text": "Taken together, the repaired lending features predict whether an applicant is under 25 with a balanced accuracy of no more than 55%, where guessing gives 50%.",
       "domain": "finance",
       "assuranceGoal": "fairness"
     },
     {
-      "text": "Repairing the promotion exam scores kept each candidate's rank within their ethnic group and raised the ratio of group pass rates above the 80 per cent threshold.",
-      "domain": "public sector",
+      "text": "Using repaired inputs, the health-check programme's model invites patients from every ethnic group at no less than 95% of the rate for the most-invited group.",
+      "domain": "healthcare",
       "assuranceGoal": "fairness"
     },
     {
-      "text": "The loss in predictive accuracy caused by the repair is documented and stays within the tolerance agreed with the credit risk team.",
+      "text": "The credit model is wrong about applicants under 25 at most 2 percentage points more often than a model trained on the unrepaired data.",
       "domain": "finance",
       "assuranceGoal": "fairness"
     }

@@ -29,16 +29,17 @@
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/system-implementation"
+        "lifecycle-stage/system-deployment/system-implementation",
+        "data-requirements/labelled-data"
       ],
       "example_use_cases": [
         {
           "goal": "Reliability",
-          "description": "A medicinal chemistry team screening compounds in silico builds prediction sets of the protein targets each compound may be active against, at 95% coverage. Compounds with a single-target set go to lab testing for that target, and those with several targets go to a wider panel, so costly experiments follow how uncertain the model is."
+          "description": "A medicinal chemistry team screening compounds by computer predicts, for each protein target, whether a compound is active or inactive. For each target the prediction set, at 90% coverage (the rate at which sets contain the true answer), holds 'active', 'inactive', both or neither. Compounds whose set is only 'active' go to lab testing for that target, and those with both labels are held for a cheaper check first, so costly experiments follow how uncertain the model is."
         },
         {
           "goal": "Transparency",
-          "description": "Providing transparent multi-class predictions in judicial risk assessment by showing all plausible risk categories at the stated coverage level, enabling judges to see the full range of possibilities rather than just a single point estimate."
+          "description": "A court service is testing a tool that forecasts reoffending. The tool gives a prediction set, such as 'no arrest or arrest for a non-violent offence', at 90% coverage instead of a single category. A note for judges says that 90% is an average over cases like those used for calibration, not the chance that this person's set is right. The service checks coverage, and how often sets hold more than one category, on past cases with known outcomes, then decides whether judges should see the sets."
         },
         {
           "goal": "Fairness",
@@ -59,7 +60,7 @@
           "description": "Coverage is guaranteed on average over all cases, not for each individual or subgroup, so a model can reach 95% overall while covering a minority group far less often. Mondrian calibration fixes this only for predefined, non-overlapping groups. It needs each new case's group at prediction time and is unstable when a group has few calibration cases (MAPIE's tutorial gives under 200 as an example)."
         },
         {
-          "description": "Cost depends on the variant. Split conformal prediction adds little beyond scoring a held-out set, but full conformal prediction re-evaluates every candidate outcome and cross-conformal variants refit the model several times, which can be prohibitive for large models or real-time use."
+          "description": "Cost depends on the variant. Split conformal prediction, the version described here, uses a separate calibration set; it fits the model once and adds little beyond scoring that set. Full conformal prediction needs no calibration set but in principle refits the model for every candidate outcome of every new case, and cross-conformal variants refit it several times. Either can be prohibitive for large models or real-time use."
         }
       ],
       "resources": [
@@ -99,6 +100,17 @@
           "source_type": "tutorial",
           "citationKey": "PlotPredictionSets",
           "abstract": "Model Agnostic Prediction Interval Estimator — Conformal Prediction for Python"
+        },
+        {
+          "title": "Conformal Prediction: A Gentle Introduction",
+          "url": "https://doi.org/10.1561/2200000101",
+          "source_type": "tutorial",
+          "authors": [
+            "Anastasios N. Angelopoulos",
+            "Stephen Bates"
+          ],
+          "publication_date": "2023-03-27",
+          "citationKey": "angelopoulosConformalPredictionGentle2023"
         },
         {
           "title": "Estimating diagnostic uncertainty in artificial intelligence assisted pathology using conformal prediction",
@@ -147,34 +159,34 @@
         {
           "assuranceGoal": "reliability",
           "domain": "healthcare",
-          "text": "On a held-out test set from the same patient population as the calibration data, the 95% prediction sets contained the true diagnosis in at least 95% of cases, within sampling error."
+          "text": "For patients of the hospital where it was calibrated, the diagnostic model's list of possible diagnoses includes the true one at least 95% of the time."
         },
         {
           "assuranceGoal": "reliability",
           "domain": "general",
-          "text": "Prediction-set coverage on the latest quarter of live data stays within the agreed margin of its nominal level, so there is no sign that the exchangeability assumption has broken down in deployment."
+          "text": "In every month of live use, between 93% and 97% of the document classifier's answer sets contain the true answer."
         },
         {
           "assuranceGoal": "reliability",
           "domain": "autonomous systems",
-          "text": "For the perception model, the 95% prediction sets contained the true object class in at least 95% of held-out frames, and frames whose set holds more than one class trigger the cautious fallback behaviour."
+          "text": "When the perception model lists enough possible classes to include the true one 95% of the time, the list holds a single class for at least 80% of detected objects."
         },
         {
           "assuranceGoal": "transparency",
           "domain": "finance",
-          "text": "Every credit-limit recommendation is shown with a set of plausible limit bands at 90% coverage, and any case whose set holds more than one band is routed to a human underwriter."
+          "text": "Every credit-limit recommendation shows the underwriter every limit band that the model cannot rule out at a 90% confidence level."
         },
         {
           "assuranceGoal": "fairness",
           "domain": "public sector",
-          "text": "The 90% prediction sets are calibrated separately within each demographic group, and on held-out cases their coverage is within three percentage points of 90% in every group, with each group's number of calibration and test cases reported."
+          "text": "The lists of possible outcomes that the benefits model gives leave out the correct one no more than 3 percentage points more often for any ethnic group than for applicants as a whole."
         }
       ]
     },
     {
       "slug": "platt-scaling",
       "name": "Platt Scaling",
-      "description": "Platt scaling turns a classifier's raw scores into calibrated probabilities, meaning that among the cases given a probability of 0.3, about 30 per cent turn out to be positive. It was introduced for support vector machines, whose outputs are distances from a decision boundary rather than probabilities, and applies to any binary classifier that produces a real-valued score. After the classifier is trained, a two-parameter logistic (sigmoid) curve, P(y = 1 | f) = 1 / (1 + exp(A·f + B)), is fitted by maximum likelihood to map each score f to a probability, using labelled cases the classifier was not trained on, taken from a held-out set or from cross-validation folds. The fitted curve is strictly monotonic, so the order of cases and ranking measures such as the area under the ROC curve (how well the scores separate the two classes) are unchanged; only the probability attached to each case moves. The output is a recalibrated model, assessed before and after with a reliability diagram (predicted probability plotted against observed frequency) and with the Brier score or log loss (two measures of how far predicted probabilities fall from what happened).",
+      "description": "Platt scaling turns a classifier's raw scores into calibrated probabilities, meaning that among cases given a probability of 0.3, about 30 per cent turn out positive. It was introduced for support vector machines, whose outputs are distances from a decision boundary, and applies to any binary classifier with a real-valued score. After training, a two-parameter logistic (sigmoid) curve, P(y = 1 | f) = 1 / (1 + exp(A·f + B)), is fitted by maximum likelihood to map each score f to a probability, using labelled cases the classifier was not trained on; a model's own probabilities can first be converted to log-odds, log(p / (1 - p)), which lets the curve correct more kinds of error. One fitted curve keeps the order of cases, so the area under the ROC curve (how well the scores separate the two classes) is unchanged, but averaging several models and curves from cross-validation can alter it. The output is a recalibrated model, compared with the original on further unseen cases using a reliability diagram (predicted probability plotted against observed frequency) and the Brier score or log loss (two measures of how far predicted probabilities fall from what happened).",
       "assurance_goals": [
         "Reliability",
         "Transparency"
@@ -196,11 +208,12 @@
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning"
+        "lifecycle-stage/system-deployment/model-updating-or-deprovisioning",
+        "data-requirements/labelled-data"
       ],
       "example_use_cases": [
         {
-          "description": "A retail bank's credit-risk team finds that its gradient-boosted default model ranks applicants well but squeezes predicted default probabilities towards the middle of the range. Before the probabilities feed expected-loss provisioning, the team fits Platt scaling on a held-out year of loan outcomes and checks on a reliability diagram that predicted and observed default rates agree in every score decile.",
+          "description": "A retail bank's credit-risk team finds that its gradient-boosted default model ranks applicants well but squeezes predicted default probabilities towards the middle of the range. Before the probabilities feed expected-loss provisioning, the team fits Platt scaling on one held-out year of loan outcomes. It then checks on a reliability diagram for the following year, which was not used to fit the curve, that predicted and observed default rates agree in every score decile.",
           "goal": "Reliability"
         },
         {
@@ -210,16 +223,16 @@
       ],
       "limitations": [
         {
-          "description": "The sigmoid shape is an assumption. It corrects the S-shaped distortion typical of support vector machines and boosted trees, whose probabilities bunch towards the middle, but not the reverse distortion of overconfident models such as naive Bayes, whose probabilities pile up near 0 and 1. Where the reliability diagram shows that pattern, a flexible method such as isotonic regression is needed."
+          "description": "The curve has a fixed shape, and what it can correct depends on its input. Fitted to raw probabilities, it suits models whose probabilities bunch towards the middle, as those of some boosted trees do, but can make overconfident ones, such as naive Bayes, worse. Fitted to log-odds, as scikit-learn does from version 1.10, it can correct both. Check which input your software uses. If the reliability diagram still shows errors, isotonic regression is more flexible but needs more data."
         },
         {
-          "description": "It works best when the classifier's scores for the two classes are spread in a similar way (roughly normal with equal variance). In highly imbalanced problems the scores of the two classes do not have equal spread, so the sigmoid can be a poor match for the data."
+          "description": "It works best when the classifier's scores for the two classes are spread in a similar way (roughly normal with equal variance). In highly imbalanced problems, where one outcome is much rarer than the other, the scores of the two classes do not have equal spread, so the sigmoid can be a poor match for the data. The scikit-learn guide gives no cut-off for this, so check the reliability diagram on unseen cases."
         },
         {
           "description": "The curve should be fitted on labelled cases that played no part in training. The classifier separates its own training data better than new data, so a curve fitted to training scores overstates confidence in use; the cost is a held-out calibration set taken from scarce labelled data, or cross-validation with several model fits."
         },
         {
-          "description": "A single curve fitted across the whole population does not make the model calibrated within each subgroup. In a deployed malnutrition-risk model, recalibration improved calibration within each race and sex group, yet intercepts and slopes still differed significantly between Black and White patients. Fitting a curve per group needs group membership at prediction time, which may be unavailable or unlawful to use, and enough labelled cases in every group."
+          "description": "A single curve fitted across the whole population may not leave the model calibrated within each subgroup. In a deployed malnutrition-risk model, recalibration helped each race and sex group. Calibration intercepts and slopes still differed significantly between Black and White patients, but measures of the gap between predicted and observed risk did not. A curve per group needs group membership at prediction time, which may be unavailable or unlawful to use, and enough labelled cases in each."
         },
         {
           "description": "Recalibration changes every probability, so a decision threshold chosen on the raw scores no longer flags the same cases. After logistic recalibration of a deployed malnutrition-risk model, specificity rose from 0.74 to 0.93 and sensitivity fell from 0.75 to 0.35, so the cut-off has to be reset against the cost of each kind of error and the downstream process checked again."
@@ -287,17 +300,17 @@
       ],
       "sample_claims": [
         {
-          "text": "After Platt scaling on a held-out year of loan outcomes, the default model's predicted probabilities agree with observed default rates in every score decile, within the tolerance set in the model risk policy.",
+          "text": "In each tenth of loans ranked by predicted risk, the number that default within 12 months is between 0.8 and 1.2 times the number the default model predicts.",
           "assuranceGoal": "reliability",
           "domain": "finance"
         },
         {
-          "text": "After Platt scaling, the defect classifier's log loss on the held-out test set is lower than before, and its reliability diagram shows predicted defect rates within the tolerance set in the quality plan.",
+          "text": "The defect classifier's recalibrated probabilities fall closer to what inspection finds on new parts, measured by log loss, than its original ones.",
           "assuranceGoal": "reliability",
           "domain": "manufacturing"
         },
         {
-          "text": "Each flagged claim is shown to caseworkers with a probability calibrated against held-out review outcomes, and the calibration curve and its meaning are published in the caseworker guidance, so a displayed 30 per cent corresponds to roughly 30 in 100 similar claims needing correction.",
+          "text": "The probability shown beside each flagged claim can be recomputed from the model's raw score with the two numbers published in the caseworker guidance.",
           "assuranceGoal": "transparency",
           "domain": "public sector"
         }
@@ -306,7 +319,7 @@
     {
       "slug": "temperature-scaling",
       "name": "Temperature Scaling",
-      "description": "Temperature scaling is a correction applied after training to a classifier that is more confident than it is accurate, a common problem in modern neural networks. It divides the model's raw scores (logits) by a single number, the temperature, before they are turned into probabilities, so a temperature above one lowers confidence and one below one raises it. The temperature is fitted on a labelled validation set kept apart from training by minimising negative log-likelihood, a measure that penalises confident wrong answers, and the model's own weights are not changed. Because dividing by one positive number never changes which class scores highest, predictions and accuracy stay the same. Stated confidence usually moves much closer to observed accuracy on data like the validation set, which a reliability diagram (a chart of stated confidence against how often the model was right) can show, but some miscalibration remains.",
+      "description": "Temperature scaling is a correction applied after training to a classifier that is more confident than it is accurate, a common problem in modern neural networks. It divides the model's raw scores (logits) by a single number, the temperature, before they are turned into probabilities, so a temperature above one lowers confidence and one below one raises it. The temperature is fitted on a labelled validation set kept apart from training by minimising negative log-likelihood, a measure that penalises confident wrong answers, and the model's own weights are not changed. Because dividing by one positive number never changes which class scores highest, the predicted class and accuracy stay the same. Stated confidence usually moves much closer to observed accuracy on data like the validation set, which a reliability diagram (a chart of stated confidence against how often the model was right) can show, but some miscalibration remains.",
       "assurance_goals": [
         "Reliability",
         "Transparency"
@@ -316,21 +329,20 @@
         "applicable-models/paradigm/discriminative",
         "applicable-models/paradigm/supervised",
         "applicable-models/requirements/probabilistic-output",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/reliability",
         "assurance-goal-category/reliability/calibration",
         "assurance-goal-category/transparency",
         "assurance-goal-category/transparency/confidence-and-limits",
-        "applicable-models/requirements/model-internals",
         "data-requirements/calibration-set",
         "data-type/any",
         "evidence-type/quantitative-metric",
         "evidence-type/model-artefact",
-        "expertise-needed/statistics",
-        "explanatory-scope/global",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "technique-type/algorithmic"
+        "technique-type/algorithmic",
+        "applicable-models/requirements/black-box",
+        "expertise-needed/statistics",
+        "data-requirements/labelled-data"
       ],
       "example_use_cases": [
         {
@@ -343,7 +355,7 @@
         },
         {
           "goal": "Transparency",
-          "description": "A hospital radiology department displays the model's confidence beside each chest X-ray finding. Before display, the team fits a temperature on held-out scans from its own hospital and reports expected calibration error on a test set, so that clinicians can read a displayed 70% as roughly 70 correct findings in 100 similar cases."
+          "description": "A hospital radiology department displays the model's confidence beside each chest X-ray finding. Before display, the team fits a temperature on held-out scans from its own hospital. On a separate test set it then compares stated confidence with observed accuracy in each confidence band, so that clinicians can be told that, of all findings shown at about 70%, roughly 70 in 100 are correct."
         }
       ],
       "limitations": [
@@ -351,7 +363,7 @@
           "description": "A single temperature is fitted for the whole dataset, so it corrects average overconfidence but not differences between groups or regions of the input space. A minority group can stay overconfident while overall calibration looks good, and only a per-group calibration check shows it."
         },
         {
-          "description": "It leaves predicted classes unchanged, so accuracy and the model's mistakes stay as they were. A weak model remains weak and only becomes more honest about it, so calibration cannot substitute for improving the model."
+          "description": "It leaves the highest-scoring class unchanged, so accuracy and the model's mistakes stay as they were. A weak model only becomes more honest about being weak, so calibration cannot substitute for improving it. Decisions that compare confidence with a fixed cut-off, such as 'act above 95%', can still change, because the confidence itself moves. Any such cut-off has to be re-checked after scaling."
         },
         {
           "description": "The temperature is fitted on data resembling the training distribution, and calibration can degrade when deployment data shifts. In one large benchmark, error in stated confidence rose significantly as shift increased, even though it was low on unshifted data."
@@ -360,7 +372,7 @@
           "description": "It needs labelled held-out data that resembles deployment, separate from the training data, and a further separate set to measure the result, because scoring calibration on the data used to fit the temperature flatters it. Small datasets may not leave enough for both."
         },
         {
-          "description": "Calibration is judged on the confidence of the predicted class only. The probabilities given to the other classes are not checked by that measure, so uses that read the whole probability list, such as ranking several likely diagnoses, need separate testing."
+          "description": "Calibration is usually judged on the confidence of the predicted class only. The probabilities given to the other classes are not checked by that measure, so uses that read the whole probability list, such as ranking several likely diagnoses, need separate testing."
         }
       ],
       "resources": [
@@ -371,12 +383,11 @@
           "citationKey": "TemperatureScalerTorchUncertaintyDocs"
         },
         {
-          "title": "temperature_scaling",
-          "url": "https://github.com/gpleiss/temperature_scaling",
+          "title": "torch-uncertainty",
+          "url": "https://github.com/torch-uncertainty/torch-uncertainty",
           "source_type": "software_package",
-          "publication_date": "2017-08-03",
-          "citationKey": "gpleissTemperature_scaling2017",
-          "abstract": "A simple way to calibrate your neural network."
+          "citationKey": "Torchuncertainty",
+          "abstract": "Open-source framework for uncertainty and deep learning models in PyTorch 🌱  - torch-uncertainty/torch-uncertainty"
         },
         {
           "title": "On Calibration of Modern Neural Networks",
@@ -402,36 +413,36 @@
       "complexity_rating": 1,
       "computational_cost_rating": 1,
       "related_techniques": [
-        "isotonic-regression-calibration",
-        "platt-scaling"
+        "platt-scaling",
+        "isotonic-regression-calibration"
       ],
       "sample_claims": [
         {
           "assuranceGoal": "reliability",
           "domain": "healthcare",
-          "text": "On a test set not used to fit the temperature, the diagnostic model's expected calibration error is below the agreed threshold, and observed accuracy in each confidence band is within tolerance of its stated confidence."
+          "text": "In each 10-point band of stated confidence, the diagnostic model's accuracy is within 5 percentage points of its average stated confidence."
         },
         {
           "assuranceGoal": "reliability",
           "domain": "finance",
-          "text": "Calibrating the credit risk model with a single temperature left its predicted classes, and therefore its accuracy, unchanged, while its default probabilities now track the observed default rates on held-out data."
+          "text": "The credit risk model's recalibrated default probabilities rank applicants from lowest to highest risk in the same order as its original ones."
         },
         {
           "assuranceGoal": "transparency",
           "domain": "general",
-          "text": "A displayed confidence of 80% corresponds to about 80 correct predictions in 100, as shown by a reliability diagram on data not used to fit the temperature."
+          "text": "The confidence figure shown to users beside every prediction is the model's recalibrated one, not its original one."
         },
         {
           "assuranceGoal": "reliability",
           "domain": "environmental",
-          "text": "After refitting the temperature on a labelled sample from the new region, the land-cover classifier's calibration error on that region's test data is no worse than on the original region."
+          "text": "Recalibrating the land-cover classifier for the new region at least halves the average gap between its stated confidence and its accuracy there."
         }
       ]
     },
     {
       "slug": "deep-ensembles",
       "name": "Deep Ensembles",
-      "description": "Deep ensembles estimate how uncertain a neural network's predictions are by training several copies of the same network independently and comparing what they predict. Each copy starts from different random initial weights, sees the training data in a different random order, and is trained to output a full predictive distribution, such as a probability for each class or a predicted value with its spread, rather than a single answer. The ensemble's prediction is the average of its members. Where members agree the prediction is usually more reliable, though agreement alone is no guarantee, and where they disagree the model is showing uncertainty about which answer is right, known as epistemic or model uncertainty. In the original study, ensembles of about five networks were better calibrated than single networks, meaning their stated confidence matched how often they were right, and expressed higher uncertainty on inputs from classes absent from the training data.",
+      "description": "Deep ensembles estimate how uncertain a neural network's predictions are by training several copies of the same network independently and comparing what they predict. In the original method, each copy starts from different random initial weights, sees the training data in a different random order, and is trained to output a full predictive distribution, such as a probability for each class or a predicted value with its spread, rather than a single answer. The ensemble's prediction is the average of its members. Where members agree the prediction is usually more reliable, though agreement alone is no guarantee, and where they disagree the model is showing uncertainty about which answer is right, known as epistemic or model uncertainty. In the original study, ensembles of about five networks were better calibrated than single networks, meaning their stated confidence matched how often they were right, and expressed higher uncertainty on inputs from classes absent from the training data.",
       "assurance_goals": [
         "Reliability",
         "Transparency"
@@ -478,13 +489,13 @@
           "description": "Members trained on the same data share its blind spots. On inputs far from the training data they can agree on a confident wrong answer, so low disagreement is not evidence that an input is familiar."
         },
         {
-          "description": "Applies only where the networks can be trained from scratch, with access to the training data and the compute for several full training runs. It cannot be added to an existing pretrained or third-party model."
+          "description": "Applies only where you can train several networks separately, with suitable data and the compute for several training runs. The original method starts each network from random weights. Members can also start from pretrained weights if each is then trained further, but may end up too alike; one study of MRI scans withheld a different tenth of its training data from each member for variety. It cannot be added to a single finished model that you cannot retrain, such as many third-party models."
         },
         {
           "description": "Disagreement among a small number of members is a noisy estimate, and members that end up too alike understate uncertainty. Calibration has to be checked on held-out data, not assumed from the ensemble."
         },
         {
-          "description": "Uncertainty depends on the training objective and what each member predicts. In regression, variance across member means alone omits the within-member variability included in the original probabilistic method."
+          "description": "When predicting a number (regression), each network should be trained to output its own spread as well as a value. A common shortcut trains networks that output a value only, and uses the differences between them as the uncertainty. This leaves out the noise in the data and can badly understate the uncertainty. In one test in the original paper, ranges from the shortcut that should have held 80% of true values held only 20%."
         }
       ],
       "resources": [
@@ -545,27 +556,27 @@
       ],
       "sample_claims": [
         {
-          "text": "On held-out scans, the imaging model's ensemble uncertainty is higher for cases it gets wrong than for cases it gets right, so scans above the uncertainty threshold can be sent for manual review.",
+          "text": "The 20% of scans on which the imaging model reports the highest uncertainty contain at least half of the scans it reads wrongly.",
           "domain": "healthcare",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "The ensemble's predicted probabilities are calibrated on held-out data, so that predictions made with 90% confidence are correct about 90% of the time.",
+          "text": "The gap between stated confidence and actual accuracy is smaller for the combined model than for any of its member networks.",
           "domain": "general",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "When shown inputs from a class absent from the training data, the ensemble's disagreement is measurably higher than on in-distribution inputs, as tested on a held-out set of unseen-class examples.",
+          "text": "The wildlife-camera classifier gives a confidence below 50% for at least 90% of images of species absent from its training data.",
           "domain": "general",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "The driving system reports an uncertainty level with each detection, derived from disagreement between independently trained networks, and remote operators are alerted when it passes the documented limit.",
+          "text": "Every detection that the driving system shows to remote operators carries the level of disagreement between its independently trained networks.",
           "domain": "autonomous systems",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "Each credit score shown to underwriters carries an uncertainty range from the ensemble, and scores with a wide range are labelled as low-confidence.",
+          "text": "Every credit score on which the model's separately trained networks differ by more than 40 points reaches underwriters with a low-confidence label.",
           "domain": "finance",
           "assuranceGoal": "transparency"
         }
@@ -574,7 +585,7 @@
     {
       "slug": "bootstrapping",
       "name": "Bootstrap Ensembles",
-      "description": "Bootstrap ensembles estimate how much a model's predictions depend on the particular sample of data it was trained on. The training set is resampled with replacement many times, each resample (a bootstrap replicate) holding as many cases as the original so that some cases are repeated and others left out; one model is trained on each replicate with the same settings, and every new input is passed through all of the models. The spread of the models' predictions for an input, reported as a standard deviation or as a range between percentiles, estimates the uncertainty in the model's prediction for that input, and inputs where the models disagree are those the training data constrain least. The spread covers uncertainty in the fitted model only, not the random variation in individual outcomes, so an interval meant to contain a case's actual outcome must add an estimate of that noise, for example from the models' errors on held-out data. Putting a confidence interval around a measured performance score is a different procedure, which resamples the evaluation set and retrains nothing; see Bootstrap Confidence Intervals for Evaluation Metrics.",
+      "description": "Bootstrap ensembles estimate how much a model's predictions depend on the particular sample of data it was trained on. The training set is resampled with replacement many times, each resample (a bootstrap replicate) holding as many cases as the original so that some cases are repeated and others left out; one model is trained on each replicate with the same settings, and every new input is passed through all the models, whose average can serve as the prediction. The spread of their predictions, reported as a standard deviation or a range between percentiles, estimates the uncertainty in the prediction for that input: a wide spread means the training data leave it unsettled, but a narrow spread does not show that it is well supported. The spread covers uncertainty in the fitted model only, not the random variation in individual outcomes, so an interval meant to contain the actual outcome must add an estimate of that noise, for example from errors on held-out data. Putting a confidence interval around a measured performance score is a different procedure, which resamples the evaluation set and retrains nothing; see Bootstrap Confidence Intervals for Evaluation Metrics.",
       "assurance_goals": [
         "Reliability",
         "Transparency",
@@ -583,7 +594,6 @@
       "tags": [
         "applicable-models/architecture/model-agnostic",
         "applicable-models/paradigm/supervised",
-        "applicable-models/requirements/black-box",
         "data-requirements/access-to-training-data",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/performance-by-group",
@@ -594,23 +604,24 @@
         "data-type/any",
         "evidence-type/prediction-interval",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/statistics",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
-        "technique-type/algorithmic"
+        "technique-type/algorithmic",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/statistics",
+        "expertise-needed/ml-engineering"
       ],
       "example_use_cases": [
         {
-          "description": "An electricity network operator forecasting next-day demand at each substation trains 100 gradient-boosted models on bootstrap replicates of three years of meter readings, resampled in whole-week blocks because consecutive readings are correlated. Planners hold extra reserve at substations where the models' forecasts spread widely, because those are the sites whose forecasts the historical data settle least.",
+          "description": "An electricity network operator forecasting next-day demand at each substation trains 100 gradient-boosted models on bootstrap replicates of three years of meter readings, resampled in whole-week blocks because consecutive readings are correlated. Planners hold extra reserve at substations where the models' forecasts spread widely, because the historical data leave the forecasts for those sites unsettled.",
           "goal": "Reliability"
         },
         {
-          "description": "A hospital's readmission-risk tool shows clinicians, beside each patient's predicted risk, the range of risks given by models trained on bootstrap replicates of the training cohort, resampling patients rather than admissions so that one patient's admissions stay together, so that a clinician can see when an estimate rests on few comparable past patients and give it less weight in discharge planning.",
+          "description": "A hospital's readmission-risk tool shows clinicians, beside each patient's predicted risk, the range of risks given by models trained on bootstrap replicates of the training cohort, resampling patients rather than admissions so that one patient's admissions stay together, so that a clinician can see when the past data leave an estimate unsettled and give it less weight in discharge planning.",
           "goal": "Transparency"
         },
         {
-          "description": "A local authority reviewing a housing-need scoring model compares the average spread of bootstrap-ensemble scores across applicant groups and finds it widest for a group with few past applications, which shows that the model's scores for that group are least settled by the data; it collects more cases before letting the scores inform priority for that group.",
+          "description": "A local authority reviewing a housing-need scoring model compares the average spread of bootstrap-ensemble scores across applicant groups and finds it widest for a group with few past applications, which shows that the data leave the model's scores for that group unsettled; it collects more cases before letting the scores inform priority for that group.",
           "goal": "Fairness"
         }
       ],
@@ -673,17 +684,17 @@
       "computational_cost_rating": 4,
       "related_techniques": [
         "jackknife-resampling",
-        "conformal-prediction",
-        "deep-ensembles"
+        "deep-ensembles",
+        "conformal-prediction"
       ],
       "sample_claims": [
         {
-          "text": "For each substation's next-day demand forecast, the spread across models trained on bootstrap replicates of the historical data, resampled in whole-week blocks, is reported, and forecasts whose spread exceeds the planning tolerance are flagged.",
+          "text": "For every substation, training the demand model on a different sample of past weeks shifts its next-day forecast by less than 5% of peak demand at least 95% of the time.",
           "assuranceGoal": "reliability",
           "domain": "energy"
         },
         {
-          "text": "The flood model's uncertainty for each river gauge reflects how much its predictions change when it is retrained on versions of the gauge records resampled in blocks of consecutive days.",
+          "text": "On average, the flood model reports a wider uncertainty range for gauges with under ten years of records than for those with more.",
           "assuranceGoal": "reliability",
           "domain": "environmental"
         },
@@ -693,7 +704,7 @@
           "domain": "healthcare"
         },
         {
-          "text": "The spread of the housing-need model's scores across bootstrap-trained models has been compared between applicant groups and is reported for each group.",
+          "text": "The housing-need model's scores shift no more for disabled applicants than for others when it is retrained on a different sample of past cases.",
           "assuranceGoal": "fairness",
           "domain": "public sector"
         }
@@ -702,7 +713,7 @@
     {
       "slug": "jackknife-resampling",
       "name": "Jackknife Resampling",
-      "description": "Jackknife resampling, also called leave-one-out resampling, shows how much a result computed from a dataset depends on any single record. The result can be a model's coefficients, its predictions or a performance score; it is recomputed n times on a dataset of n records, leaving out a different record each time and refitting the model where the result depends on one. The spread of the recomputed results, after a standard rescaling, estimates the bias and variance of the original result, meaning how far it would move with a slightly different sample. Records whose removal moves the result most are flagged as influential, and may be outliers or data errors worth checking. The method assumes the records are independent and that no single record changes the result abruptly.",
+      "description": "Jackknife resampling, also called leave-one-out resampling, shows how much a result computed from a dataset depends on any single record. The result, such as a model's coefficients (the weight it gives each input), its predictions or a performance score, is recomputed once for each record, with that record left out and the model refitted where needed. The spread of the recomputed results is used to estimate the variance of the original result (how much it would differ from sample to sample), and the gap between their average and the original is used to estimate its statistical bias (how far it tends to sit above or below the true value, not unfairness to people). Standard formulas scale both figures up, because leaving out just one record usually changes a result only slightly. Records whose removal moves the result most are flagged as influential, and may be outliers or data errors worth checking.",
       "assurance_goals": [
         "Reliability",
         "Transparency"
@@ -710,7 +721,6 @@
       "tags": [
         "applicable-models/architecture/model-agnostic",
         "applicable-models/paradigm/supervised",
-        "applicable-models/requirements/black-box",
         "data-requirements/access-to-training-data",
         "assurance-goal-category/reliability",
         "assurance-goal-category/reliability/uncertainty-quantification",
@@ -718,11 +728,11 @@
         "assurance-goal-category/transparency/confidence-and-limits",
         "data-type/any",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/statistics",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "applicable-models/requirements/white-box",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
@@ -735,36 +745,32 @@
         },
         {
           "goal": "Transparency",
-          "description": "A credit-risk team documents its scorecard's stability for model validators by refitting it with each of 800 sampled loan records left out. It reports the records whose removal changes any coefficient by more than a stated tolerance, so validators can see how much of the model rests on a few loans."
+          "description": "A credit-risk team documents its scorecard's stability for model validators by refitting it with each of 800 sampled loan records left out in turn. It reports the records whose removal changes any coefficient by more than a stated tolerance, so validators can see whether any single loan has an outsized effect and which loans to check first."
         }
       ],
       "limitations": [
         {
-          "description": "Computationally heavy when the result needs a model refit, since n records mean n refits, which is impractical for datasets with thousands or millions of records or for costly training. Simple statistics that are cheap to recompute do not have this problem."
+          "description": "Computationally heavy when each result needs a full model refit, since n records mean n refits. This is impractical for costly training or for datasets with many thousands of records. Simple statistics are cheap to recompute, and for some models, such as ordinary linear regression, the prediction error for each left-out record can be calculated from a single fit."
         },
         {
-          "description": "Works only for statistics that change smoothly when one record is removed. For quantities that jump, such as the number of clusters in a mixture model, leave-one-out estimates are unreliable. Even for smooth statistics the variance estimate tends to run high, so intervals are conservative."
+          "description": "Works only for results that change smoothly when one record is removed. Averages, such as a fixed model's accuracy on a test set, qualify. The median and other percentiles do not, nor do results that jump, such as the number of clusters found: their variance estimates can be far wrong. For percentiles, leaving out more records at once (over the square root of the total) can repair this. Even for smooth results the variance estimate tends to run a little high, which can widen uncertainty ranges."
         },
         {
           "description": "Assumes the records are independent. With repeated or clustered measurements, such as several visits per patient or neighbouring regions, leaving out one record leaves its close relatives in the data, so the refits barely change and the spread understates the true uncertainty."
         },
         {
-          "description": "Provides limited insight into model behaviour on truly novel data, as each jackknife sample is only minimally different from the full training set."
+          "description": "Removes one record at a time, so it can miss records that matter as a group. If several similar records together drive a result, removing any one of them may barely move it, and none is flagged. A finding that no single record is influential therefore does not show that the result would survive losing a few records at once."
         },
         {
-          "description": "Measures how sensitive a result is to the sample in hand, not whether the model is right. A stable fit can still be systematically wrong, so a narrow spread across refits is no evidence of accuracy, or of performance on a different population."
+          "description": "Measures how sensitive a result is to the sample in hand, not whether the model is right. A stable fit can still be systematically wrong: the bias estimate covers only error that shrinks as the sample grows, not error from an unsuitable model or unrepresentative data. A narrow spread is therefore no evidence of accuracy, or of performance on unfamiliar data or a different population."
         }
       ],
       "resources": [
         {
-          "title": "scikit-learn model_selection.LeaveOneOut",
-          "url": "https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.LeaveOneOut.html",
+          "title": "astropy.stats.jackknife_stats — Astropy documentation",
+          "url": "https://docs.astropy.org/en/stable/api/astropy.stats.jackknife_stats.html",
           "source_type": "documentation",
-          "authors": [
-            "Scikit-learn Developers"
-          ],
-          "publication_date": "2007",
-          "citationKey": "scikit-learndevelopersScikitlearnModel_selectionLeaveOneOut2007"
+          "citationKey": "Astropystatsjackknife_statsAstropyDocumentation"
         },
         {
           "title": "scikit-learn",
@@ -772,6 +778,14 @@
           "source_type": "software_package",
           "citationKey": "Scikitlearn",
           "abstract": "scikit-learn: machine learning in Python. Contribute to scikit-learn/scikit-learn development by creating an account on GitHub."
+        },
+        {
+          "title": "Astropy",
+          "url": "https://github.com/astropy/astropy",
+          "source_type": "software_package",
+          "publication_date": "2022",
+          "citationKey": "astropycollaborationAstropy2022",
+          "abstract": "Astronomy and astrophysics core library"
         },
         {
           "title": "Notes on bias in estimation",
@@ -798,17 +812,17 @@
       ],
       "sample_claims": [
         {
-          "text": "The readmission model's coefficient estimates change by less than a stated tolerance when any single patient record is removed, so no individual record drives the reported risk factors.",
+          "text": "Leaving out all the records of any one patient changes none of the readmission model's coefficients by more than a tenth of that coefficient's standard error.",
           "domain": "healthcare",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "The jackknife standard error of the fitted rainfall-to-inflow slope is reported with the estimate, and the planning threshold lies more than two standard errors away from it.",
+          "text": "Whichever single year of records is left out, the reservoir model's inflow rises by more than 0.6 millimetres for each extra millimetre of rain over the catchment.",
           "domain": "environmental",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "The scorecard's validation report lists the loan records whose removal most changes its coefficients, so reviewers can see how far the model depends on a handful of loans.",
+          "text": "The scorecard's validation report identifies every loan record whose removal changes any of the scorecard's coefficients by more than a tenth of that coefficient's standard error.",
           "domain": "finance",
           "assuranceGoal": "transparency"
         }
@@ -827,13 +841,8 @@
         "applicable-models/architecture/model-agnostic",
         "applicable-models/requirements/black-box",
         "applicable-models/requirements/probabilistic-output",
-        "data-requirements/no-special-requirements",
         "data-type/any",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/statistics",
-        "expertise-needed/domain-expertise",
-        "expertise-needed/human-factors",
         "technique-type/algorithmic",
         "assurance-goal-category/general",
         "assurance-goal-category/general/runtime-safeguards",
@@ -842,7 +851,10 @@
         "assurance-goal-category/transparency",
         "assurance-goal-category/transparency/confidence-and-limits",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/system-implementation"
+        "lifecycle-stage/system-deployment/system-implementation",
+        "expertise-needed/statistics",
+        "expertise-needed/domain-expertise",
+        "data-requirements/labelled-data"
       ],
       "example_use_cases": [
         {
@@ -851,11 +863,11 @@
         },
         {
           "goal": "Safety",
-          "description": "A diabetic eye-screening service has its image classifier pass the cases it is least sure about to an ophthalmologist. The service picks the referral share, for example the least certain 10 to 20 per cent of images, so that accuracy on the cases handled automatically meets its target."
+          "description": "A diabetic eye-screening service has its image classifier pass the cases it is least sure about to an ophthalmologist. It first checks on past labelled images that its uncertainty score picks out the likely errors. It then sets the referral share, for example the least certain 10 to 20 per cent of images, so that accuracy on the cases handled automatically meets its target."
         },
         {
           "goal": "General",
-          "description": "A payment processor's fraud model approves transactions it scores as clearly legitimate, runs extra automated checks on middling scores, and sends the least certain ones to an analyst. The thresholds are set so that the analyst queue stays within the team's daily capacity."
+          "description": "A payment processor's fraud model approves transactions it confidently scores as legitimate and blocks those it confidently scores as fraudulent. Transactions with scores in between, where the model is least certain, go to an analyst. The two thresholds are set so that the analyst queue stays within the team's daily capacity."
         },
         {
           "goal": "Transparency",
@@ -864,16 +876,16 @@
       ],
       "limitations": [
         {
-          "description": "Many models produce poorly calibrated confidence scores that don't accurately reflect true prediction uncertainty, leading to overconfident predictions for incorrect outputs or underconfident scores for correct predictions."
+          "description": "Thresholding only helps if low scores pick out the likely errors, and many models are overconfident when wrong: a score of 98% need not mean 98% are correct. In a study of diabetic eye screening (Leibig et al., 2017), referring up to about 30% of images by the network's ordinary output was worse than referring at random when detecting mild disease. An uncertainty estimate from repeated randomised runs of the network did help. Check on held-out labelled cases that low scores mark errors."
         },
         {
-          "description": "Threshold selection requires careful calibration and domain expertise, as inappropriate thresholds can either overwhelm human reviewers with too many cases or miss genuinely uncertain decisions that need oversight."
+          "description": "Choosing a threshold to meet an error target needs labelled cases and domain expertise. Set too high, it overwhelms human reviewers with cases, and set too low, it lets through uncertain decisions that need oversight. A threshold that worked at launch can stop working as the data, the model or the setting it is used in changes, so it needs monitoring and resetting."
         },
         {
           "description": "High-confidence predictions may still be incorrect or harmful, particularly when models encounter adversarial inputs, out-of-distribution data, or systematic biases that the confidence mechanism doesn't detect."
         },
         {
-          "description": "Static thresholds may become inappropriate over time as model performance degrades, data distribution shifts occur, or operational contexts change, requiring ongoing monitoring and adjustment."
+          "description": "Withholding uncertain cases can raise average accuracy while widening the gap between groups. A study of five image and text datasets (Jones et al., 2021) found that withholding more predictions sometimes lowered accuracy for the groups the model already served worst. Report the error rate and the share of withheld cases for each relevant group, not only overall."
         },
         {
           "description": "Withholding a prediction does not make the subsequent process safe. Review delays, failed routing and inadequate fallback capacity can undermine the intended safeguard."
@@ -881,11 +893,10 @@
       ],
       "resources": [
         {
-          "title": "Tuning the decision threshold for class prediction — scikit-learn user guide",
-          "url": "https://scikit-learn.org/stable/modules/classification_threshold.html",
+          "title": "scikit-fallback documentation",
+          "url": "https://scikit-fallback.readthedocs.io/en/latest/",
           "source_type": "documentation",
-          "citationKey": "TuningDecisionThreshold",
-          "abstract": "Classification is best divided into two parts: the statistical problem of learning a model to predict, ideally, class probabilities;, the decision problem to take concrete action based on those pro..."
+          "citationKey": "ScikitfallbackDocumentation"
         },
         {
           "title": "scikit-learn",
@@ -893,6 +904,13 @@
           "source_type": "software_package",
           "citationKey": "Scikitlearn",
           "abstract": "scikit-learn: machine learning in Python. Contribute to scikit-learn/scikit-learn development by creating an account on GitHub."
+        },
+        {
+          "title": "scikit-fallback",
+          "url": "https://github.com/sanjaradylov/scikit-fallback",
+          "source_type": "software_package",
+          "citationKey": "Scikitfallback",
+          "abstract": "Reliable and Efficient Selective Machine Learning"
         },
         {
           "title": "On optimum recognition error and reject tradeoff",
@@ -906,11 +924,14 @@
           "abstract": "The performance of a pattern recognition system is characterized by its error and reject tradeoff. This paper describes an optimum rejection rule and presents a general relation between the error and reject probabilities and some simple properties of the tradeoff in the optimum recognition system. The error rate can be directly evaluated from the reject function. Some practical implications of the results are discussed. Examples in normal distributions and uniform distributions are given."
         },
         {
-          "title": "Post-tuning the decision threshold for cost-sensitive learning — scikit-learn",
-          "url": "https://scikit-learn.org/stable/auto_examples/model_selection/plot_cost_sensitive_learning.html",
+          "title": "Classification with rejection — reject user guide",
+          "url": "https://reject.readthedocs.io/en/stable/guide/classification_rejection.html",
           "source_type": "tutorial",
-          "citationKey": "PosttuningDecisionThreshold",
-          "abstract": "Once a classifier is trained, the output of the predict method outputs class label predictions corresponding to a thresholding of either the decision_function or the predict_proba output. For a bin..."
+          "authors": [
+            "Arthur Thuy"
+          ],
+          "publication_date": "2024",
+          "citationKey": "ClassificationRejectionReject"
         },
         {
           "title": "Improving speech recognition accuracy with multi-confidence thresholding",
@@ -941,32 +962,32 @@
       "complexity_rating": 2,
       "computational_cost_rating": 1,
       "related_techniques": [
-        "human-in-the-loop-safeguards",
-        "conformal-prediction"
+        "conformal-prediction",
+        "human-in-the-loop-safeguards"
       ],
       "sample_claims": [
         {
-          "text": "The vehicle's planner switches to its conservative fallback whenever perception confidence falls below the validated threshold.",
+          "text": "Whenever the lane-detection score stays below 90% for one second, the shuttle slows to its fallback speed of 10 km/h or less.",
           "domain": "autonomous systems",
           "assuranceGoal": "safety"
         },
         {
-          "text": "Screening results the model is least certain about are referred to a clinician, and the error rate among results released without review stays within the clinical target at the chosen threshold.",
+          "text": "The model releases a 'clear' result without a clinician's review for no more than 1% of the people screened who have the condition.",
           "domain": "healthcare",
           "assuranceGoal": "safety"
         },
         {
-          "text": "Transactions scoring below the review threshold go to an analyst, and the resulting review queue stays within the fraud team's agreed daily capacity.",
+          "text": "The number of transactions that the fraud model refers to analysts for low confidence does not exceed 400 a day.",
           "domain": "finance",
           "assuranceGoal": "general"
         },
         {
-          "text": "The deferral rate and the error rate among automatically handled cases at the operating threshold are documented and reported to the oversight board.",
+          "text": "The council's record of each benefits case shows the confidence score and the threshold that together decided whether it went to a caseworker.",
           "domain": "public sector",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "Each prediction shown to staff carries its confidence level, and predictions below the threshold are labelled as low confidence.",
+          "text": "Every prediction with a confidence below 70% is labelled as low confidence when staff see it.",
           "domain": "general",
           "assuranceGoal": "transparency"
         }
@@ -986,18 +1007,17 @@
         "assurance-goal-category/transparency",
         "assurance-goal-category/transparency/confidence-and-limits",
         "assurance-goal-category/reliability",
-        "assurance-goal-category/reliability/uncertainty-quantification",
         "data-requirements/labelled-data",
         "data-type/text",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/domain-expertise",
-        "expertise-needed/statistics",
-        "expertise-needed/evaluation-design",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "technique-type/algorithmic",
-        "technique-type/testing"
+        "technique-type/testing",
+        "data-requirements/test-scenarios",
+        "expertise-needed/evaluation-design",
+        "expertise-needed/domain-expertise",
+        "assurance-goal-category/reliability/performance-assessment"
       ],
       "example_use_cases": [
         {
@@ -1024,7 +1044,7 @@
           "description": "Models can be confidently wrong, and can hedge on things they know, so stated or computed confidence is only a rough guide to knowledge. Calibration also varies by topic, so one overall score can hide weak areas."
         },
         {
-          "description": "Scoring needs labelled questions and a way to detect hedging. Deciding which questions are truly unanswerable takes human judgement, and detectors built on one model's uncertainty phrases may miss how other models express doubt."
+          "description": "Scoring needs labelled questions and a way to detect hedging. The question format matters: true-or-false questions are less reliable than fill-in-the-blank ones, because some models tend to answer 'true' even to made-up facts, and multiple-choice scores may be too high. Deciding which questions are truly unanswerable takes human judgement, and detectors built on one model's uncertainty phrases may miss how other models express doubt."
         },
         {
           "description": "The map holds for one model version. Fine-tuning, a model update or added retrieval shifts the boundary, so the probes must be rerun after each change to keep the map accurate."
@@ -1041,7 +1061,6 @@
           "title": "lm-polygraph",
           "url": "https://github.com/IINemo/lm-polygraph",
           "source_type": "software_package",
-          "publication_date": "2026-10-06T13:46:16Z",
           "citationKey": "shelmanovLmpolygraph2026"
         },
         {
@@ -1075,18 +1094,6 @@
           "abstract": "Large language models (LLMs) have a wealth of knowledge that allows them to excel in various Natural Language Processing (NLP) tasks.Current research focuses on enhancing their performance within their existing knowledge.Despite their vast knowledge, LLMs are still limited by the amount of information they can accommodate and comprehend.Therefore, the ability to understand their own limitations on the unknows, referred to as self-knowledge, is of paramount importance.This study aims to evaluate LLMs' self-knowledge by assessing their ability to identify unanswerable or unknowable questions.We introduce an automated methodology to detect uncertainty in the responses of these models, providing a novel measure of their self-knowledge.We further introduce a unique dataset, SelfAware, consisting of unanswerable questions from five diverse categories and their answerable counterparts.Our extensive analysis, involving 20 LLMs including GPT-3, InstructGPT, and LLaMA, discovering an intrinsic capacity for self-knowledge within these models.Moreover, we demonstrate that in-context learning and instruction tuning can further enhance this self-knowledge.Despite this promising insight, our findings also highlight a considerable gap between the capabilities of these models and human proficiency in recognizing the limits of their knowledge. \"True wisdom is knowing what you don't know.\" -Confucius"
         },
         {
-          "title": "Aleatoric and epistemic uncertainty in machine learning: an introduction to concepts and methods",
-          "url": "https://doi.org/10.1007/s10994-021-05946-3",
-          "source_type": "technical_paper",
-          "authors": [
-            "Eyke Hüllermeier",
-            "Willem Waegeman"
-          ],
-          "publication_date": "2021-3",
-          "citationKey": "hullermeierAleatoricEpistemicUncertainty2021",
-          "abstract": "The notion of uncertainty is of major importance in machine learning and constitutes a key element of machine learning methodology. In line with the statistical tradition, uncertainty has long been perceived as almost synonymous with standard probability and probabilistic predictions. Yet, due to the steadily increasing relevance of machine learning for practical applications and related issues such as safety requirements, new problems and challenges have recently been identified by machine learning scholars, and these problems may call for new methodological developments. In particular, this includes the importance of distinguishing between (at least) two different types of uncertainty, often referred to as aleatoric and epistemic . In this paper, we provide an introduction to the topic of uncertainty in machine learning as well as an overview of attempts so far at handling uncertainty in general and formalizing this distinction in particular."
-        },
-        {
           "title": "Basic usage - LM-Polygraph documentation",
           "url": "https://lm-polygraph.readthedocs.io/en/latest/usage.html",
           "source_type": "tutorial",
@@ -1110,26 +1117,27 @@
       ],
       "related_techniques": [
         "retrieval-augmented-generation-evaluation",
+        "llm-as-a-judge-with-human-validation",
         "prompt-robustness-testing"
       ],
       "sample_claims": [
         {
-          "text": "The clinical question-answering assistant's expected calibration error stays below a stated limit in every specialty in the probe set, not only in aggregate.",
+          "text": "In every specialty it covers, the clinical question-answering assistant is correct on at least 90% of the answers to which it gives a confidence of 90% or more.",
           "domain": "healthcare",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "The customer-service assistant's documentation lists each topic with its probe results and names the topics where it is known to answer unreliably.",
+          "text": "The customer-service assistant's help page names every product topic on which it answers fewer than 80% of questions correctly.",
           "domain": "finance",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The policy-summarisation assistant's accuracy on developments after its training cut-off is measured and reported separately from its accuracy on established topics.",
+          "text": "The policy-summarisation assistant says that it does not know in reply to at least 90% of questions about policy changes made after its training cut-off.",
           "domain": "public sector",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "The maths tutor gives the same correct answer to at least 90% of paraphrases of each curriculum question it is cleared to answer.",
+          "text": "For each question in its curriculum question bank, the maths tutor answers at least 90% of paraphrases correctly.",
           "domain": "education",
           "assuranceGoal": "reliability"
         }
@@ -1159,13 +1167,12 @@
         "data-requirements/labelled-data",
         "data-type/text",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/domain-expertise",
-        "expertise-needed/human-factors",
         "technique-type/algorithmic",
         "lifecycle-stage/system-deployment",
         "lifecycle-stage/system-deployment/system-implementation",
-        "lifecycle-stage/system-deployment/system-use-and-monitoring"
+        "lifecycle-stage/system-deployment/system-use-and-monitoring",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/domain-expertise"
       ],
       "example_use_cases": [
         {
@@ -1174,7 +1181,7 @@
         },
         {
           "goal": "Reliability",
-          "description": "Ensuring an educational AI tutor for high school mathematics reliably identifies advanced university-level questions and redirects students to appropriate resources rather than attempting explanations beyond its scope."
+          "description": "A company adds an out-of-scope check to its high school mathematics tutor, so that questions judged to be above the course are referred to a teacher. University-level questions can look much like in-scope ones, so the team measures how many are missed on a realistic test set and decides whether the check is good enough to release."
         },
         {
           "goal": "Reliability",
@@ -1190,7 +1197,7 @@
           "description": "Scope has to be defined before it can be detected, and general-purpose assistants or fuzzy domains have no clean edge. A narrow definition refuses legitimate queries, and a loose one lets unsupported queries through."
         },
         {
-          "description": "Detection is weakest on queries that resemble in-scope ones. In the 2019 benchmark that introduced the task, no intent classifier caught more than about two-thirds of out-of-scope queries even when trained on examples of them, so recall should be measured on realistic out-of-scope queries before the detector is relied on."
+          "description": "Detection is weakest on queries that resemble in-scope ones. In a 2019 benchmark of chatbot queries, no intent classifier caught more than about two-thirds of out-of-scope queries, even when trained on 250 examples of them. The share caught (recall) should be measured on realistic out-of-scope queries before the detector is relied on."
         },
         {
           "description": "The threshold trades wrongly refusing valid queries against wrongly answering unsupported ones. The two errors rarely cost the same, and queries near the boundary will still land on both sides."
@@ -1211,20 +1218,18 @@
           "citationKey": "FallbackClassifierRasaOpen2025"
         },
         {
-          "title": "BERT-unsupervised-OOD",
-          "url": "https://github.com/rivercold/BERT-unsupervised-OOD",
-          "source_type": "software_package",
-          "publication_date": "2021-05-07",
-          "citationKey": "rivercoldBERTunsupervisedOOD2021",
-          "abstract": "Code for ACL 2021 paper \"Unsupervised Out-of-Domain Detection via Pre-trained Transformers\""
-        },
-        {
           "title": "rasa",
           "url": "https://github.com/RasaHQ/rasa",
           "source_type": "software_package",
-          "publication_date": "2026-10-08T13:10:35Z",
           "citationKey": "Rasa2026",
           "abstract": "💬   Open source machine learning framework to automate text- and voice-based conversations: NLU, dialogue management, connect to Slack, Facebook, and more - Create chatbots and voice assistants"
+        },
+        {
+          "title": "semantic-router (aurelio-labs/semantic-router)",
+          "url": "https://github.com/aurelio-labs/semantic-router",
+          "source_type": "software_package",
+          "citationKey": "SemanticrouterAureliolabsSemanticrouter2026",
+          "abstract": "Superfast AI decision making and intelligent processing of multi-modal data."
         },
         {
           "title": "An Evaluation Dataset for Intent Classification and Out-of-Scope Prediction",
@@ -1248,6 +1253,19 @@
           "abstract": "Task-oriented dialog systems need to know when a query falls outside their range of supported intents, but current text classification corpora only define label sets that cover every example. We introduce a new dataset that includes queries that are out-of-scope—i.e., queries that do not fall into any of the system’s supported intents. This poses a new challenge because models cannot assume that every query at inference time belongs to a system-supported intent class. Our dataset also covers 150 intent classes over 10 domains, capturing the breadth that a production task-oriented agent must handle. We evaluate a range of benchmark classifiers on our dataset along with several different out-of-scope identification schemes. We find that while the classifiers perform well on in-scope intent classification, they struggle to identify out-of-scope queries. Our dataset and evaluation fill an important gap in the field, offering a way of more rigorously and realistically benchmarking text classification in task-driven dialog systems."
         },
         {
+          "title": "Out-of-Domain Utterance Detection Using Classification Confidences of Multiple Topics",
+          "url": "https://doi.org/10.1109/tasl.2006.876727",
+          "source_type": "technical_paper",
+          "authors": [
+            "Ian Lane",
+            "Tatsuya Kawahara",
+            "Tomoko Matsui",
+            "Satoshi Nakamura"
+          ],
+          "publication_date": "2007-1",
+          "citationKey": "laneOutofDomainUtteranceDetection2007"
+        },
+        {
           "title": "Fallback and Human Handoff - Rasa Open Source documentation",
           "url": "https://legacy-docs-oss.rasa.com/docs/rasa/fallback-handoff/",
           "source_type": "tutorial",
@@ -1261,27 +1279,27 @@
       ],
       "sample_claims": [
         {
-          "text": "The diabetes-support chatbot declines questions about conditions outside its remit and directs the user to a clinician, instead of offering advice it was not designed to give.",
+          "text": "The diabetes-support chatbot gives treatment advice in reply to no more than 1 in 1,000 questions about conditions unrelated to diabetes.",
           "domain": "healthcare",
           "assuranceGoal": "safety"
         },
         {
-          "text": "The tutoring assistant identifies questions above its curriculum level, at a recall measured on a realistic test set, and refers them to a teacher or other resource instead of attempting an answer.",
+          "text": "The tutoring assistant recognises at least 80% of questions set one school year above its curriculum as beyond its scope.",
           "domain": "education",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "On a held-out set of realistic out-of-scope messages, the claims assistant routes at least the agreed share to a specialist adjuster while wrongly refusing no more than the agreed share of in-scope claims.",
+          "text": "The claims assistant wrongly sends no more than 3% of the messages it is able to handle to a specialist adjuster.",
           "domain": "finance",
           "assuranceGoal": "reliability"
         },
         {
-          "text": "Users of the resident-services chatbot are told when a question is outside what it covers, and the service owner reviews the log of unanswered topics each month.",
+          "text": "For at least 90% of questions about services it does not cover, the resident-services chatbot's first reply tells the user that the question is out of its scope.",
           "domain": "general",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "Messages to the bank's payments assistant that fall outside its card and payment scope, such as requests for investment advice, are not answered by it and are handed to a person.",
+          "text": "The bank's payments assistant recognises at least 90% of requests for investment advice that are worded as payment questions.",
           "domain": "finance",
           "assuranceGoal": "safety"
         }
@@ -1290,7 +1308,7 @@
     {
       "slug": "isotonic-regression-calibration",
       "name": "Isotonic Regression Calibration",
-      "description": "Isotonic regression calibration turns a classifier's scores into calibrated probabilities by fitting a step-shaped function that never decreases as the score rises. Unlike a fixed curve, it assumes nothing about the shape of the miscalibration except that a higher score should never mean a lower chance of the positive outcome, so it can correct any distortion that leaves the cases in the right order. It is fitted on labelled cases the classifier was not trained on: the cases are sorted by score, and the pool-adjacent-violators algorithm repeatedly merges neighbouring groups whose observed positive rates are out of order, until the rates rise steadily with the score. Each merged group's observed rate becomes the calibrated probability for scores in its range, and the result is assessed with a reliability diagram (predicted probability plotted against observed frequency) and the Brier score (a measure of how far predicted probabilities fall from what happened) before and after.",
+      "description": "Isotonic regression calibration turns a classifier's scores into calibrated probabilities, meaning that among cases given a probability of about 0.8, about 80 per cent turn out positive. It fits a step-shaped function that never decreases as the score rises, assuming only that a higher score should never mean a lower chance of the positive outcome, so unlike a fixed curve it can correct any distortion that leaves the cases in the right order. It is fitted on labelled cases the classifier was not trained on: the cases are sorted by score, and the pool-adjacent-violators algorithm repeatedly merges neighbouring groups whose observed positive rates are out of order, until the rates never fall as the score rises. Each merged group's observed rate becomes the calibrated probability for scores in its range. The result is assessed on separate cases, before and after calibration, with a reliability diagram (predicted probability plotted against observed frequency) and the Brier score (a measure of how far predicted probabilities fall from what happened, where lower is better).",
       "assurance_goals": [
         "Reliability",
         "Transparency"
@@ -1340,6 +1358,9 @@
         },
         {
           "description": "Probabilities at the extremes rest on little data. The outermost steps can be fitted from a handful of cases and may sit at or near 0 or 1, and common implementations clip scores beyond the range seen in calibration to the end values, so the most extreme predictions are the least trustworthy."
+        },
+        {
+          "description": "It calibrates one score for a yes-or-no outcome. With more than two classes, each class is usually calibrated separately and the results rescaled so that they add up to one. This needs enough labelled cases for every class, and calibration should be checked again after the rescaling."
         }
       ],
       "resources": [
@@ -1395,21 +1416,21 @@
       "related_techniques": [
         "platt-scaling",
         "temperature-scaling",
-        "conformal-prediction"
+        "calibration-with-equality-of-opportunity"
       ],
       "sample_claims": [
         {
-          "text": "The recalibrated suicide-attempt risk model's predicted probabilities match observed attempt rates across risk deciles in held-out records, with calibration slope and intercept within pre-agreed bounds.",
+          "text": "Among the tenth of patients with the highest predicted risk, the number who attempt suicide within 90 days is between 0.8 and 1.2 times the number the model predicts.",
           "assuranceGoal": "reliability",
           "domain": "healthcare"
         },
         {
-          "text": "Within each band of predicted claim probability, the average prediction on a later, held-out year of policies is within the tolerance in the pricing policy of the observed claim rate, so no band of policyholders systematically subsidises another.",
+          "text": "Against the following year's claims, the pricing model's recalibrated claim probabilities have a lower Brier score (average squared error) than its original probabilities do.",
           "assuranceGoal": "reliability",
           "domain": "finance"
         },
         {
-          "text": "The fraud probabilities shown to analysts were recalibrated on more than 10,000 labelled past cases and agree with observed fraud rates on held-out cases, and the reliability diagram is published alongside the review tool.",
+          "text": "Each fraud probability that the review tool shows to analysts is the observed share of fraud among at least 100 past transactions in the same score range.",
           "assuranceGoal": "transparency",
           "domain": "e-commerce"
         }

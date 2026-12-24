@@ -19,25 +19,24 @@
         "applicable-models/paradigm/generative",
         "applicable-models/paradigm/unsupervised",
         "data-requirements/access-to-training-data",
-        "applicable-models/requirements/gradient-access",
         "assurance-goal-category/privacy",
         "assurance-goal-category/privacy/exposure-reduction",
         "assurance-goal-category/privacy/exposure-reduction/data-minimisation",
         "data-type/tabular",
         "evidence-type/synthetic-data",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/statistics",
-        "expertise-needed/privacy-engineering",
         "technique-type/algorithmic",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/data-extraction-or-procurement",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/preprocessing-and-feature-engineering"
+        "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/privacy-engineering"
       ],
       "example_use_cases": [
         {
           "goal": "Privacy",
-          "description": "Generating synthetic patient records from hospital databases using CTGAN to enable multi-institution collaborative research on treatment outcomes without sharing identifiable health data across organisational boundaries."
+          "description": "A hospital wants to join a multi-site study of treatment outcomes but cannot share patient records. It trains CTGAN on its own table and offers partners a synthetic version. Before release, its data protection team tests how closely the synthetic rows match real patients and decides whether the remaining risk is acceptable."
         },
         {
           "goal": "Privacy",
@@ -50,16 +49,16 @@
       ],
       "limitations": [
         {
-          "description": "Training instability inherent to GAN architectures (mode collapse, vanishing gradients) can result in synthetic data that fails to capture the full diversity of the original distribution, particularly for rare categories or tail distributions."
+          "description": "GAN training can be unstable. The generator may settle on a narrow range of outputs (known as mode collapse) and leave out part of the original distribution, particularly rare categories and extreme values. CTGAN includes steps to reduce this, but coverage of rare groups still needs checking before the table is used."
         },
         {
-          "description": "There is no reliable rule for setting CTGAN's hyperparameters, such as epochs, batch size and learning rates, so users must experiment and watch whether the generator and discriminator losses converge. Training time grows with the number of epochs and can be shortened with a GPU."
+          "description": "There is no reliable rule for setting CTGAN's hyperparameters (settings chosen before training), such as the number of epochs (passes over the data), batch size and learning rates, so users must experiment. One sign to watch is the loss, a score that each of the two networks tries to minimise and that can be reported after every epoch. If the losses do not settle, the settings or the data may be unsuitable. Training time grows with the number of epochs and can be shortened with a GPU."
         },
         {
-          "description": "Privacy guarantees are not inherent. Without additional mechanisms such as differential privacy, GAN-generated data may leak information about training records through memorisation or membership inference attacks."
+          "description": "Privacy is not guaranteed. The generator can memorise and reproduce training rows, and an attacker may be able to work out whether a particular person was in the training table (membership inference). CTGAN does not itself limit this. A formal limit needs an added mechanism such as differential privacy, which adds measured random noise so that no single record has much influence on the result."
         },
         {
-          "description": "CTGAN samples each row independently from fully connected networks, so it does not preserve row order, time dependencies or links between tables, and columns with many categories are harder to learn because each value is one-hot encoded."
+          "description": "CTGAN generates each row on its own, so it does not preserve row order, change over time or links between tables. Columns with many categories, such as detailed occupation codes, are harder to learn, because the network has to generate a separate yes/no value for every category (one-hot encoding)."
         },
         {
           "description": "The synthetic table can only reproduce what the training table contains: biases, gaps and thinly covered subgroups carry over or are lost, and models trained on synthetic rows are normally no better than models trained on the real table they imitate. Fidelity has to be tested separately against real data before the table is used."
@@ -85,7 +84,6 @@
           "title": "sdv-dev/CTGAN",
           "url": "https://github.com/sdv-dev/CTGAN",
           "source_type": "software_package",
-          "publication_date": "2026-02-25T08:42:10Z",
           "citationKey": "SdvdevCTGAN2026",
           "abstract": "Conditional GAN for generating synthetic tabular data."
         },
@@ -143,22 +141,21 @@
       "complexity_rating": 4,
       "computational_cost_rating": 4,
       "related_techniques": [
-        "sequential-cart-synthesis",
-        "fairness-gan"
+        "sequential-cart-synthesis"
       ],
       "sample_claims": [
         {
-          "text": "The patient table shared with partner institutions consists only of model-generated rows, so no original patient record leaves the hospital's controlled environment",
+          "text": "No row in the patient table that the hospital shares with partner institutions is an exact copy of a real patient's record.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "The external vendor built and tested its dashboard on a synthetic copy of the transaction table, so no real customer row was disclosed outside the bank",
+          "text": "The bank's synthetic transactions let an attacker identify no more than 2% of the customers whose records trained the generator when the attacker also wrongly picks out 1% of other customers.",
           "domain": "finance",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "Every row in the published survey file was generated by a model trained on the restricted data, not copied from a respondent's record",
+          "text": "Rows in the published synthetic survey share 15 or more of 20 answers with a training respondent no more often than with a respondent from an equally large group held back from training.",
           "domain": "public sector",
           "assuranceGoal": "privacy"
         }
@@ -167,7 +164,7 @@
     {
       "slug": "statistical-oversampling-methods",
       "name": "Statistical Oversampling Methods",
-      "description": "Statistical oversampling methods rebalance a training set by adding synthetic examples of an under-represented category instead of copying existing ones. The foundational method, SMOTE (Synthetic Minority Over-sampling Technique), takes a minority-class example, picks one of its nearest minority-class neighbours, and creates a new example at a random point on the line between the two in feature space. Variants differ in which examples seed the new points, such as Borderline-SMOTE (examples near the class boundary), ADASYN (examples with many neighbours from the other class) and SVMSMOTE (the support vectors of a support vector machine). Standard SMOTE balances the outcome labels and ignores group membership, so for fairness work the same generation is applied within each combination of protected group and label, making every combination equally large in the training data. Only the training data change, and plain SMOTE needs numeric features, with SMOTE-NC covering a mix of numeric and categorical ones.",
+      "description": "Statistical oversampling methods rebalance a training set by adding synthetic examples of an under-represented category instead of copying existing ones. The foundational method, SMOTE (Synthetic Minority Over-sampling Technique), takes a minority-class example, picks one of its nearest minority-class neighbours, and creates a new example at a random point on the line between the two, so that each of its values falls between theirs (an age between the two ages, for instance). Variants differ in which examples seed the new points, such as Borderline-SMOTE (examples near the class boundary), ADASYN (examples with many neighbours from the other class) and SVMSMOTE (the support vectors of a support vector machine). Standard SMOTE balances the outcome labels and ignores group membership, so for fairness work the same generation is applied within each combination of protected group and label, making every combination equally large in the training data. Only the training data change, and plain SMOTE needs numeric features, with SMOTE-NC covering a mix of numeric and categorical ones.",
       "assurance_goals": [
         "Fairness"
       ],
@@ -180,12 +177,14 @@
         "data-requirements/labelled-data",
         "data-type/tabular",
         "evidence-type/synthetic-data",
-        "expertise-needed/statistics",
-        "expertise-needed/ml-engineering",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
-        "applicable-models/requirements/black-box"
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/statistics",
+        "expertise-needed/ml-engineering",
+        "data-requirements/sensitive-attributes",
+        "evidence-type/modified-dataset"
       ],
       "example_use_cases": [
         {
@@ -203,16 +202,16 @@
       ],
       "limitations": [
         {
-          "description": "Plain SMOTE and its variants balance the outcome labels, not the groups, and can widen group gaps. In one study (logistic regression on the Adult income data), SMOTE raised the statistical parity difference between sexes from 0.21 to 0.33 (Chakraborty et al., 2021). Balancing protected-group-and-label combinations is needed for fairness, and the gaps must be measured on held-out data."
+          "description": "SMOTE, Borderline-SMOTE, ADASYN and SVMSMOTE balance outcome labels, not groups, and can widen group gaps. In one study (logistic regression, Adult income data), SMOTE raised the gap between sexes in positive predictions from 0.21 to 0.33 (Chakraborty et al., 2021). The study narrowed the gap with Fair-SMOTE, which balances group-and-label combinations with its own generator and also deletes examples with suspect labels. Balancing alone may not be enough, so measure the gaps on held-out data."
         },
         {
-          "description": "Synthetic points are interpolated from the few real examples already present, so they add no new information about a small group and do not repair why it is under-represented, such as how the data were collected. Counts on the oversampled set look larger than the real evidence behind them."
+          "description": "Synthetic points are interpolated from the few real examples present, so they add no new information and do not repair why a group is under-represented, such as how the data were collected. Counts look larger than the real evidence behind them. Interpolation also assumes that the space between two examples belongs to the same class. Where examples are scattered, overlap the other class or include outliers, new points add label noise. ADASYN, which favours hard cases, can concentrate on outliers."
         },
         {
-          "description": "Interpolation assumes the space between two minority examples also belongs to the minority class. Where examples are scattered, overlap the majority class or include outliers, new points land in the wrong region and add label noise. ADASYN, which favours hard cases, can concentrate on outliers."
+          "description": "Oversampling makes the rarer outcome look more common than it is, so the model's probabilities for it come out too high. In a study of logistic regression risk models, SMOTE led to strong overestimation and did not rank cases better, and moving the decision threshold gave similar sensitivity and specificity (van den Goorbergh et al., 2022). Recalibrate the model on data with the natural class mix before anyone reads its scores as probabilities."
         },
         {
-          "description": "In high-dimensional data SMOTE mostly fails to correct the lean towards the majority class and is less effective than random undersampling. It lowers variability and makes synthetic points correlated, and with k-nearest-neighbour classifiers and no feature selection it tips predictions towards the minority class (Blagus and Lusa, 2013)."
+          "description": "In high-dimensional data, where there are far more variables than examples (as in gene-expression data), SMOTE mostly fails to correct the lean towards the majority class and is less effective than random undersampling. It lowers variability and makes synthetic points correlated, and with k-nearest-neighbour classifiers and no feature selection it tips predictions towards the minority class (Blagus and Lusa, 2013)."
         },
         {
           "description": "Oversampling before splitting the data, or before cross-validation, leaks information into the test set and inflates results. Resampling must touch only the training part, for example inside an imbalanced-learn Pipeline, and tests should use the natural class mix."
@@ -229,7 +228,6 @@
           "title": "scikit-learn-contrib/imbalanced-learn",
           "url": "https://github.com/scikit-learn-contrib/imbalanced-learn",
           "source_type": "software_package",
-          "publication_date": "2026-02-16T09:47:16Z",
           "citationKey": "ScikitlearncontribImbalancedlearn2026",
           "abstract": "A Python Package to Tackle the Curse of Imbalanced Datasets in Machine Learning"
         },
@@ -309,27 +307,27 @@
       "computational_cost_rating": 1,
       "related_techniques": [
         "preferential-sampling",
-        "fair-adversarial-networks",
+        "reweighing",
         "disparate-impact-remover"
       ],
       "sample_claims": [
         {
-          "text": "The credit model was trained on data in which approved and refused applicants from each ethnic group were equally represented, using synthetic examples generated within each group-and-outcome combination, and its approval-rate gap between groups on held-out applicants is reported against the same model trained on the original data.",
+          "text": "Trained with extra examples from its smallest ethnic group, the credit model wrongly rates repaying borrowers in that group as high risk at a rate no more than 3 percentage points above any other group's.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "Oversampling by ethnic group and outcome did not widen the gap in recall between groups for the readmission model: recall for each group on held-out patients is reported with and without oversampling.",
+          "text": "Trained with extra examples from its smaller ethnic groups, the readmission model catches shares of readmissions that differ by no more than 5 percentage points between any two ethnic groups.",
           "domain": "healthcare",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The dropout-risk model flags students from low-income areas at a rate no further below that of other students than the same model trained without oversampling, measured on held-out cohorts.",
+          "text": "Trained with extra examples from low-income areas, the admissions model makes offers to applicants from those areas at no less than 90% of the rate for other applicants.",
           "domain": "education",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "Every combination of protected group and outcome has the same number of training examples, because synthetic examples were generated for each smaller combination up to the size of the largest.",
+          "text": "The hiring model's training data holds the same number of examples for every combination of sex and outcome.",
           "domain": "general",
           "assuranceGoal": "fairness"
         }
@@ -338,26 +336,25 @@
     {
       "slug": "sequential-cart-synthesis",
       "name": "Sequential CART Synthesis",
-      "description": "Sequential CART synthesis creates an artificial copy of a confidential microdata set (records about individual people or organisations) that can be released in place of the real data, in the form used by the synthpop package for R. Variables are synthesised one at a time in a chosen order: the first is generated by sampling with replacement from its observed values, and for each later variable a classification or regression tree (CART) is fitted on the real data to predict it from the variables earlier in the order. Each synthetic record is passed down that tree using its already-synthesised values, and the new value is copied from a randomly chosen real record in the leaf it reaches, so the joint distribution of the data is rebuilt as a chain of conditional distributions. Disclosure risk is limited by setting a minimum leaf size, smoothing synthesised continuous values and removing synthetic records that reproduce unique real ones, and several synthetic copies can be released so that analysts can allow for the extra uncertainty that synthesis adds.",
+      "description": "Sequential CART synthesis creates an artificial copy of a confidential microdata set (records about individual people or organisations) that can be released in place of the real data, in the form used by the synthpop package for R. Variables are synthesised one at a time in a chosen order: the first is sampled with replacement from its real values, and for each later one a classification or regression tree (CART) is fitted on the real data to predict it from those already done. The tree sorts real records into groups of similar records, called leaves; each synthetic record is passed down the tree and copies its new value from a randomly chosen real record in the leaf it reaches, which keeps many of the relationships between variables. A leaf with very few people could give a real person away, so disclosure risk is limited by setting a minimum leaf size, smoothing continuous values and removing synthetic records that reproduce unique real ones. Several synthetic copies can be released so that analysts can allow for the extra uncertainty that synthesis adds.",
       "assurance_goals": [
         "Privacy"
       ],
       "tags": [
         "applicable-models/architecture/model-agnostic",
-        "applicable-models/requirements/black-box",
         "assurance-goal-category/privacy",
         "assurance-goal-category/privacy/exposure-reduction",
         "assurance-goal-category/privacy/exposure-reduction/data-minimisation",
         "data-requirements/access-to-training-data",
         "data-type/tabular",
         "evidence-type/synthetic-data",
-        "expertise-needed/statistics",
-        "expertise-needed/privacy-engineering",
-        "expertise-needed/domain-expertise",
         "technique-type/algorithmic",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/data-extraction-or-procurement",
-        "lifecycle-stage/project-design/data-analysis"
+        "lifecycle-stage/project-design/data-analysis",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/statistics",
+        "expertise-needed/privacy-engineering"
       ],
       "example_use_cases": [
         {
@@ -375,7 +372,7 @@
       ],
       "limitations": [
         {
-          "description": "It gives no formal privacy guarantee. No synthetic record is a real person, but trees can reproduce rare combinations and extreme values, and an intruder who knows that a real record holds the largest value of a variable can bound it from the synthetic maximum. Risk must be measured for each release and reduced with larger leaves, smoothing and removal of unique matches, each of which costs analytical value."
+          "description": "It gives no formal privacy guarantee. No synthetic record is a real person, but trees can reproduce rare combinations. Where everyone in a group shares a value, such as a diagnosis, the synthetic data will probably reveal it even if no record matches a real one. Someone who knows a real record holds the largest value of a variable can bound it from the synthetic maximum. Measure matching and inference risks for each release. Larger leaves and smoothing cut risk but can cost analytical value."
         },
         {
           "description": "Relationships the trees miss disappear from the synthetic data. A tree grown from few records may never split on a variable that matters, so the synthetic data show no association where the real data have one; in the method's original evaluation a regression coefficient for sex was attenuated to zero in this way. Small subgroups and weak effects are the most exposed."
@@ -385,6 +382,9 @@
         },
         {
           "description": "Synthetic data cannot reproduce every analysis of the real data. Analyses the synthesiser did not plan for may give different answers, so a release should state which analyses it supports, and users should confirm key findings on the real data, for example through a verification service or secure access."
+        },
+        {
+          "description": "It needs a fairly large dataset. The synthpop guide advises against using it on fewer than about 500 records, because small datasets say too little about how many variables relate to each other, so a small clinical or pilot dataset may not be suitable. For a first attempt the guide suggests only 8 to 12 variables, and simplifying or leaving out any variable with more than about 20 categories, so allow time to build up to a wide table."
         }
       ],
       "resources": [
@@ -455,17 +455,17 @@
       ],
       "sample_claims": [
         {
-          "text": "The research extract released to the project team was generated by sequential CART synthesis with a minimum leaf size of ten and smoothing of continuous variables, and contains no record that reproduces a unique combination in the source data.",
+          "text": "No record in the research extract released to the project team has the same age, sex, district and occupation as a person who is the only one with those values in the source data.",
           "assuranceGoal": "privacy",
           "domain": "public sector"
         },
         {
-          "text": "No confidential microdata left the secure environment during model development: external researchers wrote and tested their code on a synthetic extract, and only the final approved model was run on the real data.",
+          "text": "The file on which external researchers write and test their analysis code contains only synthetic records.",
           "assuranceGoal": "privacy",
           "domain": "government"
         },
         {
-          "text": "A disclosure-risk assessment of the synthetic admissions table found no synthetic record matching a unique real patient on the agreed identifying variables.",
+          "text": "The synthetic admissions table lets someone who knows a patient's age, sex and postcode district guess the diagnosis correctly no more often for patients whose records built it than for similar patients left out.",
           "assuranceGoal": "privacy",
           "domain": "healthcare"
         }
@@ -474,17 +474,13 @@
     {
       "slug": "fairness-gan",
       "name": "Fairness GAN",
-      "description": "Fairness GAN is a pre-processing method that generates a synthetic training dataset in which decisions no longer track a protected attribute such as gender or skin tone. A generative adversarial network (GAN) is a pair of networks trained against each other, one producing fake examples and one trying to tell them from real ones. Here the generator is conditioned on the protected attribute and produces both an example and its decision label, such as hired or rejected (images in the original work, table rows in Xu et al.'s separate FairGAN). An extra network tries to predict the protected attribute from the generated output, and the generator is rewarded for defeating it, so favourable decisions become more similar across groups. The user can aim for demographic parity, meaning equal rates of favourable decisions, or for equality of opportunity, which applies the constraint only to favourable decisions.",
+      "description": "Fairness GAN is a pre-processing method: it generates a synthetic dataset, for training another model, in which decisions should no longer track a protected attribute such as gender or skin tone. A generative adversarial network (GAN) is a pair of networks trained against each other, one producing fake examples and one trying to tell them from real ones. Here the generator is told which protected group to produce and creates both an example and its decision label, such as hired or rejected (images in the original work, table rows in Xu et al.'s separate FairGAN). An extra classifier tries to predict the protected attribute from the generated label alone, and the generator is rewarded for defeating it, so favourable decisions become more similar across groups; this does not remove the attribute from the images, whereas FairGAN hides it from the whole row. The user can aim for demographic parity, meaning equal rates of favourable decisions, or for equality of opportunity, meaning that people who should receive a favourable decision are equally likely to get one in each group (here the constraint applies only to favourable decisions).",
       "assurance_goals": [
         "Fairness"
       ],
       "tags": [
-        "applicable-models/architecture/neural-networks/generative/gan",
-        "applicable-models/paradigm/generative",
         "applicable-models/paradigm/supervised",
-        "applicable-models/requirements/gradient-access",
         "data-requirements/access-to-training-data",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/fairness",
         "assurance-goal-category/fairness/pre-processing",
         "data-requirements/labelled-data",
@@ -493,13 +489,15 @@
         "data-type/tabular",
         "evidence-type/fairness-metric",
         "evidence-type/synthetic-data",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/statistics",
         "technique-type/algorithmic",
         "lifecycle-stage/project-design",
         "lifecycle-stage/project-design/data-extraction-or-procurement",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/preprocessing-and-feature-engineering"
+        "lifecycle-stage/model-development/preprocessing-and-feature-engineering",
+        "applicable-models/requirements/no-model-access",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/deep-learning",
+        "applicable-models/architecture/model-agnostic"
       ],
       "example_use_cases": [
         {
@@ -516,10 +514,10 @@
           "description": "GAN training is unstable and the fairness loss adds a further pull on the generator. The original authors used spectral normalisation, softened outcome values and added noise to keep training stable, and results still varied across datasets. Expect tuning effort and repeated runs."
         },
         {
-          "description": "Fairness and accuracy trade off, and the gain is uneven. In the original experiments a classifier trained on debiased CelebA data went from about 20 to about 29 per cent error. Demographic parity improved on three of four datasets but not on Quick, Draw!, and the demographic-parity version made equality of opportunity worse on the soccer data."
+          "description": "Fairness and accuracy trade off, and the gain is uneven. In the original paper's demographic-parity version, training on synthetic data raised a classifier's error on CelebA face photos from about 20 to 29 per cent (gender) and 19 to 34 per cent (skin tone). The paper's demographic parity figure is the gap in error rates between groups, not in favourable decisions. It narrowed in three of four tests (not Quick, Draw! sketches), and equality of opportunity worsened on the soccer and sketch data."
         },
         {
-          "description": "It needs a lot of data. The authors had only 1,501 labelled soccer images, so they borrowed more than 200,000 unlabelled CelebA faces to help the generator, which is possible only when a large related set exists."
+          "description": "It needs a lot of data. The authors had only 1,501 labelled soccer images, so they borrowed more than 200,000 CelebA faces to help the generator. Those faces had no decision label but still needed the protected attribute, so the authors labelled skin tone by hand for 10,177 people. This is possible only when a large related set exists and its protected attribute is known or can be labelled."
         },
         {
           "description": "The original method covers a narrow setting: image inputs, one binary protected attribute and a binary outcome, with demographic parity or equality of opportunity but not equalised odds. Continuous protected attributes and non-image data are left as future work, and tabular versions such as FairGAN are separate methods with their own evidence."
@@ -530,14 +528,7 @@
       ],
       "resources": [
         {
-          "title": "TabFairGAN",
-          "url": "https://github.com/amirarsalan90/TabFairGAN",
-          "source_type": "software_package",
-          "publication_date": "2026-01-08T10:43:12Z",
-          "citationKey": "arsalanTabFairGAN2026"
-        },
-        {
-          "title": "Fairness GAN",
+          "title": "Fairness GAN: Generating datasets with fairness properties using a generative adversarial network",
           "url": "https://doi.org/10.1147/jrd.2019.2945519",
           "source_type": "technical_paper",
           "authors": [
@@ -546,7 +537,7 @@
             "Vijil Chenthamarakshan",
             "Kush R. Varshney"
           ],
-          "publication_date": "2018-05-24",
+          "publication_date": "2019-07-01",
           "citationKey": "sattigeriFairnessGAN2018",
           "abstract": "In this paper, we introduce the Fairness GAN, an approach for generating a dataset that is plausibly similar to a given multimedia dataset, but is more fair with respect to protected attributes in allocative decision making. We propose a novel auxiliary classifier GAN that strives for demographic parity or equality of opportunity and show empirical results on several datasets, including the CelebFaces Attributes (CelebA) dataset, the Quick, Draw!\\ dataset, and a dataset of soccer player images and the offenses they were called for. The proposed formulation is well-suited to absorbing unlabeled data; we leverage this to augment the soccer dataset with the much larger CelebA dataset. The methodology tends to improve demographic parity and equality of opportunity while generating plausible images."
         },
@@ -598,23 +589,23 @@
       "complexity_rating": 5,
       "computational_cost_rating": 5,
       "related_techniques": [
-        "statistical-oversampling-methods",
         "fair-adversarial-networks",
-        "learning-adversarially-fair-and-transferable-representations"
+        "statistical-oversampling-methods",
+        "attribute-removal-fairness-through-unawareness"
       ],
       "sample_claims": [
         {
-          "text": "In the synthetic training set generated for the screening model, the rate of favourable shortlisting decisions for women and men differs by less than the tolerance set in the project's fairness requirement.",
+          "text": "In the synthetic training set for the screening model, the rates of favourable shortlisting decisions for women and men differ by no more than 1 percentage point.",
           "domain": "general",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "A credit scoring model trained on the synthetic loan data shows a smaller gap in approval rates between women and men, on held-out real applications, than a model trained on the original data.",
+          "text": "Trained on the synthetic loan data, the credit scoring model approves women and men at rates that differ by no more than 3 percentage points on real applications.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         },
         {
-          "text": "The synthetic data remain close enough to the original for the model's purpose: the accuracy cost of training on them, compared with the original data, was measured and judged acceptable.",
+          "text": "Among real applicants who meet the job's requirements, the screening model trained on the synthetic data rejects women at a rate within 3 percentage points of its rate for men.",
           "domain": "general",
           "assuranceGoal": "fairness"
         }

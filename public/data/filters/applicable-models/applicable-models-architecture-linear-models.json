@@ -9,7 +9,7 @@
     {
       "slug": "coefficient-magnitudes-in-linear-models",
       "name": "Coefficient Magnitudes (in Linear Models)",
-      "description": "Coefficient Magnitudes explains a linear model by reading its fitted coefficients. Each coefficient shows how much the prediction changes when its feature rises by one unit while every other feature stays fixed, and its sign gives the direction. Because a coefficient's size depends on the units of its feature, the features are first put on a common scale, for example by standardising them or by multiplying each coefficient by its feature's standard deviation. The features with the largest scaled coefficients are then read as having the strongest influence on the model's predictions. This gives a global view of the model without needing a separate explanation method.",
+      "description": "Coefficient Magnitudes explains a linear model, which predicts by multiplying each input feature by a fitted number, its coefficient, and adding up the results plus a constant. In linear regression, a coefficient shows how much the prediction changes when its feature rises by one unit while every other feature stays fixed, and its sign gives the direction. In logistic regression, which turns the sum into the probability of an event, the sign still shows whether the probability rises or falls, but the size is a change in the log-odds (the logarithm of the event's probability divided by the probability of no event), not in the probability itself. Because a coefficient's size depends on its feature's units, features are first put on a common scale, for example by standardising them or by multiplying each coefficient by its feature's standard deviation (a measure of how spread out its values are). The features with the largest scaled coefficients are then read as having the strongest influence on predictions, which gives a global view of the model without a separate explanation method.",
       "assurance_goals": [
         "Explainability",
         "Transparency"
@@ -33,7 +33,7 @@
         "applicable-models/architecture/linear-models",
         "applicable-models/paradigm/parametric",
         "applicable-models/paradigm/supervised",
-        "applicable-models/requirements/white-box",
+        "applicable-models/requirements/model-internals",
         "expertise-needed/statistics"
       ],
       "example_use_cases": [
@@ -52,7 +52,7 @@
       ],
       "limitations": [
         {
-          "description": "Raw magnitudes have output-per-input units and cannot be ranked across differently scaled variables. Express comparable input changes explicitly; changing metres to centimetres makes the corresponding coefficient smaller for the same predictions."
+          "description": "Raw coefficients of features in different units cannot be ranked against each other: measuring a length in centimetres instead of metres makes its coefficient 100 times smaller for the same predictions. Scaling by the standard deviation removes the units, but the result then also depends on how much each feature varies in the data used. The same model can therefore give a different ranking on a different population, so state which data the scaling came from."
         },
         {
           "description": "Coefficients concern the encoded model inputs while other inputs are held fixed. If the model includes transformed variables or interactions, inspecting one coefficient does not give the whole effect of changing an original variable."
@@ -133,27 +133,27 @@
       "complexity_rating": 1,
       "computational_cost_rating": 1,
       "related_techniques": [
-        "generalized-additive-models",
-        "rulefit"
+        "ridge-regression-surrogates",
+        "generalized-additive-models"
       ],
       "sample_claims": [
         {
-          "text": "Before coefficient sizes were used to rank influence in the valuation model, inputs were put on a common scale and strongly correlated input pairs were merged or reduced to one, so the ranking is not a product of units or collinearity.",
+          "text": "With all other inputs held fixed, each extra square metre of floor area adds between £2,000 and £3,000 to the property valuation model's estimate.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The credit-scoring model is a linear model whose standardised coefficients are published in its documentation, so a reviewer can trace each score to its inputs without a separate explanation method.",
+          "text": "Any applicant's credit score can be recomputed by hand from the coefficients, constant and input scaling that the lender publishes.",
           "domain": "finance",
           "assuranceGoal": "transparency"
         },
         {
-          "text": "The direction of every input's coefficient in the readmission-risk model agrees with clinical expectation, and none of the five largest standardised coefficients changes sign across 100 bootstrap refits.",
+          "text": "With other inputs held fixed, every risk factor in the hospital's clinical guideline that the readmission-risk model uses moves predicted risk in the direction the guideline states.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "Rainfall and soil nitrogen have the largest standardised coefficients in the crop-yield model, and their confidence intervals exclude zero.",
+          "text": "Across the farms in the region it serves, differences in rainfall move the crop-yield model's predictions more than differences in any other input.",
           "domain": "environmental",
           "assuranceGoal": "explainability"
         }
@@ -162,7 +162,7 @@
     {
       "slug": "influence-functions",
       "name": "Influence Functions",
-      "description": "Influence functions estimate which training examples most affected a model's prediction on a particular test example. For each training example, they estimate how much the model's loss on the test example would change if that example counted slightly more or slightly less, which approximates removing it and retraining without actually doing so. The estimate combines the gradient of the loss at the test and training points with the Hessian (the matrix of second derivatives, which describes the curvature of the training loss). The output ranks training examples as helpful or harmful for that prediction; because the theory assumes a smooth, convex loss, for deep networks the ranking is approximate, pointing to examples worth inspecting for mislabelled or unrepresentative cases rather than proving why the model erred. In a bias-diagnosis use, the rejections of a group already known from a separate check to be rejected more often are explained one by one, to find the training records that drive them.",
+      "description": "Influence functions estimate which training examples most affected a model's prediction on a particular test example, without retraining the model. For each training example, they estimate how much the model's loss (its measure of error) on the test example would change if that training example counted slightly more or slightly less, which approximates the effect of removing it. The estimate combines the gradient (slope) of the loss at the test and training points with the Hessian (the matrix of second derivatives, which describes the curvature of the training loss), and the output ranks training examples as helpful or harmful for that prediction. The theory assumes a smooth, bowl-shaped ('convex') loss with a single lowest point, as in logistic regression but not in deep networks, where the ranking is less certain; in either case it points to examples worth inspecting, such as mislabelled or unrepresentative ones, and does not prove why the model erred. In a bias-diagnosis use, the rejections of a group already known from a separate check to be rejected more often are explained one by one, to find the training records that drive them.",
       "assurance_goals": [
         "Explainability",
         "Fairness"
@@ -175,10 +175,7 @@
         "applicable-models/requirements/differentiable",
         "applicable-models/requirements/gradient-access",
         "data-requirements/access-to-training-data",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/explainability",
-        "assurance-goal-category/explainability/attribution-methods/gradient-based",
-        "assurance-goal-category/explainability/explains/causal-pathways",
         "assurance-goal-category/explainability/explains/data-patterns",
         "assurance-goal-category/explainability/instance-based/influence-analysis",
         "assurance-goal-category/explainability/property/causality",
@@ -187,11 +184,13 @@
         "assurance-goal-category/fairness/bias-diagnosis",
         "data-type/any",
         "evidence-type/quantitative-metric",
-        "expertise-needed/ml-engineering",
         "explanatory-scope/local",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
-        "lifecycle-stage/model-development/model-testing-and-validation"
+        "lifecycle-stage/model-development/model-testing-and-validation",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/deep-learning",
+        "expertise-needed/statistics"
       ],
       "example_use_cases": [
         {
@@ -212,13 +211,16 @@
           "description": "Exact influence needs the inverse of the Hessian, which is out of reach for networks with millions of parameters. Implementations approximate it with Hessian-vector products or block-diagonal and low-rank forms, which still costs extra passes over the training data for every prediction explained and adds error. Plan to explain a sample of decisions, not all of them."
         },
         {
-          "description": "Needs the full training set, the loss function and parameters at or near a minimum of the training loss. A model delivered as an API or a finished file, or trained on data the assessor cannot see, cannot be examined. For models that are early-stopped or not trained to a minimum, the paper adds a damping term to the Hessian, one more setting that can change the ranking."
+          "description": "Needs the full training set, the loss function, and a model trained until its error on the training data had all but stopped falling (parameters at or near a minimum of the training loss). A model available only through an API, or supplied without its training data, cannot be examined. If training stopped earlier, the original paper adds a stabilising 'damping' term to the Hessian, one more setting that can change the ranking."
         },
         {
-          "description": "The derivation assumes a convex, twice-differentiable loss. On a non-convex CNN the paper still found a 0.86 correlation with actual retraining, but a larger study found estimates often erroneous for deeper networks and dependent on architecture, weight decay and the test point (Basu et al., 2020). Check the estimates against real retraining on a few examples before relying on them."
+          "description": "The derivation assumes a convex, twice-differentiable loss. On a very small non-convex image network (a CNN with 2,616 parameters) the paper still found a 0.86 correlation with actual retraining, but a larger study found estimates often erroneous for deeper networks and dependent on architecture, weight decay and the test point (Basu et al., 2020). Check the estimates against real retraining on a few examples before relying on them."
         },
         {
           "description": "Losses with kinks, such as the hinge loss of a support vector machine, break the method. In the paper, influence computed on the unsmoothed hinge loss considerably overestimated the effect of removal, and a smooth approximation of the loss was needed. Check that the loss is smooth for the model in hand, or smooth it for the calculation."
+        },
+        {
+          "description": "Each score estimates the effect of changing one training record slightly, but removing a whole group of records can change the model far more. In tests on logistic regression, a simple type of classifier, Koh et al. (2019) found that predicted group effects mostly ranked groups in the right order but had large errors and tended to understate the real effect. Retrain without the group before claiming that its removal fixes a problem."
         }
       ],
       "resources": [
@@ -233,14 +235,12 @@
           "title": "influence-release (kohpangwei/influence-release)",
           "url": "https://github.com/kohpangwei/influence-release",
           "source_type": "software_package",
-          "publication_date": "2026-08-29T16:45:24Z",
           "citationKey": "kohpangweiInfluencereleaseKohpangweiInfluencerelease2026"
         },
         {
           "title": "Kronfluence (pomonam/kronfluence)",
           "url": "https://github.com/pomonam/kronfluence",
           "source_type": "software_package",
-          "publication_date": "2026-10-01T19:38:07Z",
           "citationKey": "baeKronfluencePomonamKronfluence2026",
           "abstract": "Influence Functions with (Eigenvalue-corrected) Kronecker-Factored Approximate Curvature"
         },
@@ -280,26 +280,27 @@
       "complexity_rating": 5,
       "computational_cost_rating": 5,
       "related_techniques": [
-        "integrated-gradients"
+        "integrated-gradients",
+        "shapley-additive-explanations"
       ],
       "sample_claims": [
         {
-          "text": "The training records most influential for the readmission model's errors on paediatric patients have been identified with influence functions and reviewed by a clinical data steward",
+          "text": "For at least 90% of the readmission model's predictions for children, most of the ten training records with the most influence are records of children.",
           "domain": "healthcare",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "No training record among the ten most influential for any audited declined application is a known data-entry or labelling error",
+          "text": "For at least 95% of the loan applications declined this year, all ten training records with the most influence on the decision match the original loan files.",
           "domain": "finance",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "For each false positive in the spam filter's audit sample, the ten most influential training emails were reviewed and the cause of the error, mislabelled or unrepresentative training data, was recorded",
+          "text": "For at least 95% of the spam filter's decisions, no single sender's emails make up more than three of the ten training emails with the most influence.",
           "domain": "general",
           "assuranceGoal": "explainability"
         },
         {
-          "text": "The training records most influential for the audited protected-group rejections were reviewed, and none comes from underwriting rules since withdrawn or from branches with a documented bias",
+          "text": "For at least 99% of the lending model's rejections, none of the 100 training records with the most influence is a past decision that the lender's audit found to be discriminatory.",
           "domain": "finance",
           "assuranceGoal": "fairness"
         }
@@ -325,26 +326,25 @@
         "data-type/any",
         "evidence-type/quantitative-metric",
         "evidence-type/model-artefact",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/software-engineering",
-        "expertise-needed/privacy-engineering",
         "technique-type/algorithmic",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-selection-and-training",
-        "data-requirements/no-special-requirements"
+        "data-requirements/no-special-requirements",
+        "expertise-needed/ml-engineering",
+        "expertise-needed/software-engineering"
       ],
       "example_use_cases": [
         {
           "goal": "Privacy",
-          "description": "A mobile keyboard team trains a next-word prediction model on users' phones and receives only model updates, so typed text never reaches its servers. The team uses this to decide whether personalised suggestions can ship without collecting message content centrally."
+          "description": "A mobile keyboard team trains a next-word prediction model on users' phones and receives only model updates, so raw typed text stays on the phone. The team combines this with an assessment of what the updates could reveal about the words typed, and uses both to decide whether personalised suggestions can ship without collecting message content centrally."
         },
         {
           "goal": "Privacy",
-          "description": "Hospitals in several countries train a model that predicts COVID-19 outcomes on their own patient records and share only model updates with a coordinating centre, so no patient record leaves a hospital. Each hospital's data governance board uses this to decide whether it can join the collaboration."
+          "description": "Hospitals in several countries train a model that predicts COVID-19 outcomes on their own patient records and share only model updates with a coordinating centre, so no patient record leaves a hospital. Each hospital's data governance board uses this, with an assessment of what the updates could reveal about patients, to decide whether it can join the collaboration."
         },
         {
           "goal": "Privacy",
-          "description": "Several banks jointly train a fraud-detection model on their own transaction data and share only model updates, so no bank's customer records reach a competitor. Each bank's compliance team uses the setup to decide whether joint training fits its data-sharing restrictions."
+          "description": "Several banks jointly train a fraud-detection model on their own transaction data and share only model updates, so no bank's customer records reach a competitor. Each bank's compliance team uses the setup, with an assessment of what the updates and the shared model could reveal about customers, to decide whether joint training fits its data-sharing restrictions."
         }
       ],
       "limitations": [
@@ -352,16 +352,16 @@
           "description": "Communication overhead can be substantial, especially with frequent model updates and large models, potentially limiting scalability and increasing training time compared to centralised approaches."
         },
         {
-          "description": "Statistical heterogeneity across participants (non-IID data distributions) can lead to training instability, slower convergence, and reduced model performance compared to centralised training on pooled data."
+          "description": "Participants' data often differ, for example when hospitals treat different patient groups or phone users type in different ways (known as non-IID data). No single party's data then represents the whole population. Training can become unstable or need more rounds, and the shared model may perform worse than one trained on all the data pooled in one place."
         },
         {
           "description": "System heterogeneity in computational capabilities, network connectivity, and availability of participating devices can create bottlenecks and introduce bias towards more capable participants."
         },
         {
-          "description": "Privacy vulnerabilities remain through gradient leakage attacks, model inversion, and membership inference attacks that can potentially reconstruct sensitive information from shared model updates."
+          "description": "Attackers can sometimes rebuild training examples from updates (gradient leakage), or use the updates or the finished model to work out whose data was used (membership inference). Protecting individuals needs added measures. Secure aggregation lets the coordinator see only the combined update, not each party's own. Differential privacy adds noise to limit what can be learned about any one person or party, at some cost in accuracy."
         },
         {
-          "description": "A faulty or malicious participant can submit harmful updates that the coordinator cannot check against the participant's data, for example to plant a hidden backdoor in the shared model. Defences such as robust aggregation add cost, and the coordinator must also be trusted with the updates it receives."
+          "description": "A faulty or malicious participant can submit harmful updates that the coordinator cannot check against the participant's data, for example to plant a hidden backdoor in the shared model. Defences add cost, and many compare individual updates, so the coordinator must see each one and be trusted with it. Secure aggregation hides individual updates, which makes such defences harder to use, though some can be adapted. A team may have to trade detection of tampering against privacy."
         }
       ],
       "resources": [
@@ -379,7 +379,6 @@
           "title": "flwrlabs/flower: Flower: A Friendly Federated AI Framework",
           "url": "https://github.com/flwrlabs/flower",
           "source_type": "software_package",
-          "publication_date": "2026-10-08T16:56:41Z",
           "citationKey": "FlwrlabsFlowerFlower2026",
           "abstract": "Flower: A Friendly Federated AI Framework"
         },
@@ -816,22 +815,22 @@
       ],
       "sample_claims": [
         {
-          "text": "The model training process does not require patient data to leave individual healthcare institutions",
+          "text": "No patient record leaves the institution that holds it at any point in the model's training.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "The keyboard prediction model learns from user typing patterns without transmitting personal text content to central servers",
+          "text": "The server deletes each phone's update to the keyboard prediction model within 10 minutes of combining it with the others.",
           "domain": "general",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "Each participating bank trained the shared fraud-detection model without moving customer transaction records out of its own environment; only model updates reached the coordinator",
+          "text": "The coordinator of the shared fraud-detection model can read only the banks' combined update, never any one bank's.",
           "domain": "finance",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "The central server holds no copy of any participant's raw training data; it holds the shared model and, briefly, the updates it is aggregating",
+          "text": "The central server receives no model update computed from the records of fewer than 500 different people.",
           "domain": "general",
           "assuranceGoal": "privacy"
         }
@@ -863,7 +862,8 @@
         "technique-type/algorithmic",
         "applicable-models/requirements/white-box",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/system-implementation"
+        "lifecycle-stage/system-deployment/system-implementation",
+        "applicable-models/architecture/neural-networks/convolutional"
       ],
       "example_use_cases": [
         {
@@ -872,7 +872,7 @@
         },
         {
           "goal": "Security",
-          "description": "A bank outsources credit scoring to a third-party cloud host. It encrypts customer financial data under a key that never leaves the bank, so an attacker who breaches the host, or an administrator there, can only copy ciphertexts. The bank checks that the host holds no decryption key and that the chosen parameters meet its required security level."
+          "description": "A bank outsources credit scoring to a third-party cloud host. It encrypts customer financial data under a key that never leaves the bank, so an attacker who breaches the host, or an administrator there, finds only ciphertexts (encrypted values) of that data. The bank checks that the host holds no decryption key and that the chosen parameters meet its required security level. It checks separately that scores are computed correctly, which encryption does not show."
         },
         {
           "goal": "Privacy",
@@ -881,7 +881,7 @@
       ],
       "limitations": [
         {
-          "description": "Computation is typically orders of magnitude slower than on unencrypted data and ciphertexts are much larger, so real-time use, large models and large datasets are often out of reach. A published encrypted logistic regression training run took about 116 minutes on a real-world dataset."
+          "description": "Computation is typically orders of magnitude slower than on unencrypted data and ciphertexts are much larger, so real-time use, large models and large datasets are often out of reach. In a study published in 2018, training a logistic regression model on about 1,000 encrypted records with 10 features took about 116 minutes on a 16-core server."
         },
         {
           "description": "Only some computations are practical. Circuit depth is limited by noise growth unless costly bootstrapping resets it, and comparisons and non-polynomial functions, such as most neural-network activations, must be approximated or quantised to integers, which can lower accuracy compared with the unencrypted model."
@@ -890,7 +890,7 @@
           "description": "The usual security model is an honest-but-curious server. Ciphertexts can be altered, so encryption alone gives no assurance that the server ran the intended computation correctly, and a malicious host could return a wrong result that still decrypts without error."
         },
         {
-          "description": "Encryption protects data during processing, not what the result reveals. Whoever decrypts the output can still learn about the model or the data behind it through attacks such as membership inference, and with the approximate CKKS scheme, sharing decrypted results can enable a key-recovery attack."
+          "description": "Encryption protects inputs and results during processing, not everything around them. A server scoring data with a trained model usually holds that model unencrypted, so the host can see it. Whoever decrypts the output can still learn about the model or its data through attacks such as membership inference (working out whether a person's record was in the training data). With the approximate CKKS scheme, sharing decrypted results can enable a key-recovery attack."
         },
         {
           "description": "Correct use needs cryptographic expertise. Choosing scheme parameters, encodings and noise budgets wrongly can leave the system insecure or stop results decrypting correctly, and the right choices differ by scheme and library."
@@ -975,27 +975,22 @@
       "complexity_rating": 5,
       "computational_cost_rating": 5,
       "related_techniques": [
-        "zero-knowledge-proof-of-model-inference",
-        "federated-learning"
+        "federated-learning",
+        "zero-knowledge-proof-of-model-inference"
       ],
       "sample_claims": [
         {
-          "text": "The cloud provider processes the hospital's patient records only in encrypted form and holds no key that can decrypt them",
+          "text": "The cloud analysis service keeps the hospital's patient records encrypted at every step, including while it computes on them.",
           "domain": "healthcare",
           "assuranceGoal": "privacy"
         },
         {
-          "text": "Individual-level genotype data stay encrypted at every stage on the analysis server, and only the aggregate association statistics are ever decrypted",
-          "domain": "healthcare",
-          "assuranceGoal": "privacy"
-        },
-        {
-          "text": "A breach of the third-party hosting environment exposes only ciphertexts of the bank's customer data, because the secret key never leaves the bank",
+          "text": "The secret key that decrypts the bank's customer data is never present on the third-party hosting company's systems.",
           "domain": "finance",
           "assuranceGoal": "security"
         },
         {
-          "text": "Encrypted queries sent to the hosted model reveal neither the client's inputs nor the predictions to the operator, even to an administrator with full access to the server's memory and storage",
+          "text": "The hosted model's predictions stay unreadable on the server that computes them, even to an administrator with full access to its memory and storage.",
           "domain": "general",
           "assuranceGoal": "security"
         }
@@ -1004,7 +999,7 @@
     {
       "slug": "actionable-recourse-audit",
       "name": "Actionable Recourse Audit",
-      "description": "An actionable recourse audit checks whether the people a linear classifier refuses, for example for a loan, a job interview or a public service, could change that decision through actions open to them, and how much they would have to change. The auditor first writes an action set saying which features can change and how: immutable features such as age stay fixed, features such as education level can only rise, and each changeable feature gets bounds and a grid of realistic values. Then, for each refused person in a sample drawn from the population the model will serve, an integer programming solver (optimisation software that searches discrete choices exactly) looks through the permitted actions for the cheapest change that flips the decision, measuring cost as the largest shift, in population percentiles, that the change makes to any one feature, and either returns that action or proves that none exists, which a search that simply fails to find a counterfactual cannot do. The audit reports the share of refused people who have recourse and the distribution of its cost, which can be compared across candidate models or broken down by group, and the same solver can list a refused person's cheapest alternative changes (a 'flipset') for a decision notice. Unlike the Contrastive Explanation Method, which explains one prediction through features that must be present or absent, or Diverse Counterfactual Explanations (DiCE), which searches any model for several alternative inputs that would change one decision, the audit works only on linear models but certifies whether any permitted action exists and summarises the answer across a population.",
+      "description": "An actionable recourse audit checks whether the people refused by a linear classifier (a model that adds up weighted facts about a person and compares the total with a cut-off) could change that decision through actions open to them, and how much change that takes. The auditor writes an action set saying which of those facts, called features, can change and how: age stays fixed, education level can only rise, and others get a range of realistic values. For each refused person in a sample of the population the model will serve, an integer programming solver (optimisation software that searches discrete choices exactly) either finds the lowest-cost permitted change that flips the decision or proves that none exists. Cost is usually the largest move required in any one feature, measured in percentiles of the population, so a cost of 25 means moving past a quarter of people on at least one feature. The audit reports the share of refused people with recourse and the spread of its cost, for comparison across models or groups, and the same solver can list one person's options (a 'flipset') for a decision notice, ranked by a different cost that adds up every change.",
       "assurance_goals": [
         "Transparency",
         "Fairness"
@@ -1012,7 +1007,6 @@
       "tags": [
         "applicable-models/architecture/linear-models",
         "applicable-models/architecture/linear-models/logistic",
-        "applicable-models/requirements/white-box",
         "assurance-goal-category/transparency",
         "assurance-goal-category/transparency/notice-and-recourse",
         "assurance-goal-category/fairness",
@@ -1023,17 +1017,18 @@
         "evidence-type/quantitative-metric",
         "evidence-type/fairness-metric",
         "evidence-type/structured-output",
-        "expertise-needed/ml-engineering",
-        "expertise-needed/domain-expertise",
         "technique-type/testing",
         "lifecycle-stage/model-development",
         "lifecycle-stage/model-development/model-testing-and-validation",
         "lifecycle-stage/system-deployment",
-        "lifecycle-stage/system-deployment/system-use-and-monitoring"
+        "lifecycle-stage/system-deployment/system-use-and-monitoring",
+        "applicable-models/requirements/model-internals",
+        "expertise-needed/domain-expertise",
+        "expertise-needed/ml-engineering"
       ],
       "example_use_cases": [
         {
-          "description": "Before launching a linear model that ranks applications to a housing support scheme, a local authority's analytics team audits recourse on last year's applicants, with age and household size fixed. Its report to the scheme's oversight board gives the share of refused applicants who could qualify through changes the scheme expects, such as completing a tenancy course, and how large those changes are, so the board can decide whether to approve the model.",
+          "description": "Before launching a linear model that decides eligibility for a housing support scheme against a fixed cut-off score, a local authority's analytics team audits recourse on last year's applicants, with age and household size fixed. Its report to the oversight board gives the share of refused applicants who could qualify through changes the scheme expects, such as completing a tenancy course, and how large those changes are, so the board can decide whether to approve the model.",
           "goal": "Transparency"
         },
         {
@@ -1051,7 +1046,7 @@
       ],
       "limitations": [
         {
-          "description": "The proof that no action exists depends on the model being linear, such as logistic regression, a linear support vector machine or a rule set that can be written in linear form. For tree ensembles or neural networks, a local linear approximation can still suggest actions, which then have to be checked on the real model, but a failure to find one proves nothing, so the share of refused people without recourse is no longer a certified figure."
+          "description": "This audit's proof that no action exists holds only for linear models, such as logistic regression, a linear support vector machine or a linear rule set. For other models a local linear approximation can suggest actions to check on the real model, but failing to find one proves nothing, so the share without recourse is not certified. The authors' software, last released in October 2020, uses features since removed from the Python libraries NumPy and pandas, so needs old versions or rewriting."
         },
         {
           "description": "Every conclusion rests on the action set and cost the auditor chooses. Bounds that are too tight make people appear to lack recourse; loose bounds let a model 'provide' recourse only through drastic changes, which shows only as high cost; and the default cost treats a one-percentile change as equally hard in every feature unless someone who knows the domain sets how much harder some changes are."
@@ -1083,7 +1078,7 @@
           "title": "actionable-recourse",
           "url": "https://github.com/ustunb/actionable-recourse",
           "source_type": "software_package",
-          "publication_date": "2026-07-11T02:55:36Z",
+          "publication_date": "2020-10-09",
           "citationKey": "ustunActionablerecourse2026",
           "abstract": "python tools to check recourse in linear classification"
         },
@@ -1099,27 +1094,27 @@
       "computational_cost_rating": 2,
       "related_techniques": [
         "rich-subgroup-fairness-auditing",
-        "demographic-parity-assessment",
-        "conditional-demographic-disparity"
+        "conditional-demographic-disparity",
+        "causal-discrimination-testing"
       ],
       "sample_claims": [
         {
-          "text": "Every refused applicant in the audit sample, drawn from last year's applications to the scheme, has at least one action under the agreed action set that would make them eligible under the deployed model.",
+          "text": "For every refused applicant, at least one change on the scheme's published list of things an applicant can change would make them eligible under its scorecard.",
           "assuranceGoal": "transparency",
           "domain": "public sector"
         },
         {
-          "text": "Under the agreed action set, at least half of the declined applicants in the audit sample have an action that would bring approval while moving no feature by more than 25 percentiles of the applicant population.",
+          "text": "At least half of the credit scorecard's refusals could be reversed by changes within the applicant's control that move them past no more than a quarter of applicants on any one measure.",
           "assuranceGoal": "transparency",
           "domain": "finance"
         },
         {
-          "text": "Among candidates refused by the screening model with similar predicted scores, the median cost of recourse for women is within five percentile points of that for men.",
+          "text": "The share of refused candidates whom no change within their control would get past the screening model is no more than 2 percentage points higher for women than for men.",
           "assuranceGoal": "fairness",
           "domain": "employment"
         },
         {
-          "text": "Each decline letter lists at least one action that would change the decision under the current scorecard, together with the scored features the applicant must keep unchanged.",
+          "text": "Each decline letter lists a set of changes within the applicant's control that would reverse the decision under the current scorecard, or states that no such set exists.",
           "assuranceGoal": "transparency",
           "domain": "finance"
         }
