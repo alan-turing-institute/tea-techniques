@@ -187,8 +187,8 @@ export const wizardConfig: WizardConfig = {
       helpText: 'How much visibility into the model internals',
       helpItems: {
         'Black-box': 'Only input/output access, no internals visible',
-        'Gray-box': 'Partial access (predictions, some parameters)',
-        'White-box': 'Full transparency (weights, gradients, architecture)',
+        'Gray-box': "You can read the model's weights or gradients",
+        'White-box': 'You can train or change the model',
       },
       type: 'single',
       filterTag: 'applicable-models/requirements',
@@ -201,12 +201,12 @@ export const wizardConfig: WizardConfig = {
         {
           value: 'requirements/gray-box',
           label: 'Gray-box',
-          description: 'Partial internal access',
+          description: "You can read the model's weights or gradients",
         },
         {
           value: 'requirements/white-box',
           label: 'White-box',
-          description: 'Full transparency',
+          description: 'You can train or change the model',
         },
       ],
       allowNotSure: true,
