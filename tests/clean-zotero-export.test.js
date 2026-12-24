@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import {
   cleanZoteroExport,
   summarise,
@@ -18,6 +21,8 @@ const NOT_JSON = /not valid JSON/;
 const NO_ITEMS = /no items/;
 const NOT_WRITTEN = /Nothing written/;
 const ONE_FEWER = /1 fewer items/;
+const PASSED = /zotero-resources\.json: no private details/;
+const execute = promisify(execFile);
 const TAGS = [{ tag: 'technique:example' }, { tag: 'type:tutorial' }];
 
 function cleanData() {
@@ -102,6 +107,15 @@ test('each private detail on its own fails the check without being printed', () 
       assert.doesNotMatch(message, PRIVATE_VALUE, add.toString());
     }
   }));
+
+test('validate runs the check when the public export is the file named', async () => {
+  const { stdout } = await execute(
+    process.execPath,
+    ['scripts/validate-data.js', 'public/data/zotero-resources.json'],
+    { cwd: fileURLToPath(new URL('..', import.meta.url)) }
+  );
+  assert.match(stdout, PASSED);
+});
 
 test('web addresses containing /home/ are not local paths', () => {
   assert.equal(holdsLocalPath('https://example.org/home/sample/page'), false);

@@ -107,7 +107,7 @@ export async function cleanZoteroExport({
 
 export function summarise({ to, items, previousItems, removed }) {
   const lines = [
-    `Wrote ${items} items to ${shown(to)}; removed ${removed.paths} paths, ${removed.tags} tags and ${removed.notes} notes.`,
+    `Wrote ${items} items to ${shown(to)}; removed paths: ${removed.paths}, tags: ${removed.tags}, notes: ${removed.notes}.`,
   ];
   if (items < previousItems) {
     lines.push(
