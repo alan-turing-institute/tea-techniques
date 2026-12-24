@@ -429,6 +429,8 @@ export const tagDefinitions: Record<string, string> = {
     'Techniques that test whether a model, dataset or output reveals information about the individuals behind the data.',
   'assurance-goal-category/privacy/exposure-reduction/data-minimisation':
     'Techniques that collect, share or retain no more personal data than the purpose needs (the data-minimisation principle).',
+  'assurance-goal-category/privacy/risk-assessment':
+    'Techniques that judge, before personal data is used, what harm the planned use could do to people, so that measures can be chosen.',
   'assurance-goal-category/fairness/bias-measurement':
     'Techniques that test for and quantify unequal treatment linked to protected attributes, in outputs, inputs or representations.',
   'assurance-goal-category/fairness/bias-diagnosis':
