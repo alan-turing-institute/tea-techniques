@@ -29,6 +29,13 @@ export interface EmbeddingsFile {
   dtype?: string;
   queryPrefix?: string;
   documentFormat?: string;
+  /**
+   * Set when the vectors were made through a hosted copy of the model, as
+   * `openrouter:<hosted model id>`; absent for a local run. For a hosted run,
+   * `modelRevision` and `dtype` are the ones the vectors were checked against,
+   * not something the host promises.
+   */
+  host?: string;
   /** Commit of the graph the corpus was read from. */
   dataCommit?: string;
   /** SHA-256 of the corpus texts the vectors were made from (see `corpusHash`). */
@@ -81,6 +88,7 @@ export const EmbeddingsFileSchema = z
     dtype: z.string().optional(),
     queryPrefix: z.string().optional(),
     documentFormat: z.string().optional(),
+    host: z.string().optional(),
     dataCommit: z.string().optional(),
     corpusSha256: z
       .string()

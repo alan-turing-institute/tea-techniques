@@ -5,7 +5,10 @@
  * evaluation scripts.
  */
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/embeddings';
-const BATCH = 16;
+/** A key with a space or line break would be quoted in the error that refuses the header. */
+const VISIBLE_ASCII = /^[\x21-\x7e]+$/;
+/** Texts sent in one request. */
+export const BATCH = 16;
 
 export async function embedWithOllama(
   baseUrl: string,
@@ -48,14 +51,15 @@ export async function embedWithOpenRouter(
   texts: string[]
 ): Promise<{ vectors: number[][]; cost: number }> {
   const key = (process.env.OPENROUTER_API_KEY ?? '').trim();
-  if (!key) {
+  if (!VISIBLE_ASCII.test(key)) {
     throw new Error(
-      'OPENROUTER_API_KEY must be set to embed through OpenRouter'
+      'OPENROUTER_API_KEY must be set to a key of visible ASCII characters, with no spaces or line breaks, to embed through OpenRouter'
     );
   }
   const vectors: number[][] = [];
   let cost = 0;
   for (let i = 0; i < texts.length; i += BATCH) {
+    const input = texts.slice(i, i + BATCH);
     // biome-ignore lint/nursery/noAwaitInLoop: batches run one after another to keep the spend visible
     const response = await fetch(OPENROUTER_URL, {
       method: 'POST',
@@ -66,7 +70,7 @@ export async function embedWithOpenRouter(
       },
       body: JSON.stringify({
         model,
-        input: texts.slice(i, i + BATCH),
+        input,
         encoding_format: 'float',
       }),
       signal: AbortSignal.timeout(120_000),
@@ -78,11 +82,21 @@ export async function embedWithOpenRouter(
       data: Array<{ index: number; embedding: number[] }>;
       usage?: { cost?: number };
     };
-    vectors.push(
-      ...[...body.data]
-        .sort((a, b) => a.index - b.index)
-        .map((d) => d.embedding)
-    );
+    const data = Array.isArray(body.data)
+      ? [...body.data].sort((a, b) => a?.index - b?.index)
+      : [];
+    const wellFormed =
+      data.length === input.length &&
+      data.every(
+        (d, j) =>
+          d?.index === j &&
+          Array.isArray(d.embedding) &&
+          d.embedding.every((v) => Number.isFinite(v))
+      );
+    if (!wellFormed) {
+      throw new Error('OpenRouter returned a malformed set of embeddings');
+    }
+    vectors.push(...data.map((d) => d.embedding));
     cost += body.usage?.cost ?? 0;
   }
   return { vectors, cost };

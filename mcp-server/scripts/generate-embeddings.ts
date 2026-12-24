@@ -4,12 +4,19 @@
  *   --model=qwen3   The HTTP service's catalogue: Qwen3-Embedding-4B at fp32 through
  *                   onnxruntime-node (needs --model-dir and about 14 GB of memory).
  *                   Vectors are stored as base64 float32.
+ *                   With --host=openrouter the same model is run by a hosted copy
+ *                   instead (needs OPENROUTER_API_KEY; no --model-dir;
+ *                   --openrouter-model names the hosted model). Each request carries
+ *                   a probe sentence that is compared with --reference (default: the
+ *                   committed file), and nothing is written below cosine 0.999.
  *   --model=minilm  The stdio server's in-process model, MiniLM-L12 through
  *                   Transformers.js. Vectors are stored as plain number arrays, which
  *                   earlier releases of the package can also read.
  *
- * The probe sentences are embedded as queries in the same run, so the published probe
- * vectors come from the same model, revision and precision. The file records the model,
+ * In a local run the probe sentences are embedded as queries in the same run, so the
+ * published probe vectors come from the same model, revision and precision. A hosted
+ * run writes the reference's probe vectors instead, so that remaking the file from its
+ * own output cannot move the check away from the local run. The file records the model,
  * its prefixes, the data commit and a hash of the corpus texts.
  */
 import fs from 'node:fs/promises';
@@ -36,6 +43,12 @@ import {
 } from '../src/embedding/types.js';
 import { encodeVector } from '../src/embedding/vectors.js';
 import { KnowledgeGraph } from '../src/graph/index.js';
+import {
+  DEFAULT_OPENROUTER_MODEL,
+  embedCatalogue,
+  normalise,
+  readHost,
+} from './embed-catalogue.js';
 import { loadQwen3 } from './qwen3-onnx.js';
 
 const root = path.resolve(
@@ -52,24 +65,59 @@ const output = path.resolve(
   arg('output', path.join(root, 'mcp-server/generated/embeddings.json'))
 );
 
-function normalise(vector: Float32Array): Float32Array {
-  let sum = 0;
-  for (const v of vector) {
-    sum += v * v;
-  }
-  const norm = Math.sqrt(sum);
-  if (!(norm > 0 && Number.isFinite(norm))) {
-    throw new Error('Embedding has no usable length');
-  }
-  return vector.map((v) => v / norm);
-}
-
 interface Embedder {
   spec: EmbeddingModelSpec;
   documents: (texts: string[]) => Promise<Float32Array[]>;
   query: (text: string) => Promise<Float32Array>;
   /** Plain number arrays stay readable by earlier releases; base64 is for the larger model. */
   encode: (vector: Float32Array) => StoredVector;
+  /** Set by a hosted run: what the file records about the host. */
+  host?: string;
+  /** Printed after the file is written. */
+  summary?: () => string;
+}
+
+async function hosted(): Promise<Embedder> {
+  const spec = CATALOGUE_MODEL;
+  const model = arg('openrouter-model', DEFAULT_OPENROUTER_MODEL);
+  const reference = EmbeddingsFileSchema.parse(
+    JSON.parse(
+      await fs.readFile(
+        path.resolve(
+          arg(
+            'reference',
+            path.join(root, 'mcp-server/vectors/embeddings.qwen3.json')
+          )
+        ),
+        'utf8'
+      )
+    )
+  ) as EmbeddingsFile;
+  let run: Awaited<ReturnType<typeof embedCatalogue>> | undefined;
+  return {
+    spec,
+    host: `openrouter:${model}`,
+    documents: async (texts) => {
+      run = await embedCatalogue({
+        model,
+        spec,
+        documents: texts,
+        probeTexts: PROBE_TEXTS,
+        reference,
+      });
+      return run.documents;
+    },
+    // The reference's vector, so that later runs are checked against the same one.
+    query: (text) => {
+      const vector = run?.probes.get(text);
+      return vector
+        ? Promise.resolve(vector)
+        : Promise.reject(new Error('No reference vector for probe sentence'));
+    },
+    encode: (vector) => encodeVector(vector),
+    summary: () =>
+      `OpenRouter cost ${run?.cost} credits; lowest probe cosine ${run?.lowestCosine.toFixed(7)}`,
+  };
 }
 
 async function qwen3(): Promise<Embedder> {
@@ -137,6 +185,7 @@ async function main(): Promise<void> {
   if (modelName !== 'qwen3' && modelName !== 'minilm') {
     throw new Error('--model=qwen3|minilm is required');
   }
+  const host = readHost(args, modelName);
   const started = performance.now();
   const graph = new KnowledgeGraph(
     await loadGraphData({ local: true, dataDir })
@@ -145,7 +194,8 @@ async function main(): Promise<void> {
   if (!corpus.length) {
     throw new Error('Empty corpus');
   }
-  const embedder = await (modelName === 'qwen3' ? qwen3() : minilm());
+  const local = modelName === 'qwen3' ? qwen3 : minilm;
+  const embedder = await (host ? hosted() : local());
   const { spec } = embedder;
   // biome-ignore lint/suspicious/noConsole: CLI progress output
   console.log(`Embedding ${corpus.length} entries with ${spec.modelId}`);
@@ -164,6 +214,7 @@ async function main(): Promise<void> {
     dtype: spec.dtype,
     queryPrefix: spec.queryPrefix,
     documentFormat: spec.documentFormat,
+    host: embedder.host,
     dataCommit: await dataCommit(),
     corpusSha256: corpusHash(corpus),
     probes,
@@ -180,6 +231,10 @@ async function main(): Promise<void> {
   console.log(
     `Written ${output}; ${((performance.now() - started) / 1000).toFixed(1)}s; ${Buffer.byteLength(text)} bytes; corpus ${file.corpusSha256}`
   );
+  if (embedder.summary) {
+    // biome-ignore lint/suspicious/noConsole: CLI progress output
+    console.log(embedder.summary());
+  }
 }
 main().catch((error) => {
   // biome-ignore lint/suspicious/noConsole: CLI error output
