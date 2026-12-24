@@ -5783,7 +5783,7 @@
         "description": "Support varies. A constrained input must have an order, so unordered categories such as region cannot be constrained, and some libraries, including scikit-learn, do not support constraints when there are more than two classes. Tree-boosting libraries such as XGBoost accept constraints directly, while neural networks need a special architecture or a penalty term. With histogram-based tree methods, constraints can remove every candidate split and leave shallow trees that underfit."
       },
       {
-        "description": "A sweep or property-based test samples the input space. It can find a violation but cannot prove there is none, and a pass depends on how well the generated inputs cover realistic and rare combinations of features."
+        "description": "A sweep or property-based test samples the input space. It can find a violation but cannot prove there is none, and a pass depends on how well the generated inputs cover realistic and rare combinations of features. The check is still needed when a library applies the rule: a 2020 study found reversals in 2 of 10 models trained with LightGBM's constraint, and only one of the three testing methods it compared detected them."
       }
     ],
     "resources": [
@@ -5791,6 +5791,7 @@
       "XGBoostDmlcXgboost2026",
       "sillMonotonicNetworks1997",
       "archerApplicationBackPropagation1993",
+      "sharmaHigherIncomeLarger2020",
       "MonotonicConstraintsScikitlearn",
       "bhuyanInformedMonotoneNeural2026"
     ],
@@ -9108,7 +9109,7 @@
     ],
     "limitations": [
       {
-        "description": "Sharded training trades speed against accuracy. In the paper that introduced it, deletions were 4.63 times faster than full retraining on purchase data, but 1.36 times on ImageNet images, where accuracy (right label in top five guesses) fell by 19.45 percentage points; starting from a pre-trained model kept the loss under 1 point on another task. The gain ends once a batch of deletions exceeds about three times the number of shards."
+        "description": "Sharded training trades speed against accuracy, as each sub-model sees only part of the data. In the paper that introduced it, deletions were 4.63 times faster than full retraining on purchase data, but 1.36 times on ImageNet images, where top-five accuracy fell by 19.45 percentage points; starting from a pre-trained model kept the loss under 1 point on another task. The gain ends once a batch of deletions exceeds about three times the number of shards. Recheck accuracy after deletions."
       },
       {
         "description": "The guarantee covers only what each sub-model learned from its own shard. Values worked out from the whole dataset, such as averages used to scale the inputs, carry a trace of the record into every sub-model, so each shard needs its own. A second copy of the record, or a combining step trained on the data, must be dealt with too. The guarantee can also fail when deletion requests are prompted by what the published model showed (Gupta et al., 2021)."
@@ -9117,7 +9118,7 @@
         "description": "Unlearning is hard to verify from outside. There is no direct way to measure one record's influence on a model's weights, so the data subject must largely trust the provider's procedure, and membership inference tests can detect leakage but cannot prove removal."
       },
       {
-        "description": "Each sub-model sees only part of the data, so accuracy falls as the number of shards grows, most on complex tasks. Removing many records, or records the model relies on, can lower it further. Teams with frequent deletion requests need to monitor accuracy after each round."
+        "description": "Removing a record can expose it. Somebody who can use both the old and the new model can compare them. Chen et al. (2021) could often tell from this whether a given record had been removed, though less well with sharded training, and Bertran et al. (2024) recovered removed records almost perfectly from linear regression models. Delete the old model, do not give both to the same people, and consider differential privacy."
       },
       {
         "description": "Sharded training must be built into the training pipeline before the model is first trained. It also needs the training data, a record of which shard and slice used each item, and storage for every checkpoint. A model already trained without it, or a third-party model, must usually be retrained in full or edited by approximate methods, which may leave some of the record's influence behind."
@@ -9126,6 +9127,8 @@
     "resources": [
       "MachineUnlearningSISA2026",
       "bourtouleMachineUnlearning2021",
+      "chenWhenMachineUnlearning2021",
+      "bertranReconstructionAttacksMachine2024",
       "chenRecommendationUnlearning2022"
     ],
     "related_techniques": [
@@ -10630,7 +10633,7 @@
     "resources": [
       "ECMA424CycloneDXBill",
       "Cdxgen",
-      "CycloneDXV15JSON",
+      "CycloneDXV17JSON",
       "AuthoritativeGuideAI"
     ],
     "complexity_rating": 2,
@@ -10799,7 +10802,7 @@
         "description": "It shows who released the files, which unsigned file hashes do not, and that they have not changed, nothing more. A model file that runs harmful code when opened, one with a hidden backdoor or one trained on poisoned data still verifies if its publisher signed it, whether through carelessness or because its own pipeline was compromised first. The originating paper states that signing tells the user nothing about what a model does or how it was produced, so content checks are still needed."
       },
       {
-        "description": "A valid signature is only as good as the consumer's check of who made it. A model signed with an attacker's own identity, or by an account named to look like a well-known organisation (a documented attack on model hubs), verifies cleanly unless the verifier insists on the specific identity, certificate or public key it expects. Consumers need a maintained list of trusted signers for each model source."
+        "description": "A valid signature is only as good as the consumer's check of who made it. A model signed with an attacker's own identity, or by an account named to look like a well-known organisation (a documented attack on model hubs), verifies cleanly unless the verifier insists on the specific identity, certificate or public key it expects. Old and withdrawn versions still verify too. Consumers need a maintained list of trusted signers, and of approved versions, for each model source."
       },
       {
         "description": "A stolen signing key, or a compromised account used for Sigstore signing, produces valid signatures. Sigstore logs every signature, so a publisher that watches the log can spot ones it did not make; signing with a key or certificate needs no log entry, so misuse may go unnoticed. The public Sigstore log is permanent and shows the signer's identity, such as an email address or pipeline name, so a team signing confidential models may need a private Sigstore service, a key or a certificate instead."
@@ -13282,7 +13285,7 @@
         "description": "Removing pixels or words produces inputs unlike anything the model was trained on, so part of the drop in score can be the model reacting to an unfamiliar input rather than to the loss of the information the explanation pointed to, and the shape of the removed region can itself carry class information. Results are least trustworthy when large parts of the input are removed; variants that retrain the model or fill removed pixels from their neighbours reduce the effect."
       },
       {
-        "description": "The score depends on how features are removed and in what order. On one image classifier, the best-ranked method changed when removed pixels were set to the dataset mean instead of random colours, removing the least relevant pixels first ranked the methods roughly in reverse of removing the most relevant first, and rankings varied from image to image. A comparison holds only for the stated replacement value, order, step size and fraction removed, and should be checked under a second replacement."
+        "description": "The score depends on how features are removed and in what order. On one image classifier, the best-ranked method changed when removed pixels were set to the dataset mean instead of random colours, and removing the least relevant pixels first roughly reversed the ranking. Blurring can leave the information in place: in a 2015 study, a classifier still recognised scenes as relevant parts were blurred. Report the replacement, order, step size and fraction removed, and test a second replacement."
       },
       {
         "description": "Only the order of the attribution scores counts, not their size, so explanations with very different magnitudes can receive the same score. Taking absolute values of signed attributions changes the order and hence the result. The curves cannot tell an explanation that ranks the right features but gives them misleading magnitudes from one that gets both right; that needs a measure that uses the attribution values."
