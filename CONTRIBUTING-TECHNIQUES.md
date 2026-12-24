@@ -158,7 +158,9 @@ Known constraints, assumptions, or scenarios where the technique may not be suit
 
 ### 8. `resources` (Required)
 
-Supporting materials. Each entry is a **Zotero citation key** for an item in the TEA Techniques group library; the build resolves keys into full records from `public/data/zotero-resources.json`, which Better BibTeX keeps up to date from that library. Do not write resource objects into `techniques.json`.
+Supporting materials. Each entry is a **Zotero citation key** for an item in the TEA Techniques group library; the build resolves keys into full records from `public/data/zotero-resources.json`. Do not write resource objects into `techniques.json`.
+
+To refresh that file, have Zotero export the library to `tmp/zotero-resources.json` (which git ignores) with format "BetterBibTeX JSON" and only "Items" and "Keep updated" ticked, then run `pnpm clean-zotero` to write the public copy. The export holds private details, so do not point it at the public file.
 
 **The five slots** (from the quality standard):
 
