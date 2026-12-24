@@ -122,6 +122,7 @@ describe('embedCatalogue', () => {
     ['another model', { modelId: 'other' }, 'reference file must be for'],
     ['another revision', { modelRevision: 'other' }, 'must be for'],
     ['another precision', { dtype: 'fp16' }, 'must be for'],
+    ['another query prefix', { queryPrefix: 'Other:' }, 'must be for'],
   ])(
     'rejects a reference with %s before any request',
     async (_, change, message) => {

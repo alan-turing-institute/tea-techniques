@@ -105,12 +105,9 @@ export async function embedCatalogue(options: {
     ];
     // biome-ignore lint/nursery/noAwaitInLoop: each request is checked before the next is paid for
     const result = await embedWithOpenRouter(model, input);
-    if (
-      result.vectors.length !== input.length ||
-      !result.vectors.every((v) => v.length === spec.dimensions)
-    ) {
+    if (!result.vectors.every((v) => v.length === spec.dimensions)) {
       throw new Error(
-        `The host did not return ${input.length} vectors of ${spec.dimensions} numbers`
+        `The host returned a vector without ${spec.dimensions} numbers`
       );
     }
     const made = result.vectors.map((v) => normalise(Float32Array.from(v)));
